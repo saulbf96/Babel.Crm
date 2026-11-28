@@ -76,7 +76,17 @@ public sealed record SolicitudEdicionEmpleado(
     TimeOnly? HoraSalida,
     bool AplicaHorario = true,
     // Permisos que quedarán. null = no se cambian.
-    IReadOnlyList<string>? Permisos = null);
+    IReadOnlyList<string>? Permisos = null,
+    // Campañas adicionales que quedarán (sin la principal). null = no se cambian.
+    IReadOnlyList<byte>? CampanasAdicionales = null,
+    // Nueva campaña principal (corrección de captura). null = no cambia. Solo si no tiene cuentas.
+    byte? CampanaPrincipal = null);
+
+/// <summary>
+/// Campaña a la que tiene acceso el empleado (la principal es con la que entra).
+/// <paramref name="Cuentas"/>: cuentas activas en la principal (con cuentas, la principal solo se cambia en Asignación de cartera).
+/// </summary>
+public sealed record CampanaEmpleado(byte IdCartera, string Nombre, bool EsPrincipal, int Cuentas = 0);
 
 /// <summary>
 /// Resultado del alta. Si <see cref="Coincidencias"/> trae renglones, NO se dio de alta:

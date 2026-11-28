@@ -17,6 +17,15 @@ Carpeta con los scripts usados para la migración total (espejo legacy + normali
 
 `99_ejecutar_todo.ps1` orquesta el flujo (ajustado para esta carpeta).
 
+## Migraciones anteriores (`anteriores/`)
+
+Scripts de cargas/migraciones previas (no son el flujo principal de `MIGRACION_TOTAL`, pero se incluyen para tener todo junto):
+- `06_adm_carga_asignaciones.sql` - staging cargas asignación/admin.
+- `07_mig_control.sql` - control de migración.
+- `08_mig_personal.sql` - migración personal.
+- `10_mig_operativo_muestra.ps1` - muestra operativa.
+- `11_mig_operativo_completo.ps1` - migración operativa completa anterior (mapeó `NECU_ID_EMPLEADO`; revisar hallazgo ASIGNADO=0).
+
 ## Reglas / notas
 
 - **Remoto `10.80.5.189`: SOLO `SELECT`**. Nunca writes/backups/schema changes. No imprimir/persistir credenciales de `BABELGESTION.xml`.

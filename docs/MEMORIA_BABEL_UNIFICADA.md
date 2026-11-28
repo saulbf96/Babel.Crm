@@ -13,6 +13,7 @@
 > **Paso actual (2026-11-26, cierre de sesión):** migración total en `database/BABEL_UNIFICADA/MIGRACION_TOTAL/`.
 > Espejo `legacy.*` completo (99 tablas, 31 con datos, 13 carteras, 0 errores). `03` normalización OK; `04` SPs legacy parcial; `06` stubs históricos OK (1,417,750 `Activo=0`, `USP_CONSULTA_CUENTAS` filtra `Activo=1`); `20` unificación empleados OK; `05` verificación OK. QI OFF corregido a **0** (reaplicados `06_adm_carga_asignaciones.sql` y `07_mig_control.sql` con `sqlcmd -I`).
 > **Confirmado**: asignación cuenta usó `NECU_ID_EMPLEADO` (11_mig) y `NECU_ID_EMPLEADO_ASIGNADO` viene en 0 en todas las carteras; NETMSYST_DEMO cuentas idénticas a CONCREDITO; SANBORNS/LSF sin NECU en origen (solo catálogos pequeños); gaps G/P en MBA/BAZ_FRANQUICIA/KUBO/BAZ_EXEMPLEADOS coinciden mayormente con origen legacy.
+> **Paquete scripts:** `database/BABEL_UNIFICADA/MIGRACION_COMPLETA_SCRIPTS/` contiene flujo `MIGRACION_TOTAL` + `18/20` + `README`; subcarpeta `anteriores/` con `06,07,08,10,11`.
 > **Pendiente mañana**: decisión contraseña/`-Simular` para `18_seg_provisionar_usuarios.ps1`; decidir NETMSYST_DEMO (excluir/inactivar); definir fuente real de asignación de cuentas a asesor (ASIGNADO en 0); ampliar `04_sps_legacy.sql`; validar gaps de teléfonos/demos vs legacy. Remoto `10.80.5.189` solo SELECT.
 
 Este documento existe para poder retomar el proyecto si la conversación se cierra.
@@ -274,7 +275,7 @@ del CRM, no para migración. Antes de copiar datos legacy se agregará `mig.Cont
 | `rh.USP_CONSULTA_SEXOS` | catálogo de sexos |
 | `rh.USP_CONSULTA_TURNOS` | catálogo de turnos |
 | `seg.USP_CONSULTA_USUARIO` | `CONSULTA_NEEM_EMPLEADO` (sin contraseña en claro) |
-| `seg.USP_DEBE_CAMBIAR` | cambio de contraseña pendiente |
+| ~~`seg.USP_DEBE_CAMBIAR`~~ | borrado 28/11/2026 (script 26); lo reemplazó `seg.USP_ESTADO_CONTRASENA` |
 | `seg.USP_BLOQUEAR_USUARIO` | bloqueo por intentos |
 | `seg.USP_REGISTRA_ACCESO` | último acceso |
 | `cart.USP_CONSULTA_CARTERAS` | carteras visibles para el usuario |

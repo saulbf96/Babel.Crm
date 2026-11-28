@@ -28,10 +28,14 @@ export function evaluarHorario(entrada: string, salida: string, noAplica: boolea
   const hayEntrada = !!entrada;
   const haySalida = !!salida;
   if (!hayEntrada && !haySalida) {
-    return { texto: 'Sin horario: puede entrar a cualquier hora.', valido: true, aplica: false };
+    // Sin horas solo se acepta con "Sin restricción" marcado. Si no, casi siempre es una hora
+    // a medias (en Windows con formato de 12 h falta elegir a. m./p. m.) y se guardaría en blanco.
+    return noAplica
+      ? { texto: 'Sin restricción: puede entrar a cualquier hora.', valido: true, aplica: false }
+      : { texto: 'Captura la hora de entrada y la de salida completas (con a. m./p. m.), o marca "Sin restricción de horario".', valido: false, aplica: false };
   }
   if (hayEntrada !== haySalida) {
-    return { texto: 'Captura las dos horas, o deja las dos vacías.', valido: false, aplica: false };
+    return { texto: 'Captura la hora de entrada y la de salida completas (con a. m./p. m.), o marca "Sin restricción de horario".', valido: false, aplica: false };
   }
   const m = minutosJornada(entrada, salida)!;
   const duracion = `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;

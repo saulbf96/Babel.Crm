@@ -62,24 +62,6 @@ BEGIN
 END
 GO
 
-CREATE OR ALTER PROCEDURE seg.USP_FORZAR_CAMBIO
-    @IdUsuario int,
-    @IdCartera int
-AS
-BEGIN
-    SET NOCOUNT ON;
-
-    UPDATE u SET u.DebeCambiarContrasena = 1
-    FROM seg.Usuario u
-    WHERE u.IdUsuario = @IdUsuario
-      AND EXISTS (
-            SELECT 1 FROM rh.EmpleadoCartera ec
-            WHERE ec.IdEmpleado = u.IdEmpleado AND ec.Activo = 1 AND ec.IdCartera = @IdCartera);
-
-    SELECT @@ROWCOUNT AS Afectados;
-END
-GO
-
 -- =====================================================================
 --  Restablecer contraseña (26/11/2026): el admin genera una temporal ÚNICA
 --  (la calcula y muestra el backend una sola vez). Desbloquea y obliga a

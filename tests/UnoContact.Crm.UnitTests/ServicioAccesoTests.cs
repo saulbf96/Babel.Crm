@@ -126,6 +126,36 @@ public sealed class ServicioAccesoTests
         Assert.True(_repositorio.Bloqueado);
     }
 
+    [Fact]
+    public async Task Bloqueado_con_contrasena_equivocada_dice_bloqueado_y_no_vuelve_a_bloquear()
+    {
+        _repositorio.BloqueadoEnBase = true; // Usuario = null: la contraseña no coincidiría
+
+        var resultado = await CrearServicio().IniciarSesionAsync(Solicitud());
+
+        Assert.False(resultado.Exitoso);
+        Assert.True(resultado.UsuarioBloqueado);
+        Assert.Equal(ServicioAcceso.MensajeBloqueado, resultado.Mensaje);
+        Assert.False(_repositorio.Bloqueado);          // no se registra otro bloqueo
+        Assert.Null(_repositorio.UltimoUsuario);       // ni siquiera revisa la contraseña
+    }
+
+    [Fact]
+    public async Task Despues_de_bloquearse_el_siguiente_intento_dice_bloqueado()
+    {
+        var servicio = CrearServicio();
+        await servicio.IniciarSesionAsync(Solicitud());
+        await servicio.IniciarSesionAsync(Solicitud());
+        var tercero = await servicio.IniciarSesionAsync(Solicitud());
+        Assert.True(tercero.UsuarioBloqueado);
+        Assert.Equal(ServicioAcceso.MensajeSeBloqueo, tercero.Mensaje);
+
+        var cuarto = await servicio.IniciarSesionAsync(Solicitud());
+
+        Assert.True(cuarto.UsuarioBloqueado);
+        Assert.Equal(ServicioAcceso.MensajeBloqueado, cuarto.Mensaje);
+    }
+
     [Theory]
     [InlineData(true, true)]   // bloqueado
     [InlineData(false, false)] // inactivo
@@ -185,6 +215,12 @@ public sealed class ServicioAccesoTests
             UltimoUsuario = usuario;
             return Task.FromResult(Usuario);
         }
+
+        /// <summary>Bloqueado en la base desde antes (o quedó bloqueado por BloquearAsync).</summary>
+        public bool BloqueadoEnBase { get; set; }
+
+        public Task<bool> EstaBloqueadoAsync(string usuario, CancellationToken cancelacion) =>
+            Task.FromResult(BloqueadoEnBase || Bloqueado);
 
         public MotivoCambioContrasena Motivo { get; set; }
         public int? DiasVigenciaConsultados { get; private set; }

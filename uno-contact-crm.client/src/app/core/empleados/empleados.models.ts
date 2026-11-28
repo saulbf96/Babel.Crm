@@ -81,6 +81,19 @@ export interface SolicitudEdicionEmpleado {
   aplicaHorario: boolean;
   /** Permisos que quedarán. Sin enviar = no se cambian. */
   permisos?: string[];
+  /** Campañas adicionales que quedarán (sin la principal). Sin enviar = no se cambian. */
+  campanasAdicionales?: number[];
+  /** Nueva campaña principal (solo si no tiene cuentas). Sin enviar = no cambia. */
+  campanaPrincipal?: number;
+}
+
+/** Campaña a la que tiene acceso el empleado (la principal es con la que ingresa). */
+export interface CampanaEmpleado {
+  idCartera: number;
+  nombre: string;
+  esPrincipal: boolean;
+  /** Cuentas activas en la principal. Con cuentas, la principal solo se cambia en Asignación de cartera. */
+  cuentas: number;
 }
 
 /** Si trae coincidencias, NO se dio de alta: la persona ya existe. */

@@ -25,7 +25,7 @@ public sealed record UsuarioCrm(
 public enum MotivoCambioContrasena
 {
     Ninguno,
-    /// <summary>Lo pidió un administrador ("Forzar cambio") o es usuario nuevo.</summary>
+    /// <summary>Usuario nuevo, contraseña restablecida o reactivado.</summary>
     Forzado,
     /// <summary>Pasaron <see cref="PoliticaContrasena.DiasVigencia"/> días desde el último cambio.</summary>
     Vencida,
@@ -44,6 +44,9 @@ public interface IRepositorioUsuarios
 {
     /// <summary>Valida usuario y contraseña. Regresa null si no coinciden.</summary>
     Task<UsuarioCrm?> ValidarAsync(string usuario, string contrasena, CancellationToken cancelacion);
+
+    /// <summary>true si el usuario existe y está bloqueado (se revisa ANTES de la contraseña).</summary>
+    Task<bool> EstaBloqueadoAsync(string usuario, CancellationToken cancelacion);
 
     /// <summary>Indica si el usuario debe cambiar su contraseña al entrar y por qué (forzado o vencida).</summary>
     Task<MotivoCambioContrasena> EstadoContrasenaAsync(int idUsuario, int diasVigencia, CancellationToken cancelacion);

@@ -39,6 +39,15 @@
   gap: 0 1rem;
 }
 
+.campanas-edicion {
+  grid-column: 1 / -1;
+}
+
+/* La nota de abajo ocupa su propio renglón y no se encima con el siguiente campo. */
+.campanas-edicion.con-nota {
+  margin-bottom: 1rem;
+}
+
 .campos.horario {
   align-items: center;
 }

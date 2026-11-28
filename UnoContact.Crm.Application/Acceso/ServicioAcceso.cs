@@ -12,11 +12,15 @@ public sealed record ResultadoAcceso(
     IReadOnlyCollection<Perfil>? Perfiles = null,
     MotivoCambioContrasena MotivoCambio = MotivoCambioContrasena.Ninguno,
     // Opciones de menú que puede usar (ReglasPermisos). Van en la cookie.
-    IReadOnlyCollection<string>? Permisos = null)
+    IReadOnlyCollection<string>? Permisos = null,
+    // true = el usuario está bloqueado: la pantalla deshabilita contraseña y botón.
+    bool UsuarioBloqueado = false)
 {
     public bool DebeCambiarContrasena => MotivoCambio != MotivoCambioContrasena.Ninguno;
 
     public static ResultadoAcceso Rechazado(string mensaje) => new(false, mensaje);
+
+    public static ResultadoAcceso Bloqueado(string mensaje) => new(false, mensaje, UsuarioBloqueado: true);
 }
 
 public interface IServicioAcceso
@@ -40,6 +44,9 @@ public sealed class ServicioAcceso(
     // Mensaje único para no revelar si el usuario existe.
     public const string MensajeInvalido = "Usuario y/o contraseña incorrectos.";
 
+    public const string MensajeSeBloqueo = "El usuario se bloqueó por intentos fallidos. Repórtalo a tu administrador.";
+    public const string MensajeBloqueado = "El usuario se encuentra bloqueado. Repórtalo a tu administrador.";
+
     public async Task<ResultadoAcceso> IniciarSesionAsync(SolicitudAcceso solicitud, CancellationToken cancelacion = default)
     {
         // BABEL convierte el usuario a mayúsculas mientras se escribe y hace Trim a ambos campos.
@@ -50,6 +57,14 @@ public sealed class ServicioAcceso(
             return ResultadoAcceso.Rechazado("Escribe tu usuario y contraseña.");
         }
 
+        // Bloqueado: se avisa siempre, con o sin la contraseña correcta, y ya no cuenta intentos
+        // (antes, con contraseña equivocada decía "incorrectos" y lo volvía a bloquear).
+        if (await repositorio.EstaBloqueadoAsync(usuario, cancelacion))
+        {
+            intentos.Reiniciar(usuario);
+            return ResultadoAcceso.Bloqueado(MensajeBloqueado);
+        }
+
         var encontrado = await repositorio.ValidarAsync(usuario, contrasena, cancelacion);
         if (encontrado is null)
         {
@@ -58,7 +73,7 @@ public sealed class ServicioAcceso(
             {
                 await repositorio.BloquearAsync(usuario, solicitud.Ip, solicitud.Equipo, (byte)fallos, cancelacion);
                 intentos.Reiniciar(usuario);
-                return ResultadoAcceso.Rechazado("El usuario se bloqueó por intentos fallidos. Repórtalo al área de sistemas.");
+                return ResultadoAcceso.Bloqueado(MensajeSeBloqueo);
             }
 
             return ResultadoAcceso.Rechazado(MensajeInvalido);
@@ -68,13 +83,13 @@ public sealed class ServicioAcceso(
 
         if (encontrado.Bloqueado)
         {
-            return ResultadoAcceso.Rechazado("El usuario se encuentra bloqueado. Repórtalo al área de sistemas.");
+            return ResultadoAcceso.Bloqueado(MensajeBloqueado);
         }
 
         // BABEL no revisa la columna ACTIVO al entrar; aquí se exige. "Por confirmar con usuarios".
         if (!encontrado.Activo)
         {
-            return ResultadoAcceso.Rechazado("El usuario no está activo. Repórtalo al área de sistemas.");
+            return ResultadoAcceso.Rechazado("El usuario no está activo. Repórtalo a tu administrador.");
         }
 
         var perfiles = mapeo.Value.PerfilesDe(encontrado.IdPuesto);
@@ -83,7 +98,7 @@ public sealed class ServicioAcceso(
         var permisos = ReglasPermisos.Efectivos(perfiles, encontrado.EsRoot, ajustes);
         if (!permisos.Any(p => p != ReglasPermisos.Inicio))
         {
-            return ResultadoAcceso.Rechazado("Tu puesto no tiene acceso al sistema. Repórtalo al área de sistemas.");
+            return ResultadoAcceso.Rechazado("Tu puesto no tiene acceso al sistema. Repórtalo a tu administrador.");
         }
 
         // Horario de acceso (PoliticaHorario): fuera de horario no puede iniciar sesión.

@@ -129,7 +129,7 @@ export const routes: Routes = [
         canMatch: [permisoGuard('asignar-personal')],
         loadComponent: () =>
           import('./features/asignar-personal/asignar-personal').then((m) => m.AsignarPersonal),
-        title: 'Asignar personal · UNO Contact',
+        title: 'Asignación de cartera · UNO Contact',
       },
       {
         path: 'administracion/cambiar-cartera',

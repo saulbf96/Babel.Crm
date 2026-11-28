@@ -9,8 +9,8 @@ namespace UnoContact.Crm.Server.Controllers;
 public sealed record CredencialesTemporales(string ContrasenaTemporal);
 
 /// <summary>
-/// Administración de usuarios para el Administrador: ver, desbloquear y forzar cambio
-/// de contraseña. El alcance se limita a la cartera activa de la sesión (misma campaña).
+/// Administración de usuarios para el Administrador: ver, bloquear, desbloquear
+/// y restablecer contraseña. El alcance se limita a la cartera activa de la sesión (misma campaña).
 /// </summary>
 [ApiController]
 [Route("api/usuarios")]
@@ -29,20 +29,6 @@ public sealed class UsuariosController(IServicioUsuarios servicio) : ControllerB
     public async Task<IActionResult> Desbloquear(int id, CancellationToken cancelacion)
     {
         var actuo = await servicio.DesbloquearAsync(id, cancelacion);
-        if (!actuo)
-        {
-            return Problem(
-                statusCode: StatusCodes.Status403Forbidden,
-                title: "El usuario no pertenece a tu campaña.");
-        }
-
-        return NoContent();
-    }
-
-    [HttpPost("{id:int}/forzar-cambio")]
-    public async Task<IActionResult> ForzarCambio(int id, CancellationToken cancelacion)
-    {
-        var actuo = await servicio.ForzarCambioAsync(id, cancelacion);
         if (!actuo)
         {
             return Problem(

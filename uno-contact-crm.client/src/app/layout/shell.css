@@ -34,6 +34,69 @@ a.submenu {
   padding-left: 28px;
 }
 
+/* ---- Animación de las opciones del menú (28/11/2026) ----
+   Mouse encima: fondo azul muy tenue + el ícono se desliza 2 px y toma el azul de la marca.
+   Opción actual: fondo azul claro + línea azul a la izquierda. */
+.menu a.mat-mdc-list-item {
+  position: relative;
+  /* El margen redondeado no debe sumar al ancho (eso sacaba la barra horizontal). */
+  width: auto;
+  box-sizing: border-box;
+  margin: 1px 8px;
+  border-radius: 8px;
+  transition: background-color 0.15s ease;
+}
+
+.menu a.mat-mdc-list-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #003087;
+  transform: scaleY(0);
+  transition: transform 0.15s ease;
+}
+
+.menu a.mat-mdc-list-item [matListItemIcon] {
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.menu a.mat-mdc-list-item:hover {
+  background-color: rgba(0, 48, 135, 0.06);
+}
+
+.menu a.mat-mdc-list-item:hover [matListItemIcon] {
+  transform: translateX(2px);
+  color: #3d5a80; /* azul apagado: el movimiento basta para notar el mouse */
+}
+
+/* Seleccionada: la marca la da el FONDO; el texto queda en un azul grisáceo poco saturado. */
+.menu a.mat-mdc-list-item.mdc-list-item--activated {
+  background-color: rgba(0, 48, 135, 0.13);
+}
+
+.menu a.mat-mdc-list-item.mdc-list-item--activated::before {
+  transform: scaleY(1);
+}
+
+.menu a.mat-mdc-list-item.mdc-list-item--activated [matListItemIcon],
+.menu a.mat-mdc-list-item.mdc-list-item--activated [matListItemTitle] {
+  color: #2f3f5c;
+  font-weight: 500;
+}
+
+/* Quien tiene activado "reducir movimiento" en su equipo no ve animaciones. */
+@media (prefers-reduced-motion: reduce) {
+  .menu a.mat-mdc-list-item,
+  .menu a.mat-mdc-list-item::before,
+  .menu a.mat-mdc-list-item [matListItemIcon] {
+    transition: none;
+  }
+}
+
 .barra {
   position: sticky;
   top: 0;

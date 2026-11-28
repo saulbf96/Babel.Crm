@@ -8,6 +8,7 @@ import {
   ResultadoAltaEmpleado,
   SolicitudAltaEmpleado,
   SolicitudEdicionEmpleado,
+  CampanaEmpleado,
 } from './empleados.models';
 
 /** Consulta de empleados contra /api/empleados (pantalla Consulta Empleados). */
@@ -42,5 +43,10 @@ export class EmpleadosService {
 
   editar(idEmpleado: number, solicitud: SolicitudEdicionEmpleado): Promise<void> {
     return firstValueFrom(this.http.put<void>(`/api/empleados/${idEmpleado}`, solicitud));
+  }
+
+  /** Campañas actuales del empleado (principal + adicionales). */
+  campanas(idEmpleado: number): Promise<CampanaEmpleado[]> {
+    return firstValueFrom(this.http.get<CampanaEmpleado[]>(`/api/empleados/${idEmpleado}/campanas`));
   }
 }

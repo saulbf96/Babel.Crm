@@ -165,6 +165,30 @@ public sealed class RepositorioEmpleados(
             ],
             cancelacion);
 
+    public Task<IReadOnlyList<CampanaEmpleado>> CampanasDeEmpleadoAsync(int idEmpleado, CancellationToken cancelacion = default) =>
+        ejecutor.ConsultarAsync(
+            "BABEL_UNIFICADA.rh.USP_CAMPANAS_EMPLEADO",
+            [new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32)],
+            r => new CampanaEmpleado(
+                Convert.ToByte(r["IdCartera"]),
+                Convert.ToString(r["Nombre"]) ?? string.Empty,
+                Convert.ToBoolean(r["EsPrincipal"]),
+                Convert.ToInt32(r["Cuentas"])),
+            cancelacion);
+
+    public Task GuardarCampanasAsync(int idEmpleado, byte idCartera, IReadOnlyCollection<byte>? adicionales, IReadOnlyCollection<byte> alcance, byte? nuevaPrincipal, string usuario, CancellationToken cancelacion = default) =>
+        ejecutor.EjecutarAsync(
+            "BABEL_UNIFICADA.rh.USP_GUARDA_CAMPANAS_EMPLEADO",
+            [
+                new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32),
+                new ParametroSp("IdCartera", idCartera, DbType.Byte),
+                new ParametroSp("Adicionales", adicionales is null ? null : string.Join(',', adicionales), DbType.AnsiString, -1),
+                new ParametroSp("Alcance", string.Join(',', alcance), DbType.AnsiString, -1),
+                new ParametroSp("NuevaPrincipal", nuevaPrincipal, DbType.Byte),
+                new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
+            ],
+            cancelacion);
+
     private static EmpleadoResumen Mapear(IDataRecord r) => new(
         IdEmpleado: r.GetInt32(r.GetOrdinal("IdEmpleado")),
         Nombre: r.GetString(r.GetOrdinal("Nombre")),

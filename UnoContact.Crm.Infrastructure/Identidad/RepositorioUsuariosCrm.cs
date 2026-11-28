@@ -114,6 +114,16 @@ public sealed class RepositorioUsuariosCrm(
             r => new AjustePermiso(Convert.ToString(r["Clave"]) ?? string.Empty, Convert.ToBoolean(r["Concedido"])),
             cancelacion);
 
+    public async Task<bool> EstaBloqueadoAsync(string usuario, CancellationToken cancelacion)
+    {
+        var renglones = await procedimientos.ConsultarAsync(
+            $"{BaseDatos}.seg.USP_CONSULTA_USUARIO",
+            [new ParametroSp("@Usuario", usuario, DbType.AnsiString, 50)],
+            r => Convert.ToBoolean(r["Bloqueado"]),
+            cancelacion);
+        return renglones.Count == 1 && renglones[0];
+    }
+
     public Task BloquearAsync(string usuario, string ip, string equipo, byte intentos, CancellationToken cancelacion) =>
         procedimientos.EjecutarAsync(
             $"{BaseDatos}.seg.USP_BLOQUEAR_USUARIO",

@@ -115,6 +115,46 @@
     </div>
     <p class="jornada" [class.error-jornada]="!estadoHorario().valido">{{ estadoHorario().texto }}</p>
 
+    <h3>Campañas</h3>
+    @if (campanasEmpleado() === null) {
+      <p class="panel-detalle">Cargando campañas…</p>
+    } @else {
+      <div class="campos">
+        @if (puedeCambiarPrincipal()) {
+          <mat-form-field appearance="outline" class="campanas-edicion con-nota" subscriptSizing="dynamic">
+            <mat-label>Campaña principal (con la que ingresa)</mat-label>
+            <mat-select formControlName="principal">
+              @for (c of principalOpciones(); track c.idCartera) {
+                <mat-option [value]="c.idCartera">{{ c.nombre }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>Se puede corregir aquí porque todavía no tiene cuentas asignadas.</mat-hint>
+          </mat-form-field>
+        } @else {
+          <p class="panel-detalle campanas-edicion">
+            Principal (con la que ingresa): <strong>{{ principalEdicion()?.nombre || e.cartera }}</strong>.
+            Tiene <strong>{{ principalEdicion()?.cuentas | number }}</strong> cuenta(s) asignada(s) en esta campaña:
+            la principal solo se puede cambiar en <strong>Asignación de cartera</strong>.
+          </p>
+        }
+        <mat-form-field appearance="outline" class="campanas-edicion con-nota" subscriptSizing="dynamic">
+          <mat-label>Campañas adicionales</mat-label>
+          <mat-select formControlName="campanas" multiple placeholder="Ninguna">
+            <mat-select-trigger>{{ resumenCampanasEdicion() }}</mat-select-trigger>
+            @for (c of campanasOpciones(); track c.idCartera) {
+              <mat-option [value]="c.idCartera">{{ c.nombre }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>Puede cambiarse a estas campañas en "Cambia cartera".</mat-hint>
+        </mat-form-field>
+      </div>
+      @if (campanasAjenas().length) {
+        <p class="panel-detalle">
+          También tiene: {{ campanasAjenasTexto() }} (no las administras; no se modifican).
+        </p>
+      }
+    }
+
     @if (permisosEdicion(); as pe) {
       @if (pe.tieneUsuario && opcionesPermiso().length) {
         <h3>Permisos{{ pe.esRoot ? ' · ROOT (tiene todo)' : '' }}</h3>

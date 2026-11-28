@@ -91,3 +91,26 @@ form {
   font-size: 12px;
   color: rgba(255, 255, 255, 0.75);
 }
+
+/* Usuario bloqueado: aviso fuerte; contraseña y botón quedan deshabilitados. */
+.error.error-bloqueo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fdecee;
+  color: #c20412;
+  font-weight: 600;
+}
+
+.error.error-bloqueo mat-icon {
+  flex: none;
+}
+
+.nota-bloqueo {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #767676;
+  text-align: center;
+}

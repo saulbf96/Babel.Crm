@@ -31,6 +31,16 @@ public interface IRepositorioEmpleados
     /// <summary>Edita nombre, puesto, sexo y horario de un empleado activo de la cartera.</summary>
     /// <param name="ajustesPermisos">null = no se cambian; "" = solo lo de su puesto.</param>
     Task EditarAsync(int idEmpleado, byte idCartera, SolicitudEdicionEmpleado solicitud, string usuario, string? ajustesPermisos, CancellationToken cancelacion = default);
+
+    /// <summary>Campañas activas del empleado: la principal y las adicionales.</summary>
+    Task<IReadOnlyList<CampanaEmpleado>> CampanasDeEmpleadoAsync(int idEmpleado, CancellationToken cancelacion = default);
+
+    /// <summary>
+    /// Deja como adicionales exactamente <paramref name="adicionales"/> (null = no se tocan), tocando solo
+    /// las campañas de <paramref name="alcance"/> (las que ve quien edita). Con <paramref name="nuevaPrincipal"/>
+    /// cambia la principal; la base lo rechaza si tiene cuentas activas en la principal actual.
+    /// </summary>
+    Task GuardarCampanasAsync(int idEmpleado, byte idCartera, IReadOnlyCollection<byte>? adicionales, IReadOnlyCollection<byte> alcance, byte? nuevaPrincipal, string usuario, CancellationToken cancelacion = default);
 }
 
 /// <summary>Casos de uso de empleados: consulta y alta.</summary>
@@ -51,4 +61,7 @@ public interface IServicioEmpleados
 
     /// <summary>Permisos actuales del empleado y si quien consulta los puede cambiar.</summary>
     Task<PermisosEmpleado> ConsultarPermisosAsync(int idEmpleado, CancellationToken cancelacion = default);
+
+    /// <summary>Campañas actuales del empleado (principal + adicionales).</summary>
+    Task<IReadOnlyList<CampanaEmpleado>> ConsultarCampanasAsync(int idEmpleado, CancellationToken cancelacion = default);
 }

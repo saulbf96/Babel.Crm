@@ -19,7 +19,7 @@ import { OperativoResumen, PersonalCartera } from '../../core/carteras/carteras.
 import { CarterasService } from '../../core/carteras/carteras.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 
-/** Asignar personal a cartera (equivale a FRM_ASIGNARPERSONAL de BABEL ADMINISTRATIVO). */
+/** Asignación de cartera (antes "Asignar personal a cartera"; equivale a FRM_ASIGNARPERSONAL de BABEL ADMINISTRATIVO). */
 @Component({
   selector: 'app-asignar-personal',
   imports: [

@@ -23,8 +23,14 @@
 
   <mat-sidenav-content>
     <mat-toolbar class="barra">
-      <button mat-icon-button (click)="menu.toggle()" aria-label="Mostrar u ocultar menú">
-        <mat-icon>menu</mat-icon>
+      <!-- Abierto: menu_open (al dar clic se cierra). Cerrado: menu. -->
+      <button
+        mat-icon-button
+        (click)="menu.toggle()"
+        [attr.aria-label]="menu.opened ? 'Ocultar menú' : 'Mostrar menú'"
+        [matTooltip]="menu.opened ? 'Ocultar menú' : 'Mostrar menú'"
+      >
+        <mat-icon>{{ menu.opened ? 'menu_open' : 'menu' }}</mat-icon>
       </button>
       <span class="titulo">UNO Contact</span>
       <span class="espacio"></span>

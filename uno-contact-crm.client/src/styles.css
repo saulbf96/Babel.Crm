@@ -31,3 +31,31 @@ input.mayusculas::placeholder {
   color: #012169;
   border-bottom: 1px solid #e3e8ef;
 }
+
+/* ---- Barras de desplazamiento del menú lateral (28/11/2026) ----
+   Solo vertical (el menú es largo); nunca horizontal. Delgada y discreta en lugar de la nativa. */
+.mat-drawer.menu .mat-drawer-inner-container {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;                            /* Firefox */
+  scrollbar-color: rgba(1, 33, 105, 0.25) transparent;
+}
+
+.mat-drawer.menu .mat-drawer-inner-container::-webkit-scrollbar {
+  width: 8px;
+}
+
+.mat-drawer.menu .mat-drawer-inner-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mat-drawer.menu .mat-drawer-inner-container::-webkit-scrollbar-thumb {
+  background: rgba(1, 33, 105, 0.22);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.mat-drawer.menu .mat-drawer-inner-container::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(1, 33, 105, 0.4);
+}

@@ -2,7 +2,7 @@
   <header>
     <h1>Usuarios</h1>
     <p class="subtitulo">
-      Usuarios de la campaña <strong>{{ cartera() }}</strong>. Puedes desbloquear y forzar el cambio de contraseña.
+      Usuarios de la campaña <strong>{{ cartera() }}</strong>. Puedes bloquear, desbloquear y restablecer la contraseña.
     </p>
   </header>
 
@@ -65,11 +65,6 @@
             } @else {
               <button mat-stroked-button type="button" (click)="bloquear(u)">
                 <mat-icon>lock</mat-icon> Bloquear
-              </button>
-            }
-            @if (u.activo && !u.debeCambiarContrasena) {
-              <button mat-stroked-button type="button" (click)="forzarCambio(u)">
-                <mat-icon>password</mat-icon> Forzar cambio
               </button>
             }
             @if (u.activo && u.usuario !== usuarioSesion()) {
