@@ -57,7 +57,7 @@ public sealed class EmpleadosController(IServicioEmpleados servicio) : Controlle
         CancellationToken cancelacion) =>
         Ok(await servicio.ConsultarAltasAsync(desde, hasta, cancelacion));
 
-    /// <summary>Edita nombre, puesto, sexo y horario (NUEVO: BABEL no tenía edición de empleados).</summary>
+    /// <summary>Edita nombre, puesto, sexo, horario y campañas adicionales (NUEVO: BABEL no tenía edición de empleados).</summary>
     [HttpPut("{idEmpleado:int}")]
     [Permiso("empleados")]
     public async Task<IActionResult> Editar(int idEmpleado, SolicitudEdicionEmpleado solicitud, CancellationToken cancelacion)
@@ -71,4 +71,10 @@ public sealed class EmpleadosController(IServicioEmpleados servicio) : Controlle
     [Permiso("empleados")]
     public async Task<ActionResult<PermisosEmpleado>> Permisos(int idEmpleado, CancellationToken cancelacion) =>
         Ok(await servicio.ConsultarPermisosAsync(idEmpleado, cancelacion));
+
+    /// <summary>Campañas actuales del empleado (para la sección Campañas de Editar).</summary>
+    [HttpGet("{idEmpleado:int}/campanas")]
+    [Permiso("empleados")]
+    public async Task<ActionResult<IReadOnlyList<CampanaEmpleado>>> Campanas(int idEmpleado, CancellationToken cancelacion) =>
+        Ok(await servicio.ConsultarCampanasAsync(idEmpleado, cancelacion));
 }

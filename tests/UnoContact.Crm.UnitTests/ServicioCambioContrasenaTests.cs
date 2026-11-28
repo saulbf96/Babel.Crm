@@ -59,6 +59,8 @@ public sealed class ServicioCambioContrasenaTests
 
     private sealed class RepositorioFalso : IRepositorioUsuarios
     {
+        public Task<bool> EstaBloqueadoAsync(string usuario, CancellationToken cancelacion) => Task.FromResult(false);
+
         public ReusoContrasena Reuso { get; set; }
         public int? RecordadasConsultadas { get; private set; }
         public string? Guardada { get; private set; }

@@ -13,7 +13,7 @@ import { UsuariosService } from '../../core/usuarios/usuarios.service';
 import { CredencialesDialogo } from '../../shared/credenciales/credenciales-dialogo';
 import { MatDialog } from '@angular/material/dialog';
 
-/** Administración de usuarios del Administrador (desbloquear / forzar cambio), por campaña. */
+/** Administración de usuarios del Administrador (bloquear / desbloquear / restablecer contraseña), por campaña. */
 @Component({
   selector: 'app-usuarios',
   imports: [
@@ -77,10 +77,6 @@ export class Usuarios {
 
   protected desbloquear(u: UsuarioAdmin): Promise<void> {
     return this.accion(() => this.servicio.desbloquear(u.idUsuario), `${u.usuario} desbloqueado.`);
-  }
-
-  protected forzarCambio(u: UsuarioAdmin): Promise<void> {
-    return this.accion(() => this.servicio.forzarCambio(u.idUsuario), `${u.usuario} deberá cambiar su contraseña al entrar.`);
   }
 
   /** Restablecer: confirma, genera una temporal ÚNICA y la muestra (la ventana no se cierra sola). */

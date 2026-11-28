@@ -32,6 +32,8 @@ export class Acceso {
   protected readonly enviando = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly verContrasena = signal(false);
+  /** Usuario que el servidor reportó bloqueado: mientras siga escrito, no se deja capturar contraseña ni entrar. */
+  protected readonly bloqueado = signal<string | null>(null);
 
   protected readonly formulario = inject(NonNullableFormBuilder).group({
     usuario: ['', [Validators.required, Validators.maxLength(50)]],
@@ -39,14 +41,20 @@ export class Acceso {
     contrasena: ['', [Validators.required, Validators.maxLength(30)]],
   });
 
-  /** El usuario se escribe en mayúsculas. */
+  /** El usuario se escribe en mayúsculas. Si cambia a otro usuario, se libera el bloqueo de la pantalla. */
   protected aMayusculas(): void {
     const control = this.formulario.controls.usuario;
     control.setValue(control.value.toUpperCase(), { emitEvent: false });
+    const bloqueado = this.bloqueado();
+    if (bloqueado && control.value.trim() !== bloqueado) {
+      this.bloqueado.set(null);
+      this.error.set(null);
+      this.formulario.controls.contrasena.enable();
+    }
   }
 
   protected async entrar(): Promise<void> {
-    if (this.formulario.invalid || this.enviando()) {
+    if (this.bloqueado() || this.formulario.invalid || this.enviando()) {
       this.formulario.markAllAsTouched();
       return;
     }
@@ -62,6 +70,11 @@ export class Acceso {
     } catch (e) {
       this.error.set(this.mensajeDeError(e));
       this.formulario.controls.contrasena.reset();
+      // Bloqueado: se deshabilitan contraseña y botón (también tras refrescar, en cuanto el servidor lo diga).
+      if (e instanceof HttpErrorResponse && e.status === 401 && e.error?.bloqueado) {
+        this.bloqueado.set(usuario.trim().toUpperCase());
+        this.formulario.controls.contrasena.disable();
+      }
     } finally {
       this.enviando.set(false);
     }

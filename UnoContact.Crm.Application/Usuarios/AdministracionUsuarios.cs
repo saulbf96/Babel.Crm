@@ -22,9 +22,6 @@ public interface IRepositorioUsuariosAdmin
     /// <summary>Desbloquea solo si el usuario pertenece a la cartera. Regresa true si actuó.</summary>
     Task<bool> DesbloquearAsync(int idUsuario, int idCartera, CancellationToken cancelacion);
 
-    /// <summary>Marca cambio de contraseña pendiente si el usuario pertenece a la cartera. Regresa true si actuó.</summary>
-    Task<bool> ForzarCambioAsync(int idUsuario, int idCartera, CancellationToken cancelacion);
-
     /// <summary>Activa o da de baja (lógica) al usuario, si pertenece a la cartera. Regresa true si actuó.</summary>
     Task<bool> CambiarActivoAsync(int idUsuario, int idCartera, bool activo, CancellationToken cancelacion);
 
@@ -45,8 +42,6 @@ public interface IServicioUsuarios
     Task<IReadOnlyList<UsuarioAdmin>> ConsultarAsync(bool soloBloqueados, CancellationToken cancelacion);
 
     Task<bool> DesbloquearAsync(int idUsuario, CancellationToken cancelacion);
-
-    Task<bool> ForzarCambioAsync(int idUsuario, CancellationToken cancelacion);
 
     Task<bool> BloquearManualAsync(int idUsuario, CancellationToken cancelacion);
 
@@ -70,9 +65,6 @@ public sealed class ServicioUsuarios(IRepositorioUsuariosAdmin repositorio, IUsu
 
     public Task<bool> DesbloquearAsync(int idUsuario, CancellationToken cancelacion) =>
         repositorio.DesbloquearAsync(idUsuario, actual.IdCartera, cancelacion);
-
-    public Task<bool> ForzarCambioAsync(int idUsuario, CancellationToken cancelacion) =>
-        repositorio.ForzarCambioAsync(idUsuario, actual.IdCartera, cancelacion);
 
     public Task<bool> BloquearManualAsync(int idUsuario, CancellationToken cancelacion) =>
         repositorio.BloquearManualAsync(idUsuario, actual.IdCartera, cancelacion);

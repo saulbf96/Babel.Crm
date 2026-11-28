@@ -363,7 +363,7 @@ export class AltaEmpleados {
     }
   }
 
-  /** Lo mueve a la cartera activa (igual que "Asignar personal"): deja su cartera anterior. */
+  /** Lo mueve a la cartera activa (igual que "Asignación de cartera"): deja su cartera anterior. */
   protected async moverAEstaCartera(c: EmpleadoCoincidente): Promise<void> {
     const idCartera = this.sesion.sesion()?.idCartera;
     if (!idCartera) return;

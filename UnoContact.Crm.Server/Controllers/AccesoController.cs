@@ -39,7 +39,10 @@ public sealed class AccesoController(
         {
             // Nunca se registra la contraseña.
             bitacora.LogWarning("Acceso rechazado para {Usuario} desde {Ip}", request.Usuario?.Trim().ToUpperInvariant(), ip);
-            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: resultado.Mensaje);
+            var problema = ProblemDetailsFactory.CreateProblemDetails(HttpContext, StatusCodes.Status401Unauthorized, resultado.Mensaje);
+            // La pantalla deshabilita contraseña y botón mientras siga con ese usuario.
+            if (resultado.UsuarioBloqueado) problema.Extensions["bloqueado"] = true;
+            return new ObjectResult(problema) { StatusCode = StatusCodes.Status401Unauthorized };
         }
 
         var claims = new List<Claim>

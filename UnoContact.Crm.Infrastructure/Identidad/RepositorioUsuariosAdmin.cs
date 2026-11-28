@@ -36,9 +36,6 @@ public sealed class RepositorioUsuariosAdmin(
     public async Task<bool> DesbloquearAsync(int idUsuario, int idCartera, CancellationToken cancelacion) =>
         await EjecutarConAlcanceAsync("USP_DESBLOQUEAR_USUARIO", idUsuario, idCartera, cancelacion);
 
-    public async Task<bool> ForzarCambioAsync(int idUsuario, int idCartera, CancellationToken cancelacion) =>
-        await EjecutarConAlcanceAsync("USP_FORZAR_CAMBIO", idUsuario, idCartera, cancelacion);
-
     public async Task<bool> BloquearManualAsync(int idUsuario, int idCartera, CancellationToken cancelacion) =>
         await EjecutarConAlcanceAsync("USP_BLOQUEAR_MANUAL", idUsuario, idCartera, cancelacion);
 

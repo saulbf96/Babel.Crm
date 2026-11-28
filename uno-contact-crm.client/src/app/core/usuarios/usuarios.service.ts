@@ -17,10 +17,6 @@ export class UsuariosService {
     return firstValueFrom(this.http.post<void>(`/api/usuarios/${idUsuario}/desbloquear`, {}));
   }
 
-  forzarCambio(idUsuario: number): Promise<void> {
-    return firstValueFrom(this.http.post<void>(`/api/usuarios/${idUsuario}/forzar-cambio`, {}));
-  }
-
   /** Genera una contraseña temporal ÚNICA (se muestra una sola vez). */
   async restablecer(idUsuario: number): Promise<string> {
     const r = await firstValueFrom(

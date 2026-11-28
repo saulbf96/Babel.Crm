@@ -97,19 +97,6 @@ BEGIN
 END
 GO
 
-CREATE OR ALTER PROCEDURE seg.USP_DEBE_CAMBIAR
-    @IdEmpleado int
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SELECT 1 AS DebeCambiar
-    FROM seg.Usuario
-    WHERE IdEmpleado = @IdEmpleado
-      AND DebeCambiarContrasena = 1
-      AND Activo = 1;
-END
-GO
-
 CREATE OR ALTER PROCEDURE seg.USP_BLOQUEAR_USUARIO
     @Usuario  varchar(50),
     @Ip       varchar(45)  = NULL,

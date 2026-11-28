@@ -129,7 +129,7 @@ END
 GO
 
 -- =====================================================================
---  Personal para la pantalla "Asignar personal a cartera"
+--  Personal para la pantalla "Asignación de cartera" (antes "Asignar personal a cartera")
 --  Devuelve a todos los empleados activos con dos banderas:
 --    Asignado  = su cartera activa es @IdCartera
 --    Operativo = esta en operativo de @IdCartera

@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatPaginatorModule } from '@angular/material/paginator';
@@ -22,8 +23,10 @@ import { MatTableModule } from '@angular/material/table';
 import { Catalogos } from '../../core/catalogos/catalogos.models';
 import { CatalogosService } from '../../core/catalogos/catalogos.service';
 import { EmpleadosService } from '../../core/empleados/empleados.service';
-import { EmpleadoResumen } from '../../core/empleados/empleados.models';
-import { aServidor, evaluarHorario } from '../../core/empleados/horario';
+import { CampanaEmpleado, EmpleadoResumen } from '../../core/empleados/empleados.models';
+import { CarterasService } from '../../core/carteras/carteras.service';
+import { Cartera } from '../../core/catalogos/catalogos.models';
+import { HORA_ENTRADA_DEFECTO, HORA_SALIDA_DEFECTO, aServidor, evaluarHorario } from '../../core/empleados/horario';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { EJEMPLOS_NOMBRE, normalizarNombre, soloLetras } from '../../core/empleados/nombre';
 
@@ -50,6 +53,7 @@ function textoBuscable(e: EmpleadoResumen): string {
 @Component({
   selector: 'app-empleados',
   imports: [
+    DecimalPipe,
     FormsModule,
     ReactiveFormsModule,
     MatButtonModule,
@@ -169,6 +173,39 @@ export class Empleados {
     horaEntrada: [''],
     horaSalida: [''],
     noAplicaHorario: [false],
+    campanas: [[] as number[]],
+    principal: [0],
+  });
+
+  // ---------- Campañas en Editar ----------
+  private readonly carterasService = inject(CarterasService);
+  /** Campañas que ve quien edita (las únicas que puede agregar o quitar). */
+  private readonly carterasVisibles = signal<Cartera[]>([]);
+  /** Campañas actuales del empleado; null = cargando o no se pudieron leer (no se tocan). */
+  protected readonly campanasEmpleado = signal<CampanaEmpleado[] | null>(null);
+  private campanasIniciales: number[] = [];
+  protected readonly principalEdicion = computed(() => this.campanasEmpleado()?.find((c) => c.esPrincipal) ?? null);
+  /** Sin cuentas en su principal: se puede corregir aquí (error de captura). Con cuentas: Asignación de cartera. */
+  protected readonly puedeCambiarPrincipal = computed(() => (this.principalEdicion()?.cuentas ?? 1) === 0);
+  /** Opciones de principal: las que ve quien edita. */
+  protected readonly principalOpciones = computed(() => this.carterasVisibles());
+  private readonly principalSel = signal(0);
+  /** Opciones de adicionales: las que ve, sin la principal elegida. */
+  protected readonly campanasOpciones = computed(() => {
+    const principal = this.principalSel() || this.editando()?.idCartera;
+    return this.carterasVisibles().filter((c) => c.idCartera !== principal);
+  });
+  /** Adicionales que tiene pero quien edita no administra: se muestran y no se tocan. */
+  protected readonly campanasAjenas = computed(() => {
+    const visibles = new Set(this.carterasVisibles().map((c) => c.idCartera));
+    return (this.campanasEmpleado() ?? []).filter((c) => !c.esPrincipal && !visibles.has(c.idCartera));
+  });
+  protected readonly campanasAjenasTexto = computed(() => this.campanasAjenas().map((c) => c.nombre).join(', '));
+  private readonly campanasSel = signal<number[]>([]);
+  protected readonly resumenCampanasEdicion = computed(() => {
+    const sel = new Set(this.campanasSel());
+    const nombres = this.campanasOpciones().filter((c) => sel.has(c.idCartera)).map((c) => c.nombre);
+    return nombres.length ? nombres.join(', ') : '';
   });
 
   private readonly horario = signal({ entrada: '', salida: '', noAplica: false });
@@ -193,14 +230,22 @@ export class Empleados {
     } else if (he.disabled) {
       he.enable({ emitEvent: false });
       hs.enable({ emitEvent: false });
-      he.setValue(this.horasPrevias.entrada || '', { emitEvent: false });
-      hs.setValue(this.horasPrevias.salida || '', { emitEvent: false });
+      // Si no tenía horas (p. ej. venía "Sin restricción"), propone el horario por defecto.
+      he.setValue(this.horasPrevias.entrada || HORA_ENTRADA_DEFECTO, { emitEvent: false });
+      hs.setValue(this.horasPrevias.salida || HORA_SALIDA_DEFECTO, { emitEvent: false });
     }
     this.horario.set({ entrada: he.value, salida: hs.value, noAplica: sinRestriccion });
   }
 
   constructor() {
     void this.cargar();
+    this.formulario.controls.campanas.valueChanges.subscribe((ids) => this.campanasSel.set(ids ?? []));
+    // La principal no puede ser también adicional.
+    this.formulario.controls.principal.valueChanges.subscribe((id) => {
+      this.principalSel.set(id ?? 0);
+      const adicionales = this.formulario.controls.campanas;
+      if (adicionales.value.includes(id)) adicionales.setValue(adicionales.value.filter((c) => c !== id));
+    });
     this.formulario.controls.noAplicaHorario.valueChanges.subscribe((sin) => this.alternarHoras(!!sin));
     // La lista se filtra en el navegador; al regresar a la pestaña se recarga para ver
     // cambios hechos en otra pantalla o pestaña (altas, bajas, reactivaciones).
@@ -278,10 +323,28 @@ export class Empleados {
       idSexo: e.idSexo,
       horaEntrada: e.horaEntrada?.slice(0, 5) ?? '',
       horaSalida: e.horaSalida?.slice(0, 5) ?? '',
-      noAplicaHorario: !e.aplicaHorario && !!e.horaEntrada,
+      // El check refleja lo guardado: sin restricción = marcado, tenga o no horas.
+      noAplicaHorario: !e.aplicaHorario,
     });
     this.alternarHoras(this.formulario.controls.noAplicaHorario.value);
     this.editando.set(e);
+    // Campañas: las que ve quien edita + las que tiene el empleado.
+    this.campanasEmpleado.set(null);
+    this.campanasIniciales = [];
+    this.formulario.controls.campanas.setValue([]);
+    this.formulario.controls.principal.setValue(e.idCartera ?? 0);
+    void Promise.all([
+      this.carterasVisibles().length ? Promise.resolve(this.carterasVisibles()) : this.carterasService.consultar(),
+      this.servicio.campanas(e.idEmpleado),
+    ])
+      .then(([visibles, actuales]) => {
+        this.carterasVisibles.set(visibles);
+        this.campanasEmpleado.set(actuales);
+        const ids = new Set(visibles.map((c) => c.idCartera));
+        this.campanasIniciales = actuales.filter((c) => !c.esPrincipal && ids.has(c.idCartera)).map((c) => c.idCartera);
+        this.formulario.controls.campanas.setValue([...this.campanasIniciales]);
+      })
+      .catch(() => undefined);
     // Permisos actuales (si quien edita es administrador; si es él mismo, se ven bloqueados).
     this.permisosEdicion.set(null);
     if (this.sesion.puedeAdministrarPermisos()) {
@@ -316,6 +379,22 @@ export class Empleados {
     return antes.size !== ahora.size || [...ahora].some((p) => !antes.has(p));
   }
 
+  /** ¿Eligió otra principal? Solo si se puede cambiar aquí. */
+  private principalCambiada(): boolean {
+    const e = this.editando();
+    const p = this.formulario.controls.principal.value;
+    return this.puedeCambiarPrincipal() && !!e && !!p && p !== e.idCartera;
+  }
+
+  /** ¿Cambiaron las campañas adicionales? Solo entonces se mandan (o si cambió la principal). */
+  private campanasCambiadas(): boolean {
+    if (this.campanasEmpleado() === null) return false;
+    if (this.principalCambiada()) return true;
+    const antes = new Set(this.campanasIniciales);
+    const ahora = new Set(this.formulario.controls.campanas.value);
+    return antes.size !== ahora.size || [...ahora].some((c) => !antes.has(c));
+  }
+
   protected cancelarEdicion(): void {
     this.ventana?.close();
   }
@@ -328,6 +407,10 @@ export class Empleados {
       return;
     }
     const v = this.formulario.getRawValue();
+    // Si cambia la principal, el empleado se va de esta cartera: se avisa a dónde.
+    const nuevaPrincipal = this.principalCambiada()
+      ? this.carterasVisibles().find((c) => c.idCartera === v.principal)?.nombre ?? null
+      : null;
     this.guardando.set(true);
     this.errorEdicion.set(null);
     try {
@@ -341,6 +424,8 @@ export class Empleados {
         horaSalida: aServidor(v.horaSalida),
         aplicaHorario: this.estadoHorario().aplica,
         permisos: this.permisosCambiados() ? this.permisos() : undefined,
+        campanasAdicionales: this.campanasCambiadas() ? v.campanas : undefined,
+        campanaPrincipal: this.principalCambiada() ? v.principal : undefined,
       });
       const nombreCompleto = [v.nombre, v.paterno, v.materno].map((x) => x.trim()).filter(Boolean).join(' ');
       // La nota del horario solo si cambió (el horario se revisa al iniciar sesión).
@@ -348,7 +433,12 @@ export class Empleados {
         (e.horaEntrada?.slice(0, 5) ?? '') !== v.horaEntrada ||
         (e.horaSalida?.slice(0, 5) ?? '') !== v.horaSalida ||
         e.aplicaHorario !== this.estadoHorario().aplica;
-      this.avisos.exito(
+      if (nuevaPrincipal) {
+        this.avisos.exito(
+          `Cambios guardados: ${nombreCompleto}. Su campaña principal ahora es ${nuevaPrincipal}; para volver a editarlo, cámbiate a esa campaña.`,
+          6000,
+        );
+      } else this.avisos.exito(
         cambioHorario
           ? `Cambios guardados: ${nombreCompleto}. El nuevo horario aplica desde su próximo inicio de sesión.`
           : `Cambios guardados: ${nombreCompleto}.`,

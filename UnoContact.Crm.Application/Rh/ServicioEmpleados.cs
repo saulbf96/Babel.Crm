@@ -132,8 +132,36 @@ public sealed class ServicioEmpleados(
             }
         }
 
-        await repositorio.EditarAsync(idEmpleado, Cartera(), s, usuario.Usuario, ajustes, cancelacion);
+        // Campañas: solo las que ve quien edita. La principal se puede corregir aquí solo si
+        // no tiene cuentas (lo valida la base); con cuentas se cambia en Asignación de cartera.
+        var sesion = Cartera();
+        var nuevaPrincipal = s.CampanaPrincipal is { } np && np != sesion ? np : (byte?)null;
+        IReadOnlyCollection<byte>? adicionales = null, alcance = null;
+        if (s.CampanasAdicionales is not null || nuevaPrincipal is not null)
+        {
+            if (carteras is null)
+                throw new InvalidOperationException("No está disponible el servicio de campañas.");
+            var visibles = (await carteras.ConsultarAsync(cancelacion)).Select(c => c.IdCartera).ToHashSet();
+            if (nuevaPrincipal is { } n && !visibles.Contains(n))
+                throw new ArgumentException("No tienes acceso a la campaña principal elegida.");
+            var principal = nuevaPrincipal ?? sesion;
+            if (s.CampanasAdicionales is { } pedidas)
+            {
+                var limpias = pedidas.Where(c => c != principal).Distinct().ToList();
+                if (limpias.Any(c => !visibles.Contains(c)))
+                    throw new ArgumentException("No tienes acceso a una de las campañas elegidas.");
+                adicionales = limpias;
+            }
+            alcance = visibles.Where(c => c != principal).ToList();
+        }
+
+        await repositorio.EditarAsync(idEmpleado, sesion, s, usuario.Usuario, ajustes, cancelacion);
+        if (alcance is not null)
+            await repositorio.GuardarCampanasAsync(idEmpleado, sesion, adicionales, alcance, nuevaPrincipal, usuario.Usuario, cancelacion);
     }
+
+    public Task<IReadOnlyList<CampanaEmpleado>> ConsultarCampanasAsync(int idEmpleado, CancellationToken cancelacion = default) =>
+        repositorio.CampanasDeEmpleadoAsync(idEmpleado, cancelacion);
 
     public async Task<PermisosEmpleado> ConsultarPermisosAsync(int idEmpleado, CancellationToken cancelacion = default)
     {

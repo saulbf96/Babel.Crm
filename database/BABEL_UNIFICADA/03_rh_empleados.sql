@@ -440,6 +440,157 @@ END
 GO
 
 -- =====================================================================
+--  Campañas del empleado en Editar (28/11/2026).
+--  - Adicionales (rh.EmpleadoCarteraAcceso): se agregan o se quitan (baja
+--    lógica: Activo = 0), solo dentro de las campañas que ve quien edita.
+--  - Principal (rh.EmpleadoCartera): se puede corregir aquí SOLO si no tiene
+--    cuentas activas en su principal actual (error de captura en el alta).
+--    Con cuentas, se cambia en Asignación de cartera. Hace lo mismo que
+--    cart.USP_ASIGNA_PERSONAL: cierra la anterior, abre la nueva y el
+--    departamento sigue a la campaña.
+--  Queda en log.Auditoria (CAMBIA_PRINCIPAL, CAMPANAS_EMPLEADO).
+-- =====================================================================
+CREATE OR ALTER PROCEDURE rh.USP_CAMPANAS_EMPLEADO
+    @IdEmpleado int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    -- Cuentas: solo las activas en su principal (usa IX_Cuenta_Cartera_Empleado).
+    SELECT c.IdCartera, c.Nombre, CAST(1 AS bit) AS EsPrincipal,
+           (SELECT COUNT(*) FROM ope.Cuenta cu
+            WHERE cu.IdCartera = ec.IdCartera AND cu.IdEmpleado = @IdEmpleado AND cu.Activo = 1) AS Cuentas
+    FROM rh.EmpleadoCartera ec
+    JOIN cart.Cartera c ON c.IdCartera = ec.IdCartera
+    WHERE ec.IdEmpleado = @IdEmpleado AND ec.Activo = 1
+    UNION ALL
+    SELECT c.IdCartera, c.Nombre, CAST(0 AS bit), 0
+    FROM rh.EmpleadoCarteraAcceso a
+    JOIN cart.Cartera c ON c.IdCartera = a.IdCartera
+    WHERE a.IdEmpleado = @IdEmpleado AND a.Activo = 1
+      AND NOT EXISTS (SELECT 1 FROM rh.EmpleadoCartera ec
+                      WHERE ec.IdEmpleado = @IdEmpleado AND ec.Activo = 1 AND ec.IdCartera = a.IdCartera)
+    ORDER BY EsPrincipal DESC, Nombre;
+END
+GO
+
+CREATE OR ALTER PROCEDURE rh.USP_GUARDA_CAMPANAS_EMPLEADO
+    @IdEmpleado     int,
+    @IdCartera      tinyint,              -- cartera de la sesión = principal actual del empleado
+    @Adicionales    varchar(max) = NULL,  -- '3,7': las que deben quedar. NULL = no se tocan
+    @Alcance        varchar(max),         -- '1,3,7,9': las que ve quien edita (solo esas se tocan)
+    @NuevaPrincipal tinyint = NULL,       -- NULL o igual a @IdCartera = no cambia
+    @Usuario        varchar(50)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM rh.Empleado e
+                   JOIN rh.EmpleadoCartera ec ON ec.IdEmpleado = e.IdEmpleado AND ec.Activo = 1
+                   WHERE e.IdEmpleado = @IdEmpleado AND e.Activo = 1 AND ec.IdCartera = @IdCartera)
+        THROW 50030, 'El empleado no existe, está dado de baja o no pertenece a tu cartera.', 1;
+
+    DECLARE @Vis TABLE (IdCartera tinyint PRIMARY KEY);
+    INSERT INTO @Vis SELECT DISTINCT c.IdCartera
+    FROM STRING_SPLIT(ISNULL(@Alcance, ''), ',') x
+    JOIN cart.Cartera c ON c.IdCartera = TRY_CAST(x.value AS tinyint);
+
+    DECLARE @Principal tinyint = ISNULL(NULLIF(@NuevaPrincipal, 0), @IdCartera);
+    DECLARE @CambiaPrincipal bit = CASE WHEN @Principal <> @IdCartera THEN 1 ELSE 0 END;
+    DECLARE @NombreAnterior varchar(100) = (SELECT Nombre FROM cart.Cartera WHERE IdCartera = @IdCartera);
+    DECLARE @NombreNueva    varchar(100) = (SELECT Nombre FROM cart.Cartera WHERE IdCartera = @Principal);
+
+    IF @CambiaPrincipal = 1
+    BEGIN
+        IF NOT EXISTS (SELECT 1 FROM cart.Cartera WHERE IdCartera = @Principal AND Activo = 1)
+           OR NOT EXISTS (SELECT 1 FROM @Vis WHERE IdCartera = @Principal)
+            THROW 50034, 'No tienes acceso a la campaña principal elegida.', 1;
+        DECLARE @Cuentas int = (SELECT COUNT(*) FROM ope.Cuenta
+                                WHERE IdCartera = @IdCartera AND IdEmpleado = @IdEmpleado AND Activo = 1);
+        IF @Cuentas > 0
+        BEGIN
+            DECLARE @Msg nvarchar(400) = CONCAT('Tiene ', FORMAT(@Cuentas, 'N0'), ' cuenta(s) asignada(s) en ', @NombreAnterior,
+                '. La campaña principal solo se puede cambiar en Asignación de cartera.');
+            THROW 50033, @Msg, 1;
+        END
+    END
+
+    -- Alcance de las adicionales: lo que ve quien edita, sin la principal que queda.
+    DECLARE @Alc TABLE (IdCartera tinyint PRIMARY KEY);
+    INSERT INTO @Alc SELECT IdCartera FROM @Vis WHERE IdCartera <> @Principal;
+
+    DECLARE @Des TABLE (IdCartera tinyint PRIMARY KEY);
+    IF @Adicionales IS NOT NULL
+        INSERT INTO @Des SELECT DISTINCT c.IdCartera
+        FROM STRING_SPLIT(@Adicionales, ',') x
+        JOIN cart.Cartera c ON c.IdCartera = TRY_CAST(x.value AS tinyint) AND c.Activo = 1
+        WHERE c.IdCartera IN (SELECT IdCartera FROM @Alc);
+
+    DECLARE @Antes varchar(max) = (
+        SELECT STRING_AGG(c.Nombre, ', ') WITHIN GROUP (ORDER BY c.Nombre)
+        FROM rh.EmpleadoCarteraAcceso a JOIN cart.Cartera c ON c.IdCartera = a.IdCartera
+        WHERE a.IdEmpleado = @IdEmpleado AND a.Activo = 1 AND a.IdCartera <> @IdCartera);
+
+    BEGIN TRAN;
+
+    IF @CambiaPrincipal = 1
+    BEGIN
+        DECLARE @Depto tinyint = ISNULL((SELECT IdDepartamento FROM cart.Cartera WHERE IdCartera = @Principal), 12);
+
+        UPDATE rh.EmpleadoCartera SET Activo = 0, FechaBaja = SYSDATETIME()
+        WHERE IdEmpleado = @IdEmpleado AND Activo = 1;
+
+        INSERT INTO rh.EmpleadoCartera (IdEmpleado, IdCartera, IdDepartamento, Activo)
+        VALUES (@IdEmpleado, @Principal, @Depto, 1);
+
+        UPDATE rh.EmpleadoCarteraAcceso SET Activo = 1 WHERE IdEmpleado = @IdEmpleado AND IdCartera = @Principal;
+        IF @@ROWCOUNT = 0
+            INSERT INTO rh.EmpleadoCarteraAcceso (IdEmpleado, IdCartera, Activo) VALUES (@IdEmpleado, @Principal, 1);
+
+        UPDATE rh.Empleado SET IdDepartamento = @Depto WHERE IdEmpleado = @IdEmpleado;
+
+        -- Fue un error de captura: la anterior deja de ser campaña suya, salvo que la elijan como adicional.
+        IF NOT EXISTS (SELECT 1 FROM @Des WHERE IdCartera = @IdCartera)
+            UPDATE rh.EmpleadoCarteraAcceso SET Activo = 0 WHERE IdEmpleado = @IdEmpleado AND IdCartera = @IdCartera;
+
+        INSERT INTO log.Auditoria (Usuario, Accion, Entidad, IdEntidad, Detalle)
+        VALUES (@Usuario, 'CAMBIA_PRINCIPAL', 'rh.EmpleadoCartera', CAST(@IdEmpleado AS varchar(20)),
+                CONCAT('Principal antes: ', @NombreAnterior, ' || después: ', @NombreNueva, ' (sin cuentas; desde Editar empleado)'));
+    END
+
+    IF @Adicionales IS NOT NULL
+    BEGIN
+        UPDATE a SET a.Activo = 0
+        FROM rh.EmpleadoCarteraAcceso a
+        WHERE a.IdEmpleado = @IdEmpleado AND a.Activo = 1
+          AND a.IdCartera IN (SELECT IdCartera FROM @Alc)
+          AND a.IdCartera NOT IN (SELECT IdCartera FROM @Des);
+
+        UPDATE a SET a.Activo = 1
+        FROM rh.EmpleadoCarteraAcceso a
+        WHERE a.IdEmpleado = @IdEmpleado AND a.Activo = 0
+          AND a.IdCartera IN (SELECT IdCartera FROM @Des);
+
+        INSERT INTO rh.EmpleadoCarteraAcceso (IdEmpleado, IdCartera, Activo)
+        SELECT @IdEmpleado, d.IdCartera, 1 FROM @Des d
+        WHERE NOT EXISTS (SELECT 1 FROM rh.EmpleadoCarteraAcceso a WHERE a.IdEmpleado = @IdEmpleado AND a.IdCartera = d.IdCartera);
+    END
+
+    DECLARE @Despues varchar(max) = (
+        SELECT STRING_AGG(c.Nombre, ', ') WITHIN GROUP (ORDER BY c.Nombre)
+        FROM rh.EmpleadoCarteraAcceso a JOIN cart.Cartera c ON c.IdCartera = a.IdCartera
+        WHERE a.IdEmpleado = @IdEmpleado AND a.Activo = 1 AND a.IdCartera <> @Principal);
+
+    IF ISNULL(@Antes, '') <> ISNULL(@Despues, '')
+        INSERT INTO log.Auditoria (Usuario, Accion, Entidad, IdEntidad, Detalle)
+        VALUES (@Usuario, 'CAMPANAS_EMPLEADO', 'rh.EmpleadoCarteraAcceso', CAST(@IdEmpleado AS varchar(20)),
+                CONCAT('Adicionales antes: ', ISNULL(@Antes, '(ninguna)'), ' || después: ', ISNULL(@Despues, '(ninguna)')));
+
+    COMMIT;
+END
+GO
+
+-- =====================================================================
 --  Catalogos para los combos de las pantallas
 -- =====================================================================
 CREATE OR ALTER PROCEDURE rh.USP_CONSULTA_PUESTOS

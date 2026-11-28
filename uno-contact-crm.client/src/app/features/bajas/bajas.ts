@@ -215,7 +215,7 @@ export class Bajas {
       if (this.modo() === 'baja') {
         const r = await this.servicio.darDeBaja(e.idEmpleado, { idCausaBaja, fechaBaja: this.hoy, comentario: comentario.trim() });
         const cuentas = r.cuentasAsignadas > 0
-          ? ` Tenía ${r.cuentasAsignadas.toLocaleString('es-MX')} cuentas asignadas: reasígnalas en "Asignar personal".`
+          ? ` Tenía ${r.cuentasAsignadas.toLocaleString('es-MX')} cuentas asignadas: reasígnalas en "Asignación de cartera".`
           : '';
         this.aviso(`${e.nombreCompleto} quedó dado de baja y su usuario desactivado.${cuentas}`, 8000);
       } else {

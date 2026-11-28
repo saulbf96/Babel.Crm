@@ -1,4 +1,4 @@
-/** Personal y resultados de la pantalla "Asignar personal a cartera". */
+/** Personal y resultados de la pantalla "Asignación de cartera". */
 export interface PersonalCartera {
   idEmpleado: number;
   nombreCompleto: string;

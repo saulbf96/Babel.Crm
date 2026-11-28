@@ -182,6 +182,154 @@ public sealed class ServicioEmpleadosTests
         Assert.Equal((hoy.AddDays(-56), hoy), repositorio.RangoAltas);
     }
 
+    // ---- Multi-campaña (26/11/2026) ----
+
+    [Fact]
+    public async Task Multicampana_sin_principal_toma_la_de_la_sesion_si_esta_elegida()
+    {
+        var repositorio = new RepositorioEmpleadosFalso();
+        var servicio = new ServicioEmpleados(repositorio, new UsuarioActualFalso { IdCartera = 10 }, carteras: new CarterasFalsas(1, 10));
+
+        await servicio.AltaAsync(new SolicitudAltaEmpleado(14, 1, Entrada, Salida, "PRUEBA", "FLUJO", "LOPEZ",
+            Carteras: [1, 10, 1]));
+
+        Assert.Equal(10, repositorio.IdCarteraRecibido);
+        Assert.Equal(new byte[] { 1, 10 }, repositorio.SolicitudRecibida?.Carteras); // sin repetidas
+        Assert.Equal((byte)10, repositorio.SolicitudRecibida?.CarteraPrincipal);
+    }
+
+    [Fact]
+    public async Task Multicampana_sin_principal_y_sin_la_de_la_sesion_toma_la_primera()
+    {
+        var repositorio = new RepositorioEmpleadosFalso();
+        var servicio = new ServicioEmpleados(repositorio, new UsuarioActualFalso { IdCartera = 7 }, carteras: new CarterasFalsas(1, 10));
+
+        await servicio.AltaAsync(new SolicitudAltaEmpleado(14, 1, Entrada, Salida, "PRUEBA", "FLUJO", "LOPEZ",
+            Carteras: [10, 1]));
+
+        Assert.Equal(10, repositorio.IdCarteraRecibido);
+    }
+
+    [Fact]
+    public async Task Multicampana_principal_que_no_esta_en_las_elegidas_se_rechaza()
+    {
+        var repositorio = new RepositorioEmpleadosFalso();
+        var servicio = new ServicioEmpleados(repositorio, new UsuarioActualFalso(), carteras: new CarterasFalsas(1, 10));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => servicio.AltaAsync(
+            new SolicitudAltaEmpleado(14, 1, Entrada, Salida, "PRUEBA", "FLUJO", "LOPEZ",
+                Carteras: [1, 10], CarteraPrincipal: 3)));
+
+        Assert.Null(repositorio.SolicitudRecibida);
+    }
+
+    [Fact]
+    public async Task Multicampana_con_una_campana_sin_acceso_se_rechaza()
+    {
+        var repositorio = new RepositorioEmpleadosFalso();
+        var servicio = new ServicioEmpleados(repositorio, new UsuarioActualFalso(), carteras: new CarterasFalsas(1));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => servicio.AltaAsync(
+            new SolicitudAltaEmpleado(14, 1, Entrada, Salida, "PRUEBA", "FLUJO", "LOPEZ",
+                Carteras: [1, 10], CarteraPrincipal: 1)));
+
+        Assert.Null(repositorio.SolicitudRecibida);
+    }
+
+    // ---- Campañas adicionales en Editar (28/11/2026) ----
+
+    [Fact]
+    public async Task Editar_campanas_quita_la_principal_y_limita_el_alcance_a_lo_que_ve()
+    {
+        var repositorio = new RepositorioEmpleadosFalso();
+        var servicio = new ServicioEmpleados(repositorio, new UsuarioActualFalso { IdCartera = 1 }, carteras: new CarterasFalsas(1, 3, 7));
+
+        await servicio.EditarAsync(10, new SolicitudEdicionEmpleado("ANA", "PEREZ", "LOPEZ", 14, 2, Entrada, Salida,
+            CampanasAdicionales: [1, 3, 3]));
+
+        Assert.Equal(new byte[] { 3 }, repositorio.CampanasGuardadas!.Value.Adicionales);       // sin la principal ni repetidas
+        Assert.Equal(new byte[] { 3, 7 }, repositorio.CampanasGuardadas!.Value.Alcance.Order()); // solo lo que ve, sin la principal
+    }
+
+    [Fact]
+    public async Task Editar_campana_sin_acceso_se_rechaza_sin_guardar()
+    {
+        var repositorio = new RepositorioEmpleadosFalso();
+        var servicio = new ServicioEmpleados(repositorio, new UsuarioActualFalso { IdCartera = 1 }, carteras: new CarterasFalsas(1, 3));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => servicio.EditarAsync(10,
+            new SolicitudEdicionEmpleado("ANA", "PEREZ", "LOPEZ", 14, 2, Entrada, Salida, CampanasAdicionales: [9])));
+
+        Assert.Null(repositorio.Edicion);
+        Assert.Null(repositorio.CampanasGuardadas);
+    }
+
+    [Fact]
+    public async Task Editar_cambia_principal_y_la_anterior_puede_quedar_como_adicional()
+    {
+        var repositorio = new RepositorioEmpleadosFalso();
+        var servicio = new ServicioEmpleados(repositorio, new UsuarioActualFalso { IdCartera = 1 }, carteras: new CarterasFalsas(1, 3, 7));
+
+        await servicio.EditarAsync(10, new SolicitudEdicionEmpleado("ANA", "PEREZ", "LOPEZ", 14, 2, Entrada, Salida,
+            CampanasAdicionales: [1, 3], CampanaPrincipal: 3));
+
+        var g = repositorio.CampanasGuardadas!.Value;
+        Assert.Equal((byte)3, g.NuevaPrincipal);
+        Assert.Equal(new byte[] { 1 }, g.Adicionales);              // la nueva principal no va como adicional
+        Assert.Equal(new byte[] { 1, 7 }, g.Alcance.Order());       // la anterior entra al alcance
+    }
+
+    [Fact]
+    public async Task Editar_principal_sin_acceso_se_rechaza_sin_guardar()
+    {
+        var repositorio = new RepositorioEmpleadosFalso();
+        var servicio = new ServicioEmpleados(repositorio, new UsuarioActualFalso { IdCartera = 1 }, carteras: new CarterasFalsas(1, 3));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => servicio.EditarAsync(10,
+            new SolicitudEdicionEmpleado("ANA", "PEREZ", "LOPEZ", 14, 2, Entrada, Salida, CampanaPrincipal: 9)));
+
+        Assert.Null(repositorio.Edicion);
+    }
+
+    [Fact]
+    public async Task Editar_principal_igual_a_la_actual_no_la_cambia()
+    {
+        var repositorio = new RepositorioEmpleadosFalso();
+        var servicio = new ServicioEmpleados(repositorio, new UsuarioActualFalso { IdCartera = 1 }, carteras: new CarterasFalsas(1, 3));
+
+        await servicio.EditarAsync(10, new SolicitudEdicionEmpleado("ANA", "PEREZ", "LOPEZ", 14, 2, Entrada, Salida, CampanaPrincipal: 1));
+
+        Assert.Null(repositorio.CampanasGuardadas);
+    }
+
+    [Fact]
+    public async Task Editar_sin_campanas_no_las_toca()
+    {
+        var repositorio = new RepositorioEmpleadosFalso();
+        var servicio = new ServicioEmpleados(repositorio, new UsuarioActualFalso { IdCartera = 1 }, carteras: new CarterasFalsas(1, 3));
+
+        await servicio.EditarAsync(10, new SolicitudEdicionEmpleado("ANA", "PEREZ", "LOPEZ", 14, 2, Entrada, Salida));
+
+        Assert.Null(repositorio.CampanasGuardadas);
+    }
+
+    /// <summary>Solo "ve" las carteras indicadas (como cart.USP_CONSULTA_CARTERAS del admin).</summary>
+    private sealed class CarterasFalsas(params byte[] visibles) : UnoContact.Crm.Application.Carteras.IServicioCarteras
+    {
+        public Task<UnoContact.Crm.Application.Catalogos.CarteraDto?> ValidarAsync(byte idCartera, CancellationToken cancelacion = default) =>
+            Task.FromResult(visibles.Contains(idCartera)
+                ? new UnoContact.Crm.Application.Catalogos.CarteraDto(idCartera, "C" + idCartera, 1, "CLIENTE", null, null)
+                : null);
+
+        public Task<IReadOnlyList<UnoContact.Crm.Application.Catalogos.CarteraDto>> ConsultarAsync(CancellationToken cancelacion = default) =>
+            Task.FromResult<IReadOnlyList<UnoContact.Crm.Application.Catalogos.CarteraDto>>(
+                visibles.Select(v => new UnoContact.Crm.Application.Catalogos.CarteraDto(v, "C" + v, 1, "CLIENTE", null, null)).ToList());
+        public Task<IReadOnlyList<UnoContact.Crm.Application.Carteras.PersonalCartera>> ConsultarPersonalAsync(byte idCartera, string? texto, CancellationToken cancelacion = default) => throw new NotImplementedException();
+        public Task<UnoContact.Crm.Application.Carteras.ResultadoAsignacion> AsignarAsync(UnoContact.Crm.Application.Carteras.SolicitudAsignacionPersonal solicitud, CancellationToken cancelacion = default) => throw new NotImplementedException();
+        public Task<UnoContact.Crm.Application.Carteras.ResultadoRestauracion> RestaurarAsync(IReadOnlyList<int> idsEmpleados, CancellationToken cancelacion = default) => throw new NotImplementedException();
+        public Task<IReadOnlyList<UnoContact.Crm.Application.Carteras.OperativoResumen>> ConsultarOperativoAsync(int? idEmpleado, byte? idCartera, CancellationToken cancelacion = default) => throw new NotImplementedException();
+    }
+
     private sealed class RepositorioEmpleadosFalso : IRepositorioEmpleados
     {
         public SolicitudEdicionEmpleado? Edicion { get; private set; }
@@ -207,6 +355,17 @@ public sealed class ServicioEmpleadosTests
         {
             Edicion = solicitud;
             EdicionCartera = idCartera;
+            return Task.CompletedTask;
+        }
+
+        public (IReadOnlyCollection<byte>? Adicionales, IReadOnlyCollection<byte> Alcance, byte? NuevaPrincipal)? CampanasGuardadas { get; private set; }
+
+        public Task<IReadOnlyList<CampanaEmpleado>> CampanasDeEmpleadoAsync(int idEmpleado, CancellationToken cancelacion = default) =>
+            Task.FromResult<IReadOnlyList<CampanaEmpleado>>([]);
+
+        public Task GuardarCampanasAsync(int idEmpleado, byte idCartera, IReadOnlyCollection<byte>? adicionales, IReadOnlyCollection<byte> alcance, byte? nuevaPrincipal, string usuario, CancellationToken cancelacion = default)
+        {
+            CampanasGuardadas = (adicionales, alcance, nuevaPrincipal);
             return Task.CompletedTask;
         }
 
