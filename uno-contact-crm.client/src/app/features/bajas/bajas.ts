@@ -83,7 +83,8 @@ export class Bajas {
   protected readonly estatus = signal<EstatusBaja>('Activos');
   /** Búsqueda en tiempo real: nombre, usuario, puesto, causa o comentario de la baja. */
   protected readonly buscar = signal('');
-  protected readonly columnas = ['num', 'empleado', 'puesto', 'ingreso', 'cuentas', 'estatus', 'acciones'];
+  // Sin columna Cuentas (28/11/2026): el aviso de cuentas sale solo en la ventana de baja.
+  protected readonly columnas = ['num', 'empleado', 'puesto', 'ingreso', 'estatus', 'acciones'];
 
   /** Se cargan TODOS una vez; estatus y búsqueda se filtran en el navegador (instantáneo). */
   protected readonly filtrados = computed(() => {
@@ -215,7 +216,7 @@ export class Bajas {
       if (this.modo() === 'baja') {
         const r = await this.servicio.darDeBaja(e.idEmpleado, { idCausaBaja, fechaBaja: this.hoy, comentario: comentario.trim() });
         const cuentas = r.cuentasAsignadas > 0
-          ? ` Tenía ${r.cuentasAsignadas.toLocaleString('es-MX')} cuentas asignadas: reasígnalas en "Asignación de cartera".`
+          ? ` Tenía ${r.cuentasAsignadas.toLocaleString('es-MX')} cuentas asignadas: se reasignan en la siguiente "Carga de asignaciones".`
           : '';
         this.aviso(`${e.nombreCompleto} quedó dado de baja y su usuario desactivado.${cuentas}`, 8000);
       } else {
@@ -264,7 +265,6 @@ export class Bajas {
           { titulo: 'Usuario', valor: (e) => e.usuario ?? '', ancho: 14 },
           { titulo: 'Puesto', valor: (e) => e.puesto, ancho: 26 },
           { titulo: 'Ingreso', valor: (e) => fechaExcel(e.fechaIngreso), ancho: 12, formato: 'dd/mm/yyyy' },
-          { titulo: 'Cuentas', valor: (e) => e.cuentasAsignadas, ancho: 10 },
           { titulo: 'Estatus', valor: (e) => (e.activo ? 'Activo' : 'Baja'), ancho: 10 },
           {
             titulo: 'Fecha de baja',

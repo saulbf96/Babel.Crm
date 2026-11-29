@@ -7,6 +7,16 @@ public sealed class ReglasPermisosTests
 {
     private static readonly Perfil[] Admin = [Perfil.Administrador];
     private static readonly Perfil[] Asesor = [Perfil.Asesor];
+    private static readonly Perfil[] Supervisor = [Perfil.Supervisor];
+
+    [Fact]
+    public void Dan_permisos_todos_menos_los_gestores()
+    {
+        Assert.True(ReglasPermisos.PuedeAdministrar(Admin, false));
+        Assert.True(ReglasPermisos.PuedeAdministrar(Supervisor, false));  // coordinador/supervisor
+        Assert.True(ReglasPermisos.PuedeAdministrar([], true));           // ROOT
+        Assert.False(ReglasPermisos.PuedeAdministrar(Asesor, false));     // gestor
+    }
 
     [Fact]
     public void Root_tiene_todo_y_los_ajustes_le_aplican()
@@ -45,11 +55,11 @@ public sealed class ReglasPermisosTests
     }
 
     [Fact]
-    public void Solo_administradores_o_root_dan_permisos()
+    public void Los_gestores_no_dan_permisos()
     {
         var error = ReglasPermisos.ValidarCambio(Asesor, false, new HashSet<string> { "empleados" }, 1, 2,
             new HashSet<string>(), ["empleados"]);
-        Assert.Equal("Solo un administrador puede dar o quitar permisos.", error);
+        Assert.Equal("Los gestores no pueden dar ni quitar permisos.", error);
     }
 
     [Fact]

@@ -232,8 +232,13 @@ h1 {
   background: #fff1f2;
 }
 
+/* "Dar de baja" SIEMPRE en rojo. Se usan las variables del botón de Material: antes solo se
+   ponía "color" y, según el orden de carga de estilos, a veces ganaba el azul del tema. */
 .btn-baja-linea {
-  color: #c20412;
+  --mat-button-outlined-label-text-color: #c20412;
+  --mat-button-outlined-outline-color: rgba(194, 4, 18, 0.45);
+  --mat-button-outlined-state-layer-color: #c20412;
+  --mat-button-outlined-ripple-color: rgba(194, 4, 18, 0.12);
 }
 
 .chip {

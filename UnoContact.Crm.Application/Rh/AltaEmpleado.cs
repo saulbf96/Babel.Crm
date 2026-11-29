@@ -78,9 +78,8 @@ public sealed record SolicitudEdicionEmpleado(
     // Permisos que quedarán. null = no se cambian.
     IReadOnlyList<string>? Permisos = null,
     // Campañas adicionales que quedarán (sin la principal). null = no se cambian.
-    IReadOnlyList<byte>? CampanasAdicionales = null,
-    // Nueva campaña principal (corrección de captura). null = no cambia. Solo si no tiene cuentas.
-    byte? CampanaPrincipal = null);
+    // La principal NO se cambia en Editar: solo en Asignación de cartera (decisión 28/11/2026).
+    IReadOnlyList<byte>? CampanasAdicionales = null);
 
 /// <summary>
 /// Campaña a la que tiene acceso el empleado (la principal es con la que entra).

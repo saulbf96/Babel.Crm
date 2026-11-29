@@ -30,7 +30,21 @@ export class SesionService {
       this.http.post<ResultadoInicioSesion>('/api/acceso/iniciar', { usuario, contrasena }),
     );
     await this.cargar();
+    this.animarInicio = true; // la siguiente vez que se muestre Inicio, con animación
     return resultado;
+  }
+
+  /**
+   * Animación de bienvenida: solo después de un inicio de sesión exitoso. Vive en memoria,
+   * así que un F5 la borra (no anima) y al regresar a Inicio desde otro módulo ya se consumió.
+   */
+  private animarInicio = false;
+
+  /** true una sola vez después del login; las siguientes llamadas regresan false. */
+  consumirAnimacionInicio(): boolean {
+    const animar = this.animarInicio;
+    this.animarInicio = false;
+    return animar;
   }
 
   /** Cambia la contraseña del usuario autenticado y refresca la sesión (baja la bandera). */
@@ -73,8 +87,9 @@ export class SesionService {
   }
 
   /** Solo administradores (o ROOT) dan permisos. */
+  /** Todos menos los gestores/asesores (siempre limitado a los permisos que uno mismo tiene). */
   puedeAdministrarPermisos(): boolean {
-    return this.esRoot() || this.tienePerfil('Administrador');
+    return this.esRoot() || this.tienePerfil('Administrador') || this.tienePerfil('Supervisor');
   }
 
   /** Lo que puede dar o quitar: ROOT todo (null); un admin, solo lo que él tiene. */

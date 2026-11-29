@@ -174,7 +174,6 @@ export class Empleados {
     horaSalida: [''],
     noAplicaHorario: [false],
     campanas: [[] as number[]],
-    principal: [0],
   });
 
   // ---------- Campañas en Editar ----------
@@ -184,15 +183,11 @@ export class Empleados {
   /** Campañas actuales del empleado; null = cargando o no se pudieron leer (no se tocan). */
   protected readonly campanasEmpleado = signal<CampanaEmpleado[] | null>(null);
   private campanasIniciales: number[] = [];
+  /** La principal solo se muestra: se cambia en Asignación de cartera (decisión 28/11/2026). */
   protected readonly principalEdicion = computed(() => this.campanasEmpleado()?.find((c) => c.esPrincipal) ?? null);
-  /** Sin cuentas en su principal: se puede corregir aquí (error de captura). Con cuentas: Asignación de cartera. */
-  protected readonly puedeCambiarPrincipal = computed(() => (this.principalEdicion()?.cuentas ?? 1) === 0);
-  /** Opciones de principal: las que ve quien edita. */
-  protected readonly principalOpciones = computed(() => this.carterasVisibles());
-  private readonly principalSel = signal(0);
-  /** Opciones de adicionales: las que ve, sin la principal elegida. */
+  /** Opciones de adicionales: cualquier campaña activa, sin su principal. */
   protected readonly campanasOpciones = computed(() => {
-    const principal = this.principalSel() || this.editando()?.idCartera;
+    const principal = this.editando()?.idCartera;
     return this.carterasVisibles().filter((c) => c.idCartera !== principal);
   });
   /** Adicionales que tiene pero quien edita no administra: se muestran y no se tocan. */
@@ -201,6 +196,16 @@ export class Empleados {
     return (this.campanasEmpleado() ?? []).filter((c) => !c.esPrincipal && !visibles.has(c.idCartera));
   });
   protected readonly campanasAjenasTexto = computed(() => this.campanasAjenas().map((c) => c.nombre).join(', '));
+  /** Cuentas por campaña adicional actual: con cuentas no se puede quitar. */
+  protected readonly cuentasAdicional = computed(() => {
+    const m = new Map<number, number>();
+    for (const c of this.campanasEmpleado() ?? []) if (!c.esPrincipal) m.set(c.idCartera, c.cuentas);
+    return m;
+  });
+  /** Adicional que ya tiene y en la que tiene cuentas: queda marcada y bloqueada. */
+  protected adicionalBloqueada(idCartera: number): boolean {
+    return (this.cuentasAdicional().get(idCartera) ?? 0) > 0;
+  }
   private readonly campanasSel = signal<number[]>([]);
   protected readonly resumenCampanasEdicion = computed(() => {
     const sel = new Set(this.campanasSel());
@@ -240,12 +245,6 @@ export class Empleados {
   constructor() {
     void this.cargar();
     this.formulario.controls.campanas.valueChanges.subscribe((ids) => this.campanasSel.set(ids ?? []));
-    // La principal no puede ser también adicional.
-    this.formulario.controls.principal.valueChanges.subscribe((id) => {
-      this.principalSel.set(id ?? 0);
-      const adicionales = this.formulario.controls.campanas;
-      if (adicionales.value.includes(id)) adicionales.setValue(adicionales.value.filter((c) => c !== id));
-    });
     this.formulario.controls.noAplicaHorario.valueChanges.subscribe((sin) => this.alternarHoras(!!sin));
     // La lista se filtra en el navegador; al regresar a la pestaña se recarga para ver
     // cambios hechos en otra pantalla o pestaña (altas, bajas, reactivaciones).
@@ -332,9 +331,9 @@ export class Empleados {
     this.campanasEmpleado.set(null);
     this.campanasIniciales = [];
     this.formulario.controls.campanas.setValue([]);
-    this.formulario.controls.principal.setValue(e.idCartera ?? 0);
     void Promise.all([
-      this.carterasVisibles().length ? Promise.resolve(this.carterasVisibles()) : this.carterasService.consultar(),
+      // Cualquier campaña activa: se le puede agregar cualquier campaña.
+      this.carterasVisibles().length ? Promise.resolve(this.carterasVisibles()) : this.carterasService.destinos(),
       this.servicio.campanas(e.idEmpleado),
     ])
       .then(([visibles, actuales]) => {
@@ -379,17 +378,9 @@ export class Empleados {
     return antes.size !== ahora.size || [...ahora].some((p) => !antes.has(p));
   }
 
-  /** ¿Eligió otra principal? Solo si se puede cambiar aquí. */
-  private principalCambiada(): boolean {
-    const e = this.editando();
-    const p = this.formulario.controls.principal.value;
-    return this.puedeCambiarPrincipal() && !!e && !!p && p !== e.idCartera;
-  }
-
-  /** ¿Cambiaron las campañas adicionales? Solo entonces se mandan (o si cambió la principal). */
+  /** ¿Cambiaron las campañas adicionales? Solo entonces se mandan. */
   private campanasCambiadas(): boolean {
     if (this.campanasEmpleado() === null) return false;
-    if (this.principalCambiada()) return true;
     const antes = new Set(this.campanasIniciales);
     const ahora = new Set(this.formulario.controls.campanas.value);
     return antes.size !== ahora.size || [...ahora].some((c) => !antes.has(c));
@@ -407,10 +398,6 @@ export class Empleados {
       return;
     }
     const v = this.formulario.getRawValue();
-    // Si cambia la principal, el empleado se va de esta cartera: se avisa a dónde.
-    const nuevaPrincipal = this.principalCambiada()
-      ? this.carterasVisibles().find((c) => c.idCartera === v.principal)?.nombre ?? null
-      : null;
     this.guardando.set(true);
     this.errorEdicion.set(null);
     try {
@@ -425,7 +412,6 @@ export class Empleados {
         aplicaHorario: this.estadoHorario().aplica,
         permisos: this.permisosCambiados() ? this.permisos() : undefined,
         campanasAdicionales: this.campanasCambiadas() ? v.campanas : undefined,
-        campanaPrincipal: this.principalCambiada() ? v.principal : undefined,
       });
       const nombreCompleto = [v.nombre, v.paterno, v.materno].map((x) => x.trim()).filter(Boolean).join(' ');
       // La nota del horario solo si cambió (el horario se revisa al iniciar sesión).
@@ -433,12 +419,7 @@ export class Empleados {
         (e.horaEntrada?.slice(0, 5) ?? '') !== v.horaEntrada ||
         (e.horaSalida?.slice(0, 5) ?? '') !== v.horaSalida ||
         e.aplicaHorario !== this.estadoHorario().aplica;
-      if (nuevaPrincipal) {
-        this.avisos.exito(
-          `Cambios guardados: ${nombreCompleto}. Su campaña principal ahora es ${nuevaPrincipal}; para volver a editarlo, cámbiate a esa campaña.`,
-          6000,
-        );
-      } else this.avisos.exito(
+      this.avisos.exito(
         cambioHorario
           ? `Cambios guardados: ${nombreCompleto}. El nuevo horario aplica desde su próximo inicio de sesión.`
           : `Cambios guardados: ${nombreCompleto}.`,

@@ -10,7 +10,9 @@ public sealed class ServicioCatalogos(
 {
     public async Task<CatalogosDto> ConsultarAsync(CancellationToken cancelacion = default)
     {
-        var carteras = await repositorio.ConsultarCarterasAsync(usuario.IdUsuario, cancelacion);
+        // Misma regla que Cambia cartera: con ese permiso (o ROOT) todas las campañas; sin él, las suyas.
+        var todas = usuario.EsRoot || usuario.Permisos.Contains(Carteras.ServicioCarteras.PermisoCambiaCartera);
+        var carteras = await repositorio.ConsultarCarterasAsync(todas ? null : usuario.IdUsuario, cancelacion);
         var puestos = await repositorio.ConsultarPuestosAsync(cancelacion);
         var departamentos = await repositorio.ConsultarDepartamentosAsync(cancelacion);
         var sexos = await repositorio.ConsultarSexosAsync(cancelacion);

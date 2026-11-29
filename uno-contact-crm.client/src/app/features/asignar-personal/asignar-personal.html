@@ -1,147 +1,165 @@
 <section class="encabezado">
   <h1>Asignación de cartera</h1>
   <p class="subtitulo">
-    Busca empleados, selecciónalos y muévelos a la cartera destino. Un empleado solo
-    puede tener una cartera activa. Si marcas “Registrar en operativo”, también se
-    registra en el operativo de la cartera.
+    Mueve a la gente de <strong>{{ campanaActual() }}</strong> a otra campaña. Solo se puede mover a quien no tiene cuentas.
   </p>
 </section>
 
-@if (catalogos(); as c) {
-  <form class="filtros" (ngSubmit)="buscar()">
-    <mat-form-field appearance="outline">
-      <mat-label>Cartera destino</mat-label>
-      <mat-select [ngModel]="carteraId()" (ngModelChange)="cambiarCartera($event)" name="cartera">
-        @for (cartera of c.carteras; track cartera.idCartera) {
-          <mat-option [value]="cartera.idCartera">{{ cartera.nombre }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
-
-    <mat-form-field appearance="outline">
-      <mat-label>Nombre del empleado</mat-label>
-      <input matInput [ngModel]="texto()" (ngModelChange)="texto.set($event)" name="texto" autocomplete="off" />
-    </mat-form-field>
-
-    <mat-form-field appearance="outline">
-      <mat-label>Departamento destino</mat-label>
-      <mat-select [ngModel]="departamentoId()" (ngModelChange)="departamentoId.set($event)" name="departamento">
-        <mat-option [value]="0">El de la cartera</mat-option>
-        @for (departamento of c.departamentos; track departamento.idDepartamento) {
-          <mat-option [value]="departamento.idDepartamento">{{ departamento.nombre }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
-
-    <mat-checkbox
-      [ngModel]="registrarOperativo()"
-      (ngModelChange)="registrarOperativo.set($event)"
-      name="operativo"
-    >
-      Registrar en operativo
-    </mat-checkbox>
-
-    <div class="acciones">
-      <button mat-flat-button color="primary" type="submit" [disabled]="cargando()">
-        <mat-icon>search</mat-icon> Buscar
+<div class="filtros">
+  <mat-form-field appearance="outline" class="buscador" subscriptSizing="dynamic">
+    <mat-label>Buscar</mat-label>
+    <mat-icon matPrefix>search</mat-icon>
+    <input
+      matInput
+      [ngModel]="texto()"
+      (ngModelChange)="filtrar($event)"
+      name="texto"
+      autocomplete="off"
+      placeholder="Ej. nombre, usuario, puesto o campaña"
+    />
+    @if (texto()) {
+      <button matSuffix mat-icon-button type="button" aria-label="Borrar búsqueda" (click)="filtrar('')">
+        <mat-icon>close</mat-icon>
       </button>
-      <button
-        mat-flat-button
-        color="accent"
-        type="button"
-        [disabled]="guardando() || seleccionadosCount() === 0"
-        (click)="asignar()"
-      >
-        <mat-icon>group_add</mat-icon> Asignar ({{ seleccionadosCount() }})
+    }
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="destino" subscriptSizing="dynamic">
+    <mat-label>Campaña destino</mat-label>
+    <mat-select [value]="destino()" (valueChange)="destino.set($event)">
+      @for (c of carteras(); track c.idCartera) {
+        <mat-option [value]="c.idCartera">{{ c.nombre }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <button
+    mat-flat-button
+    color="primary"
+    type="button"
+    (click)="confirmar()"
+    [disabled]="guardando() || !destino() || elegidos().length === 0"
+  >
+    <mat-icon>swap_horiz</mat-icon> Cambiar campaña ({{ elegidos().length }})
+  </button>
+</div>
+
+<!-- Confirmación: a quién se cambia y de qué campaña a cuál. -->
+<ng-template #dlgConfirmar>
+  <div class="confirmar">
+    <div class="confirmar-titulo">
+      <mat-icon>swap_horiz</mat-icon>
+      <h2>Cambiar campaña principal</h2>
+    </div>
+    <p>
+      Vas a cambiar a <strong>{{ elegidos().length }}</strong> empleado(s) a <strong>{{ nombreDestino() }}</strong>.
+      Su campaña anterior se quita; sus campañas adicionales se van con él.
+    </p>
+    <ul class="confirmar-lista">
+      @for (p of elegidos(); track p.idEmpleado) {
+        <li>
+          <div class="fila-confirmar">
+            <span class="nombre">{{ p.nombreCompleto }}</span>
+            <span class="ruta">{{ p.cartera }} <mat-icon>arrow_forward</mat-icon> {{ nombreDestino() }}</span>
+          </div>
+          @if (p.adicionales) {
+            <div class="lleva">Se lleva sus adicionales: {{ p.adicionales }}</div>
+          }
+        </li>
+      }
+    </ul>
+    <div class="confirmar-acciones">
+      <button mat-button type="button" (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
+      <button mat-flat-button color="primary" type="button" (click)="asignar()" [disabled]="guardando()">
+        <mat-icon>check</mat-icon> {{ guardando() ? 'Cambiando…' : 'Confirmar' }}
       </button>
     </div>
-  </form>
-}
+  </div>
+</ng-template>
 
 @if (cargando()) {
   <mat-progress-bar mode="indeterminate" />
 }
 
-@if (operativo().length > 0) {
-  <div class="aviso-operativo">
-    <mat-icon>info</mat-icon>
-    <span>{{ operativo().length }} empleado(s) en operativo en esta cartera.</span>
-    <button mat-stroked-button type="button" [disabled]="restaurando()" (click)="restaurar()">
-      <mat-icon>undo</mat-icon> Restaurar operativo
-    </button>
-  </div>
-}
-
 @if (busco() && !cargando()) {
-  <div class="resumen">
-    <span>{{ personal().length }} empleado(s)</span>
-    <button mat-button type="button" (click)="seleccionarTodos()">
-      {{ todosSeleccionados() ? 'Quitar selección' : 'Seleccionar todos' }}
-    </button>
-  </div>
+  <p class="conteo">
+    {{ filtrados().length }} de {{ todos().length }} empleado(s)
+    @if (elegidos().length) {
+      · <strong>{{ elegidos().length }} marcado(s)</strong>
+    }
+  </p>
 }
 
 <div class="tabla-contenedor">
   <table mat-table [dataSource]="pag.pagina()">
     <ng-container matColumnDef="seleccion">
-      <th mat-header-cell *matHeaderCellDef>
+      <th mat-header-cell *matHeaderCellDef class="col-check">
         <mat-checkbox
-          [checked]="todosSeleccionados()"
-          [indeterminate]="seleccionadosCount() > 0 && !todosSeleccionados()"
-          (change)="seleccionarTodos()"
-          aria-label="Seleccionar todos"
+          [checked]="todosMarcados()"
+          [indeterminate]="algunosMarcados()"
+          (change)="alternarTodos()"
+          matTooltip="Marcar a todos los que se ven (que se puedan cambiar)"
+          aria-label="Marcar a todos"
         />
       </th>
-      <td mat-cell *matCellDef="let p">
-        <mat-checkbox
-          [checked]="estaSeleccionado(p.idEmpleado)"
-          (change)="toggle(p.idEmpleado)"
-          [aria-label]="'Seleccionar ' + p.nombreCompleto"
-        />
+      <!-- La casilla ya marca: que el clic no llegue también al renglón (se desmarcaría). -->
+      <td mat-cell *matCellDef="let p" class="col-check" (click)="$event.stopPropagation()">
+        <span [matTooltip]="motivoNoMarcar(p)" [matTooltipDisabled]="puedeMarcar(p)">
+          <mat-checkbox
+            [checked]="marcado(p)"
+            [disabled]="!puedeMarcar(p)"
+            (change)="alternar(p)"
+            [attr.aria-label]="'Marcar a ' + p.nombreCompleto"
+          />
+        </span>
       </td>
     </ng-container>
-
     <ng-container matColumnDef="num">
       <th mat-header-cell *matHeaderCellDef class="col-num">#</th>
-      <td mat-cell *matCellDef="let fila; let i = index" class="col-num">{{ pag.numero(i) }}</td>
+      <td mat-cell *matCellDef="let p; let i = index" class="col-num">{{ pag.numero(i) }}</td>
     </ng-container>
-
+    <ng-container matColumnDef="usuario">
+      <th mat-header-cell *matHeaderCellDef>Usuario</th>
+      <td mat-cell *matCellDef="let p">{{ p.usuario }}</td>
+    </ng-container>
     <ng-container matColumnDef="nombre">
-      <th mat-header-cell *matHeaderCellDef>Empleado</th>
+      <th mat-header-cell *matHeaderCellDef>Nombre</th>
       <td mat-cell *matCellDef="let p">{{ p.nombreCompleto }}</td>
     </ng-container>
-
     <ng-container matColumnDef="puesto">
       <th mat-header-cell *matHeaderCellDef>Puesto</th>
       <td mat-cell *matCellDef="let p">{{ p.puesto }}</td>
     </ng-container>
-
-    <ng-container matColumnDef="departamento">
-      <th mat-header-cell *matHeaderCellDef>Departamento</th>
-      <td mat-cell *matCellDef="let p">{{ p.departamento }}</td>
-    </ng-container>
-
     <ng-container matColumnDef="cartera">
-      <th mat-header-cell *matHeaderCellDef>Cartera actual</th>
-      <td mat-cell *matCellDef="let p">{{ p.cartera ?? 'Sin cartera' }}</td>
+      <th mat-header-cell *matHeaderCellDef>Campaña principal</th>
+      <td mat-cell *matCellDef="let p">{{ p.cartera }}</td>
     </ng-container>
-
-    <ng-container matColumnDef="estado">
-      <th mat-header-cell *matHeaderCellDef>Estatus</th>
-      <td mat-cell *matCellDef="let p">
-        <mat-chip-set>
-          @if (p.asignado) {
-            <mat-chip highlighted>En esta cartera</mat-chip>
-          }
-          @if (p.operativo) {
-            <mat-chip>Operativo</mat-chip>
-          }
-        </mat-chip-set>
+    <ng-container matColumnDef="cuentas">
+      <th mat-header-cell *matHeaderCellDef class="col-cuentas">Cuentas</th>
+      <td mat-cell *matCellDef="let p" class="col-cuentas">
+        @if (p.cuentas > 0) {
+          <span class="con-cuentas" [matTooltip]="motivoNoMarcar(p)">
+            {{ p.cuentas | number }}
+          </span>
+        } @else {
+          <span class="sin-cuentas">0</span>
+        }
       </td>
     </ng-container>
 
-    <tr mat-header-row *matHeaderRowDef="columnas"></tr>
-    <tr mat-row *matRowDef="let fila; columns: columnas"></tr>
+    <ng-container matColumnDef="adicionales">
+      <th mat-header-cell *matHeaderCellDef>Adicionales</th>
+      <td mat-cell *matCellDef="let p" class="col-adicionales">{{ p.adicionales || '—' }}</td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columnas; sticky: true"></tr>
+    <tr
+      mat-row
+      *matRowDef="let p; columns: columnas"
+      [class.fila-marcada]="marcado(p)"
+      [class.fila-bloqueada]="!puedeMarcar(p)"
+      (click)="alternar(p)"
+    ></tr>
   </table>
 
   @if (pag.total() > tamanos[0]) {
@@ -155,7 +173,9 @@
     />
   }
 
-  @if (busco() && !cargando() && personal().length === 0) {
-    <p class="vacio">No se encontraron empleados con esos filtros.</p>
+  @if (busco() && !cargando() && filtrados().length === 0) {
+    <p class="vacio">
+      {{ todos().length === 0 ? 'No hay empleados activos en tus campañas.' : 'Ningún empleado coincide con la búsqueda.' }}
+    </p>
   }
 </div>

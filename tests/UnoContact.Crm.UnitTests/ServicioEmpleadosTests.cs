@@ -265,44 +265,6 @@ public sealed class ServicioEmpleadosTests
     }
 
     [Fact]
-    public async Task Editar_cambia_principal_y_la_anterior_puede_quedar_como_adicional()
-    {
-        var repositorio = new RepositorioEmpleadosFalso();
-        var servicio = new ServicioEmpleados(repositorio, new UsuarioActualFalso { IdCartera = 1 }, carteras: new CarterasFalsas(1, 3, 7));
-
-        await servicio.EditarAsync(10, new SolicitudEdicionEmpleado("ANA", "PEREZ", "LOPEZ", 14, 2, Entrada, Salida,
-            CampanasAdicionales: [1, 3], CampanaPrincipal: 3));
-
-        var g = repositorio.CampanasGuardadas!.Value;
-        Assert.Equal((byte)3, g.NuevaPrincipal);
-        Assert.Equal(new byte[] { 1 }, g.Adicionales);              // la nueva principal no va como adicional
-        Assert.Equal(new byte[] { 1, 7 }, g.Alcance.Order());       // la anterior entra al alcance
-    }
-
-    [Fact]
-    public async Task Editar_principal_sin_acceso_se_rechaza_sin_guardar()
-    {
-        var repositorio = new RepositorioEmpleadosFalso();
-        var servicio = new ServicioEmpleados(repositorio, new UsuarioActualFalso { IdCartera = 1 }, carteras: new CarterasFalsas(1, 3));
-
-        await Assert.ThrowsAsync<ArgumentException>(() => servicio.EditarAsync(10,
-            new SolicitudEdicionEmpleado("ANA", "PEREZ", "LOPEZ", 14, 2, Entrada, Salida, CampanaPrincipal: 9)));
-
-        Assert.Null(repositorio.Edicion);
-    }
-
-    [Fact]
-    public async Task Editar_principal_igual_a_la_actual_no_la_cambia()
-    {
-        var repositorio = new RepositorioEmpleadosFalso();
-        var servicio = new ServicioEmpleados(repositorio, new UsuarioActualFalso { IdCartera = 1 }, carteras: new CarterasFalsas(1, 3));
-
-        await servicio.EditarAsync(10, new SolicitudEdicionEmpleado("ANA", "PEREZ", "LOPEZ", 14, 2, Entrada, Salida, CampanaPrincipal: 1));
-
-        Assert.Null(repositorio.CampanasGuardadas);
-    }
-
-    [Fact]
     public async Task Editar_sin_campanas_no_las_toca()
     {
         var repositorio = new RepositorioEmpleadosFalso();
@@ -324,10 +286,11 @@ public sealed class ServicioEmpleadosTests
         public Task<IReadOnlyList<UnoContact.Crm.Application.Catalogos.CarteraDto>> ConsultarAsync(CancellationToken cancelacion = default) =>
             Task.FromResult<IReadOnlyList<UnoContact.Crm.Application.Catalogos.CarteraDto>>(
                 visibles.Select(v => new UnoContact.Crm.Application.Catalogos.CarteraDto(v, "C" + v, 1, "CLIENTE", null, null)).ToList());
-        public Task<IReadOnlyList<UnoContact.Crm.Application.Carteras.PersonalCartera>> ConsultarPersonalAsync(byte idCartera, string? texto, CancellationToken cancelacion = default) => throw new NotImplementedException();
+        public Task<IReadOnlyList<UnoContact.Crm.Application.Carteras.PersonalCartera>> ConsultarPersonalAsync(CancellationToken cancelacion = default) => throw new NotImplementedException();
+        /// <summary>Las "visibles" hacen de campañas activas.</summary>
+        public Task<IReadOnlyList<UnoContact.Crm.Application.Catalogos.CarteraDto>> ConsultarDestinosAsync(CancellationToken cancelacion = default) =>
+            ConsultarAsync(cancelacion);
         public Task<UnoContact.Crm.Application.Carteras.ResultadoAsignacion> AsignarAsync(UnoContact.Crm.Application.Carteras.SolicitudAsignacionPersonal solicitud, CancellationToken cancelacion = default) => throw new NotImplementedException();
-        public Task<UnoContact.Crm.Application.Carteras.ResultadoRestauracion> RestaurarAsync(IReadOnlyList<int> idsEmpleados, CancellationToken cancelacion = default) => throw new NotImplementedException();
-        public Task<IReadOnlyList<UnoContact.Crm.Application.Carteras.OperativoResumen>> ConsultarOperativoAsync(int? idEmpleado, byte? idCartera, CancellationToken cancelacion = default) => throw new NotImplementedException();
     }
 
     private sealed class RepositorioEmpleadosFalso : IRepositorioEmpleados
@@ -358,14 +321,14 @@ public sealed class ServicioEmpleadosTests
             return Task.CompletedTask;
         }
 
-        public (IReadOnlyCollection<byte>? Adicionales, IReadOnlyCollection<byte> Alcance, byte? NuevaPrincipal)? CampanasGuardadas { get; private set; }
+        public (IReadOnlyCollection<byte> Adicionales, IReadOnlyCollection<byte> Alcance)? CampanasGuardadas { get; private set; }
 
         public Task<IReadOnlyList<CampanaEmpleado>> CampanasDeEmpleadoAsync(int idEmpleado, CancellationToken cancelacion = default) =>
             Task.FromResult<IReadOnlyList<CampanaEmpleado>>([]);
 
-        public Task GuardarCampanasAsync(int idEmpleado, byte idCartera, IReadOnlyCollection<byte>? adicionales, IReadOnlyCollection<byte> alcance, byte? nuevaPrincipal, string usuario, CancellationToken cancelacion = default)
+        public Task GuardarCampanasAsync(int idEmpleado, byte idCartera, IReadOnlyCollection<byte> adicionales, IReadOnlyCollection<byte> alcance, string usuario, CancellationToken cancelacion = default)
         {
-            CampanasGuardadas = (adicionales, alcance, nuevaPrincipal);
+            CampanasGuardadas = (adicionales, alcance);
             return Task.CompletedTask;
         }
 

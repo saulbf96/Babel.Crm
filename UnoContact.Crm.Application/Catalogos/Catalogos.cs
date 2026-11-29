@@ -27,7 +27,8 @@ public sealed record CatalogosDto(
 
 public interface IRepositorioCatalogos
 {
-    Task<IReadOnlyList<CarteraDto>> ConsultarCarterasAsync(int idUsuario, CancellationToken cancelacion = default);
+    /// <param name="idUsuario">null = todas las campañas activas.</param>
+    Task<IReadOnlyList<CarteraDto>> ConsultarCarterasAsync(int? idUsuario, CancellationToken cancelacion = default);
     Task<IReadOnlyList<PuestoDto>> ConsultarPuestosAsync(CancellationToken cancelacion = default);
     Task<IReadOnlyList<DepartamentoDto>> ConsultarDepartamentosAsync(CancellationToken cancelacion = default);
     Task<IReadOnlyList<SexoDto>> ConsultarSexosAsync(CancellationToken cancelacion = default);

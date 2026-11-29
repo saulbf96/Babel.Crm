@@ -83,8 +83,6 @@ export interface SolicitudEdicionEmpleado {
   permisos?: string[];
   /** Campañas adicionales que quedarán (sin la principal). Sin enviar = no se cambian. */
   campanasAdicionales?: number[];
-  /** Nueva campaña principal (solo si no tiene cuentas). Sin enviar = no cambia. */
-  campanaPrincipal?: number;
 }
 
 /** Campaña a la que tiene acceso el empleado (la principal es con la que ingresa). */
@@ -92,7 +90,7 @@ export interface CampanaEmpleado {
   idCartera: number;
   nombre: string;
   esPrincipal: boolean;
-  /** Cuentas activas en la principal. Con cuentas, la principal solo se cambia en Asignación de cartera. */
+  /** Cuentas activas en la principal. Con cuentas, la principal no se puede cambiar (antes de la carga de asignaciones). */
   cuentas: number;
 }
 

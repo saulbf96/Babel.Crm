@@ -33,6 +33,7 @@ public sealed class ServicioSesion(IUsuarioActual usuario) : IServicioSesion
             ? CatalogoMenu.Opciones.Where(o => permisos.Contains(o.Clave))
             : CatalogoMenu.ParaPerfiles(usuario.Perfiles);
         var menu = opciones
+            .Where(o => o.EsMenu) // los permisos especiales no son pantallas
             .Select(o => new OpcionMenuDto(o.Clave, o.Titulo, o.Icono, o.Ruta, o.Grupo))
             .ToList();
 

@@ -40,13 +40,13 @@ public sealed class ServicioEmpleados(
         var principal = normalizada.CarteraPrincipal ?? (elegidas.Contains(sesion) ? sesion : elegidas[0]);
         if (!elegidas.Contains(principal))
             throw new ArgumentException("La campaña principal debe ser una de las campañas elegidas.");
+        // Se puede dar de alta en CUALQUIER campaña activa, aunque quien da de alta sea de otra
+        // (decisión del usuario 28/11/2026). Solo se valida que exista y esté activa.
         if (carteras is not null)
         {
-            foreach (var id in elegidas)
-            {
-                if (await carteras.ValidarAsync(id, cancelacion) is null)
-                    throw new ArgumentException("No tienes acceso a una de las campañas elegidas.");
-            }
+            var activas = (await carteras.ConsultarDestinosAsync(cancelacion)).Select(c => c.IdCartera).ToHashSet();
+            if (elegidas.Any(id => !activas.Contains(id)))
+                throw new ArgumentException("Una de las campañas elegidas no existe o está inactiva.");
         }
         normalizada = normalizada with { Carteras = elegidas, CarteraPrincipal = principal };
         var idCartera = principal;
@@ -132,32 +132,25 @@ public sealed class ServicioEmpleados(
             }
         }
 
-        // Campañas: solo las que ve quien edita. La principal se puede corregir aquí solo si
-        // no tiene cuentas (lo valida la base); con cuentas se cambia en Asignación de cartera.
+        // Campañas ADICIONALES (cualquier campaña activa). La principal no se cambia aquí: solo en
+        // Asignación de cartera (decisión 28/11/2026). Quitar una con cuentas lo rechaza la base.
         var sesion = Cartera();
-        var nuevaPrincipal = s.CampanaPrincipal is { } np && np != sesion ? np : (byte?)null;
         IReadOnlyCollection<byte>? adicionales = null, alcance = null;
-        if (s.CampanasAdicionales is not null || nuevaPrincipal is not null)
+        if (s.CampanasAdicionales is { } pedidas)
         {
             if (carteras is null)
                 throw new InvalidOperationException("No está disponible el servicio de campañas.");
-            var visibles = (await carteras.ConsultarAsync(cancelacion)).Select(c => c.IdCartera).ToHashSet();
-            if (nuevaPrincipal is { } n && !visibles.Contains(n))
-                throw new ArgumentException("No tienes acceso a la campaña principal elegida.");
-            var principal = nuevaPrincipal ?? sesion;
-            if (s.CampanasAdicionales is { } pedidas)
-            {
-                var limpias = pedidas.Where(c => c != principal).Distinct().ToList();
-                if (limpias.Any(c => !visibles.Contains(c)))
-                    throw new ArgumentException("No tienes acceso a una de las campañas elegidas.");
-                adicionales = limpias;
-            }
-            alcance = visibles.Where(c => c != principal).ToList();
+            var visibles = (await carteras.ConsultarDestinosAsync(cancelacion)).Select(c => c.IdCartera).ToHashSet();
+            var limpias = pedidas.Where(c => c != sesion).Distinct().ToList();
+            if (limpias.Any(c => !visibles.Contains(c)))
+                throw new ArgumentException("Una de las campañas elegidas no existe o está inactiva.");
+            adicionales = limpias;
+            alcance = visibles.Where(c => c != sesion).ToList();
         }
 
         await repositorio.EditarAsync(idEmpleado, sesion, s, usuario.Usuario, ajustes, cancelacion);
-        if (alcance is not null)
-            await repositorio.GuardarCampanasAsync(idEmpleado, sesion, adicionales, alcance, nuevaPrincipal, usuario.Usuario, cancelacion);
+        if (adicionales is not null)
+            await repositorio.GuardarCampanasAsync(idEmpleado, sesion, adicionales, alcance!, usuario.Usuario, cancelacion);
     }
 
     public Task<IReadOnlyList<CampanaEmpleado>> ConsultarCampanasAsync(int idEmpleado, CancellationToken cancelacion = default) =>
@@ -174,7 +167,7 @@ public sealed class ServicioEmpleados(
         var esUstedMismo = d.IdUsuario == usuario.IdUsuario;
         string? motivo = null;
         if (!ReglasPermisos.PuedeAdministrar(usuario.Perfiles, usuario.EsRoot))
-            motivo = "Solo un administrador puede cambiar permisos.";
+            motivo = "Los gestores no pueden cambiar permisos.";
         else if (esUstedMismo && !usuario.EsRoot)
             motivo = "No puedes cambiar tus propios permisos; pídelo a otro administrador.";
         return new PermisosEmpleado(true, d.EsRoot, esUstedMismo, motivo is null, motivo, permisos);
