@@ -4,13 +4,15 @@ namespace UnoContact.Crm.Application.Sesion;
 
 /// <summary>Opción del menú principal del CRM.</summary>
 /// <param name="Grupo">Sección del menú legacy a la que pertenece (Gestión, Herramientas, etc.).</param>
+/// <param name="EsMenu">false = permiso especial: se da en Permisos pero no aparece en el menú.</param>
 public sealed record OpcionMenu(
     string Clave,
     string Titulo,
     string Icono,
     string Ruta,
     IReadOnlyList<Perfil> Perfiles,
-    string? Grupo = null);
+    string? Grupo = null,
+    bool EsMenu = true);
 
 /// <summary>
 /// Menú del CRM por perfil. Reemplaza la carga de menú por puesto de FRM_PRINCIPAL (escritorio).
@@ -57,3 +59,4 @@ public static class CatalogoMenu
         return Opciones.Where(o => o.Perfiles.Any(conjunto.Contains)).ToList();
     }
 }
+

@@ -12,3 +12,15 @@ describe('saludoPorHora', () => {
     expect(saludoPorHora(4)).toBe('Buenas noches');
   });
 });
+
+describe('animación de Inicio', () => {
+  it('solo una vez después del login', async () => {
+    const { SesionService } = await import('../../core/sesion/sesion.service');
+    const s = Object.create(SesionService.prototype) as InstanceType<typeof SesionService>;
+    (s as unknown as { animarInicio: boolean }).animarInicio = false;
+    expect(s.consumirAnimacionInicio()).toBe(false);          // F5 / sin login: no anima
+    (s as unknown as { animarInicio: boolean }).animarInicio = true; // lo pone iniciarSesion()
+    expect(s.consumirAnimacionInicio()).toBe(true);           // primera vez en Inicio
+    expect(s.consumirAnimacionInicio()).toBe(false);          // regresar desde otro módulo
+  });
+});

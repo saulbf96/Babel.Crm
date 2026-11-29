@@ -1,42 +1,20 @@
-/** Personal y resultados de la pantalla "Asignación de cartera". */
+/** Empleado que se puede cambiar de campaña en "Asignación de cartera". */
 export interface PersonalCartera {
   idEmpleado: number;
   nombreCompleto: string;
-  idPuesto: number;
+  usuario: string | null;
   puesto: string;
-  idDepartamento: number;
-  departamento: string;
-  idCartera: number | null;
-  cartera: string | null;
-  asignado: boolean;
-  operativo: boolean;
-  idAreaDep: number;
-  idSegmento: number;
-  idProducto: number;
-  idCampana: number;
+  /** Su campaña principal actual. */
+  idCartera: number;
+  cartera: string;
+  /** Cuentas activas en su principal. Con cuentas no se puede cambiar. */
+  cuentas: number;
+  /** Sus adicionales, que se van con él: "SEARS (340 cuentas), BAZ_MOVILIDAD". */
+  adicionales: string | null;
 }
 
 export interface ResultadoAsignacion {
   asignados: number;
   omitidos: number;
   mensaje: string;
-}
-
-export interface ResultadoRestauracion {
-  restaurados: number;
-  mensaje: string;
-}
-
-export interface OperativoResumen {
-  idRegistro: number;
-  idEmpleado: number;
-  nombreCompleto: string;
-  idAreaDep: number;
-  area: string;
-  idCartera: number;
-  cartera: string;
-  idSegmento: number;
-  idProducto: number;
-  idCampana: number;
-  fechaRegistro: string;
 }

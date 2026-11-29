@@ -120,32 +120,24 @@
       <p class="panel-detalle">Cargando campañas…</p>
     } @else {
       <div class="campos">
-        @if (puedeCambiarPrincipal()) {
-          <mat-form-field appearance="outline" class="campanas-edicion con-nota" subscriptSizing="dynamic">
-            <mat-label>Campaña principal (con la que ingresa)</mat-label>
-            <mat-select formControlName="principal">
-              @for (c of principalOpciones(); track c.idCartera) {
-                <mat-option [value]="c.idCartera">{{ c.nombre }}</mat-option>
-              }
-            </mat-select>
-            <mat-hint>Se puede corregir aquí porque todavía no tiene cuentas asignadas.</mat-hint>
-          </mat-form-field>
-        } @else {
-          <p class="panel-detalle campanas-edicion">
-            Principal (con la que ingresa): <strong>{{ principalEdicion()?.nombre || e.cartera }}</strong>.
-            Tiene <strong>{{ principalEdicion()?.cuentas | number }}</strong> cuenta(s) asignada(s) en esta campaña:
-            la principal solo se puede cambiar en <strong>Asignación de cartera</strong>.
-          </p>
-        }
+        <p class="panel-detalle campanas-edicion">
+          Campaña principal: <strong>{{ principalEdicion()?.nombre || e.cartera }}</strong> · se cambia en Asignación de cartera.
+        </p>
         <mat-form-field appearance="outline" class="campanas-edicion con-nota" subscriptSizing="dynamic">
           <mat-label>Campañas adicionales</mat-label>
           <mat-select formControlName="campanas" multiple placeholder="Ninguna">
             <mat-select-trigger>{{ resumenCampanasEdicion() }}</mat-select-trigger>
             @for (c of campanasOpciones(); track c.idCartera) {
-              <mat-option [value]="c.idCartera">{{ c.nombre }}</mat-option>
+              <!-- Con cuentas en esa campaña no se puede quitar: la opción queda marcada y bloqueada. -->
+              <mat-option [value]="c.idCartera" [disabled]="adicionalBloqueada(c.idCartera)">
+                {{ c.nombre }}
+                @if (adicionalBloqueada(c.idCartera)) {
+                  · {{ cuentasAdicional().get(c.idCartera) | number }} cuentas
+                }
+              </mat-option>
             }
           </mat-select>
-          <mat-hint>Puede cambiarse a estas campañas en "Cambia cartera".</mat-hint>
+          <mat-hint>Puede cambiarse a estas campañas en "Cambia cartera". Las que tienen cuentas no se pueden quitar.</mat-hint>
         </mat-form-field>
       </div>
       @if (campanasAjenas().length) {

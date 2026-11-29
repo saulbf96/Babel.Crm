@@ -36,11 +36,10 @@ public interface IRepositorioEmpleados
     Task<IReadOnlyList<CampanaEmpleado>> CampanasDeEmpleadoAsync(int idEmpleado, CancellationToken cancelacion = default);
 
     /// <summary>
-    /// Deja como adicionales exactamente <paramref name="adicionales"/> (null = no se tocan), tocando solo
-    /// las campañas de <paramref name="alcance"/> (las que ve quien edita). Con <paramref name="nuevaPrincipal"/>
-    /// cambia la principal; la base lo rechaza si tiene cuentas activas en la principal actual.
+    /// Deja como adicionales exactamente <paramref name="adicionales"/>, tocando solo las campañas de
+    /// <paramref name="alcance"/>. Nunca toca la principal. La base no deja quitar una adicional con cuentas.
     /// </summary>
-    Task GuardarCampanasAsync(int idEmpleado, byte idCartera, IReadOnlyCollection<byte>? adicionales, IReadOnlyCollection<byte> alcance, byte? nuevaPrincipal, string usuario, CancellationToken cancelacion = default);
+    Task GuardarCampanasAsync(int idEmpleado, byte idCartera, IReadOnlyCollection<byte> adicionales, IReadOnlyCollection<byte> alcance, string usuario, CancellationToken cancelacion = default);
 }
 
 /// <summary>Casos de uso de empleados: consulta y alta.</summary>

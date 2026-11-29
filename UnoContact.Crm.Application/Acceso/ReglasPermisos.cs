@@ -57,9 +57,13 @@ public static class ReglasPermisos
     public static string Serializar(IEnumerable<AjustePermiso> ajustes) =>
         string.Join(',', ajustes.Select(a => $"{a.Clave}:{(a.Concedido ? 1 : 0)}"));
 
-    /// <summary>¿Puede este usuario dar o quitar permisos?</summary>
+    /// <summary>
+    /// ¿Puede este usuario dar o quitar permisos? Todos menos los gestores/asesores (decisión del
+    /// usuario 28/11/2026: administrativos, coordinadores, supervisores, directores…). Siempre
+    /// limitado a los permisos que él mismo tiene (ver <see cref="ValidarCambio"/>).
+    /// </summary>
     public static bool PuedeAdministrar(IEnumerable<Perfil> perfilesActor, bool actorEsRoot) =>
-        actorEsRoot || perfilesActor.Contains(Perfil.Administrador);
+        actorEsRoot || perfilesActor.Any(p => p is Perfil.Administrador or Perfil.Supervisor);
 
     /// <summary>
     /// Valida un cambio de permisos. Regresa null si es válido o el mensaje para el usuario.
@@ -72,7 +76,7 @@ public static class ReglasPermisos
         IReadOnlySet<string> actual, IEnumerable<string> deseados)
     {
         if (!PuedeAdministrar(perfilesActor, actorEsRoot))
-            return "Solo un administrador puede dar o quitar permisos.";
+            return "Los gestores no pueden dar ni quitar permisos.";
 
         if (idUsuarioDestino == idUsuarioActor && !actorEsRoot)
             return "No puedes cambiar tus propios permisos; pídelo a otro administrador.";

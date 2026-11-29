@@ -279,8 +279,9 @@ export class AltaEmpleados {
   constructor() {
     void this.cargar();
     void this.cargarAltas();
+    // Cualquier campaña activa (no solo las mías): se puede dar de alta en otra campaña.
     void this.carterasService
-      .consultar()
+      .destinos()
       .then((c) => this.carterasDisponibles.set(c))
       .catch(() => undefined);
     this.campanaPorDefecto();
@@ -368,7 +369,7 @@ export class AltaEmpleados {
     const idCartera = this.sesion.sesion()?.idCartera;
     if (!idCartera) return;
     await this.accion(
-      () => this.carterasService.asignar(idCartera, [c.idEmpleado], null, false),
+      () => this.carterasService.asignar(idCartera, [c.idEmpleado]),
       `${c.nombreCompleto} ahora está en ${this.carteraActual()}.`,
     );
   }

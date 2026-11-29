@@ -361,3 +361,8 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# ---- Carpetas locales que NO van al repositorio (pedido 28/11/2026) ----
+# Scripts de base y documentación de trabajo: se quedan solo en la máquina.
+/docs/
+/database/

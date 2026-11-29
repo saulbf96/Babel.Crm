@@ -1,12 +1,11 @@
 using System.Data;
-using System.Text.Json;
 using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Carteras;
 using UnoContact.Crm.Application.Catalogos;
 
 namespace UnoContact.Crm.Infrastructure.Carteras;
 
-/// <summary>Acceso a carteras, personal y operativo en BABEL_UNIFICADA.</summary>
+/// <summary>Acceso a carteras y "Asignación de cartera" en BABEL_UNIFICADA.</summary>
 public sealed class RepositorioCarteras(IEjecutorProcedimientos ejecutor) : IRepositorioCarteras
 {
     private const string Base = "BABEL_UNIFICADA";
@@ -31,43 +30,48 @@ public sealed class RepositorioCarteras(IEjecutorProcedimientos ejecutor) : IRep
         return filas.Count > 0 ? filas[0] : null;
     }
 
-    public Task<IReadOnlyList<PersonalCartera>> ConsultarPersonalAsync(
-        byte idCartera, string? texto, CancellationToken cancelacion = default) =>
+    public Task<IReadOnlyList<PersonalCartera>> ConsultarPersonalAsync(int idUsuario, byte idCartera, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
             $"{Base}.cart.USP_CONSULTA_PERSONAL",
             [
+                new ParametroSp("IdUsuario", idUsuario, DbType.Int32),
                 new ParametroSp("IdCartera", idCartera, DbType.Byte),
-                new ParametroSp("Texto", texto, DbType.AnsiString, 100),
             ],
             r => new PersonalCartera(
                 IdEmpleado: Convert.ToInt32(r["IdEmpleado"]),
-                NombreCompleto: Convert.ToString(r["NombreCompleto"]) ?? string.Empty,
-                IdPuesto: Convert.ToByte(r["IdPuesto"]),
+                NombreCompleto: Convert.ToString(r["NombreCompleto"])?.Trim() ?? string.Empty,
+                Usuario: r["Usuario"] is DBNull ? null : Convert.ToString(r["Usuario"]),
                 Puesto: Convert.ToString(r["Puesto"]) ?? string.Empty,
-                IdDepartamento: Convert.ToByte(r["IdDepartamento"]),
-                Departamento: Convert.ToString(r["Departamento"]) ?? string.Empty,
-                IdCartera: r["IdCartera"] is DBNull ? null : Convert.ToByte(r["IdCartera"]),
-                Cartera: r["Cartera"] is DBNull ? null : Convert.ToString(r["Cartera"]),
-                Asignado: Convert.ToBoolean(r["Asignado"]),
-                Operativo: Convert.ToBoolean(r["Operativo"]),
-                IdAreaDep: Convert.ToByte(r["IdAreaDep"]),
-                IdSegmento: Convert.ToByte(r["IdSegmento"]),
-                IdProducto: Convert.ToByte(r["IdProducto"]),
-                IdCampana: Convert.ToByte(r["IdCampana"])),
+                IdCartera: Convert.ToByte(r["IdCartera"]),
+                Cartera: Convert.ToString(r["Cartera"]) ?? string.Empty,
+                Cuentas: Convert.ToInt32(r["Cuentas"]),
+                Adicionales: r["Adicionales"] is DBNull ? null : Convert.ToString(r["Adicionales"])),
+            cancelacion);
+
+    /// <summary>Sin @IdUsuario, cart.USP_CONSULTA_CARTERAS regresa todas las activas.</summary>
+    public Task<IReadOnlyList<CarteraDto>> ConsultarDestinosAsync(CancellationToken cancelacion = default) =>
+        ejecutor.ConsultarAsync(
+            $"{Base}.cart.USP_CONSULTA_CARTERAS",
+            [new ParametroSp("IdUsuario", null, DbType.Int32)],
+            r => new CarteraDto(
+                IdCartera: Convert.ToByte(r["IdCartera"]),
+                Nombre: Convert.ToString(r["Nombre"]) ?? string.Empty,
+                IdCliente: Convert.ToByte(r["IdCliente"]),
+                Cliente: Convert.ToString(r["Cliente"]) ?? string.Empty,
+                IdBaseLegacy: r["IdBaseLegacy"] is DBNull ? null : Convert.ToByte(r["IdBaseLegacy"]),
+                IdDepartamento: r["IdDepartamento"] is DBNull ? null : Convert.ToByte(r["IdDepartamento"])),
             cancelacion);
 
     public async Task<ResultadoAsignacion> AsignarAsync(
-        SolicitudAsignacionPersonal solicitud, string usuario, CancellationToken cancelacion = default)
+        SolicitudAsignacionPersonal solicitud, int idUsuario, byte idCarteraOrigen, string usuario, CancellationToken cancelacion = default)
     {
-        var ids = string.Join(',', solicitud.IdsEmpleados);
-
         var filas = await ejecutor.ConsultarAsync(
             $"{Base}.cart.USP_ASIGNA_PERSONAL",
             [
-                new ParametroSp("IdsEmpleados", ids, DbType.AnsiString, -1),
+                new ParametroSp("IdsEmpleados", string.Join(',', solicitud.IdsEmpleados), DbType.AnsiString, -1),
                 new ParametroSp("IdCartera", solicitud.IdCartera, DbType.Byte),
-                new ParametroSp("IdDepartamento", solicitud.IdDepartamento, DbType.Byte),
-                new ParametroSp("Operativo", solicitud.Operativo, DbType.Boolean),
+                new ParametroSp("IdUsuario", idUsuario, DbType.Int32),
+                new ParametroSp("IdCarteraOrigen", idCarteraOrigen, DbType.Byte),
                 new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
             ],
             r => new ResultadoAsignacion(
@@ -80,47 +84,4 @@ public sealed class RepositorioCarteras(IEjecutorProcedimientos ejecutor) : IRep
             ? filas[0]
             : throw new InvalidOperationException("La asignación no devolvió resultado.");
     }
-
-    public async Task<ResultadoRestauracion> RestaurarAsync(
-        IReadOnlyList<int> idsEmpleados, string usuario, CancellationToken cancelacion = default)
-    {
-        var ids = string.Join(',', idsEmpleados);
-
-        var filas = await ejecutor.ConsultarAsync(
-            $"{Base}.cart.USP_RESTAURA_PERSONAL",
-            [
-                new ParametroSp("IdsEmpleados", ids, DbType.AnsiString, -1),
-                new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
-            ],
-            r => new ResultadoRestauracion(
-                Restaurados: Convert.ToInt32(r["Restaurados"]),
-                Mensaje: Convert.ToString(r["Mensaje"]) ?? string.Empty),
-            cancelacion);
-
-        return filas.Count > 0
-            ? filas[0]
-            : throw new InvalidOperationException("La restauración no devolvió resultado.");
-    }
-
-    public Task<IReadOnlyList<OperativoResumen>> ConsultarOperativoAsync(
-        int? idEmpleado, byte? idCartera, CancellationToken cancelacion = default) =>
-        ejecutor.ConsultarAsync(
-            $"{Base}.cart.USP_CONSULTA_OPERATIVO",
-            [
-                new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32),
-                new ParametroSp("IdCartera", idCartera, DbType.Byte),
-            ],
-            r => new OperativoResumen(
-                IdRegistro: Convert.ToInt32(r["IdRegistro"]),
-                IdEmpleado: Convert.ToInt32(r["IdEmpleado"]),
-                NombreCompleto: Convert.ToString(r["NombreCompleto"]) ?? string.Empty,
-                IdAreaDep: Convert.ToByte(r["IdAreaDep"]),
-                Area: Convert.ToString(r["Area"]) ?? string.Empty,
-                IdCartera: Convert.ToByte(r["IdCartera"]),
-                Cartera: Convert.ToString(r["Cartera"]) ?? string.Empty,
-                IdSegmento: Convert.ToByte(r["IdSegmento"]),
-                IdProducto: Convert.ToByte(r["IdProducto"]),
-                IdCampana: Convert.ToByte(r["IdCampana"]),
-                FechaRegistro: Convert.ToDateTime(r["FechaRegistro"])),
-            cancelacion);
 }

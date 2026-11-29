@@ -176,15 +176,14 @@ public sealed class RepositorioEmpleados(
                 Convert.ToInt32(r["Cuentas"])),
             cancelacion);
 
-    public Task GuardarCampanasAsync(int idEmpleado, byte idCartera, IReadOnlyCollection<byte>? adicionales, IReadOnlyCollection<byte> alcance, byte? nuevaPrincipal, string usuario, CancellationToken cancelacion = default) =>
+    public Task GuardarCampanasAsync(int idEmpleado, byte idCartera, IReadOnlyCollection<byte> adicionales, IReadOnlyCollection<byte> alcance, string usuario, CancellationToken cancelacion = default) =>
         ejecutor.EjecutarAsync(
             "BABEL_UNIFICADA.rh.USP_GUARDA_CAMPANAS_EMPLEADO",
             [
                 new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32),
                 new ParametroSp("IdCartera", idCartera, DbType.Byte),
-                new ParametroSp("Adicionales", adicionales is null ? null : string.Join(',', adicionales), DbType.AnsiString, -1),
+                new ParametroSp("Adicionales", string.Join(',', adicionales), DbType.AnsiString, -1),
                 new ParametroSp("Alcance", string.Join(',', alcance), DbType.AnsiString, -1),
-                new ParametroSp("NuevaPrincipal", nuevaPrincipal, DbType.Byte),
                 new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
             ],
             cancelacion);

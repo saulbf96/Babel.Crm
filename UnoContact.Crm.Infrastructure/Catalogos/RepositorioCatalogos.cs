@@ -9,7 +9,7 @@ public sealed class RepositorioCatalogos(IEjecutorProcedimientos ejecutor) : IRe
 {
     private const string Base = "BABEL_UNIFICADA"; 
 
-    public Task<IReadOnlyList<CarteraDto>> ConsultarCarterasAsync(int idUsuario, CancellationToken cancelacion = default) =>
+    public Task<IReadOnlyList<CarteraDto>> ConsultarCarterasAsync(int? idUsuario, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
             $"{Base}.cart.USP_CONSULTA_CARTERAS",
             [new ParametroSp("IdUsuario", idUsuario, DbType.Int32)],

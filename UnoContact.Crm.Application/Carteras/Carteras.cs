@@ -1,63 +1,40 @@
-using System.ComponentModel.DataAnnotations;
 using UnoContact.Crm.Application.Catalogos;
 
 namespace UnoContact.Crm.Application.Carteras;
 
-/// <summary>Personal que se puede asignar a una cartera (cart.USP_CONSULTA_PERSONAL).</summary>
+/// <summary>
+/// Empleado que puede cambiarse de campaña en "Asignación de cartera" (cart.USP_CONSULTA_PERSONAL):
+/// solo los de la campaña en la que está la sesión (para otra, "Cambia cartera"). <paramref name="Cuentas"/> = cuentas activas en su
+/// principal; con cuentas no se puede cambiar (decisión del usuario, 28/11/2026).
+/// </summary>
 public sealed record PersonalCartera(
     int IdEmpleado,
     string NombreCompleto,
-    byte IdPuesto,
+    string? Usuario,
     string Puesto,
-    byte IdDepartamento,
-    string Departamento,
-    byte? IdCartera,
-    string? Cartera,
-    bool Asignado,
-    bool Operativo,
-    byte IdAreaDep,
-    byte IdSegmento,
-    byte IdProducto,
-    byte IdCampana);
-
-public sealed record SolicitudAsignacionPersonal(
-    IReadOnlyList<int> IdsEmpleados,
-    byte IdCartera,
-    byte? IdDepartamento,
-    bool Operativo);
-
-public sealed record ResultadoAsignacion(int Asignados, int Omitidos, string Mensaje);
-
-public sealed record ResultadoRestauracion(int Restaurados, string Mensaje);
-
-public sealed record OperativoResumen(
-    int IdRegistro,
-    int IdEmpleado,
-    string NombreCompleto,
-    byte IdAreaDep,
-    string Area,
     byte IdCartera,
     string Cartera,
-    byte IdSegmento,
-    byte IdProducto,
-    byte IdCampana,
-    DateTime FechaRegistro);
+    int Cuentas,
+    // Sus adicionales (se van con él al cambiarlo), p. ej. "SEARS (340 cuentas), BAZ_MOVILIDAD".
+    string? Adicionales = null);
+
+/// <summary>Cambia la campaña principal de los empleados a <paramref name="IdCartera"/>.</summary>
+public sealed record SolicitudAsignacionPersonal(IReadOnlyList<int> IdsEmpleados, byte IdCartera);
+
+public sealed record ResultadoAsignacion(int Asignados, int Omitidos, string Mensaje);
 
 public interface IRepositorioCarteras
 {
     Task<CarteraDto?> ValidarAsync(int idUsuario, byte idCartera, CancellationToken cancelacion = default);
 
-    Task<IReadOnlyList<PersonalCartera>> ConsultarPersonalAsync(
-        byte idCartera, string? texto, CancellationToken cancelacion = default);
+    /// <param name="idCartera">Campaña de la sesión: solo su gente (si es una de las campañas del usuario).</param>
+    Task<IReadOnlyList<PersonalCartera>> ConsultarPersonalAsync(int idUsuario, byte idCartera, CancellationToken cancelacion = default);
+
+    /// <summary>Todas las campañas activas (destino de Asignación de cartera).</summary>
+    Task<IReadOnlyList<CarteraDto>> ConsultarDestinosAsync(CancellationToken cancelacion = default);
 
     Task<ResultadoAsignacion> AsignarAsync(
-        SolicitudAsignacionPersonal solicitud, string usuario, CancellationToken cancelacion = default);
-
-    Task<ResultadoRestauracion> RestaurarAsync(
-        IReadOnlyList<int> idsEmpleados, string usuario, CancellationToken cancelacion = default);
-
-    Task<IReadOnlyList<OperativoResumen>> ConsultarOperativoAsync(
-        int? idEmpleado, byte? idCartera, CancellationToken cancelacion = default);
+        SolicitudAsignacionPersonal solicitud, int idUsuario, byte idCarteraOrigen, string usuario, CancellationToken cancelacion = default);
 }
 
 public interface IServicioCarteras
@@ -66,15 +43,12 @@ public interface IServicioCarteras
 
     Task<CarteraDto?> ValidarAsync(byte idCartera, CancellationToken cancelacion = default);
 
-    Task<IReadOnlyList<PersonalCartera>> ConsultarPersonalAsync(
-        byte idCartera, string? texto, CancellationToken cancelacion = default);
+    /// <summary>Empleados de la campaña en la que está la sesión, con sus cuentas activas.</summary>
+    Task<IReadOnlyList<PersonalCartera>> ConsultarPersonalAsync(CancellationToken cancelacion = default);
+
+    /// <summary>Campañas a las que se puede mandar gente: todas las activas.</summary>
+    Task<IReadOnlyList<CarteraDto>> ConsultarDestinosAsync(CancellationToken cancelacion = default);
 
     Task<ResultadoAsignacion> AsignarAsync(
         SolicitudAsignacionPersonal solicitud, CancellationToken cancelacion = default);
-
-    Task<ResultadoRestauracion> RestaurarAsync(
-        IReadOnlyList<int> idsEmpleados, CancellationToken cancelacion = default);
-
-    Task<IReadOnlyList<OperativoResumen>> ConsultarOperativoAsync(
-        int? idEmpleado, byte? idCartera, CancellationToken cancelacion = default);
 }

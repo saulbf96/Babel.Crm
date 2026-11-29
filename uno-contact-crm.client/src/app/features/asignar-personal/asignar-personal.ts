@@ -1,200 +1,216 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { Component, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatChipsModule } from '@angular/material/chips';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
-import { MatPaginatorModule } from '@angular/material/paginator';
-import { PAGINADOR_EN_ESPANOL, Paginacion, TAMANOS_PAGINA } from '../../shared/paginacion/paginacion';
-import { Catalogos } from '../../core/catalogos/catalogos.models';
-import { CatalogosService } from '../../core/catalogos/catalogos.service';
-import { OperativoResumen, PersonalCartera } from '../../core/carteras/carteras.models';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { Cartera } from '../../core/catalogos/catalogos.models';
+import { PersonalCartera } from '../../core/carteras/carteras.models';
 import { CarterasService } from '../../core/carteras/carteras.service';
 import { SesionService } from '../../core/sesion/sesion.service';
+import { AvisosService } from '../../shared/avisos/avisos.service';
+import { PAGINADOR_EN_ESPANOL, Paginacion, TAMANOS_PAGINA } from '../../shared/paginacion/paginacion';
 
-/** Asignación de cartera (antes "Asignar personal a cartera"; equivale a FRM_ASIGNARPERSONAL de BABEL ADMINISTRATIVO). */
+/** Minúsculas y sin acentos, para buscar sin importar cómo se escriba. */
+function normalizar(texto: string): string {
+  return (texto ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+}
+
+/**
+ * Asignación de cartera (antes "Asignar personal a cartera"; FRM_ASIGNARPERSONAL de BABEL ADMINISTRATIVO).
+ * Cambia la campaña PRINCIPAL de uno o varios empleados. Reglas del usuario (28/11/2026):
+ * solo empleados de la campaña en la que estoy (para otra, "Cambia cartera"); destino: cualquier campaña;
+ * con cuentas asignadas no se puede (se hace antes
+ * de la carga de asignaciones); la principal anterior se quita; sin préstamo a operativo.
+ */
 @Component({
   selector: 'app-asignar-personal',
   imports: [
+    DecimalPipe,
     FormsModule,
     MatButtonModule,
     MatCheckboxModule,
-    MatChipsModule,
+    MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatPaginatorModule,
     MatProgressBarModule,
     MatSelectModule,
     MatTableModule,
-    MatPaginatorModule,
+    MatTooltipModule,
   ],
   providers: [PAGINADOR_EN_ESPANOL],
   templateUrl: './asignar-personal.html',
   styleUrl: './asignar-personal.css',
 })
 export class AsignarPersonal {
-  private readonly catalogosService = inject(CatalogosService);
   private readonly carterasService = inject(CarterasService);
   private readonly sesion = inject(SesionService);
-  private readonly avisos = inject(MatSnackBar);
+  private readonly avisos = inject(AvisosService);
+  private readonly dialogo = inject(MatDialog);
+  private readonly plantillaConfirmar = viewChild.required<TemplateRef<unknown>>('dlgConfirmar');
+  private ventana?: MatDialogRef<unknown>;
 
-  protected readonly catalogos = signal<Catalogos | null>(null);
-  protected readonly carteraId = signal(0);
+  /** Empleados de mis campañas (se cargan una vez; la búsqueda es local). */
+  protected readonly todos = signal<PersonalCartera[]>([]);
+  /** Campañas a las que puedo mandar: cualquiera activa (el origen sí se limita a las mías). */
+  protected readonly carteras = signal<Cartera[]>([]);
   protected readonly texto = signal('');
-  protected readonly departamentoId = signal(0);
-  protected readonly registrarOperativo = signal(false);
-  protected readonly personal = signal<PersonalCartera[]>([]);
-  protected readonly operativo = signal<OperativoResumen[]>([]);
+  protected readonly destino = signal(0);
   protected readonly seleccionados = signal<ReadonlySet<number>>(new Set());
   protected readonly cargando = signal(true);
   protected readonly guardando = signal(false);
-  protected readonly restaurando = signal(false);
   protected readonly busco = signal(false);
+  /** Campaña de la sesión: solo se ve y se mueve a su gente (para otra, "Cambia cartera"). */
+  protected readonly campanaActual = computed(() => this.sesion.sesion()?.cartera ?? '');
 
-  protected readonly columnas = ['seleccion', 'num', 'nombre', 'puesto', 'departamento', 'cartera', 'estado'];
-  protected readonly pag = new Paginacion(this.personal);
-  protected readonly tamanos = TAMANOS_PAGINA;
-  protected readonly seleccionadosCount = computed(() => this.seleccionados().size);
-  protected readonly todosSeleccionados = computed(() => {
-    const visibles = this.personal();
-    return visibles.length > 0 && visibles.every((p) => this.seleccionados().has(p.idEmpleado));
+  protected readonly filtrados = computed(() => {
+    const palabras = normalizar(this.texto()).split(/\s+/).filter(Boolean);
+    return this.todos().filter((p) => {
+      const t = normalizar([p.nombreCompleto, p.usuario, p.puesto, p.cartera, p.adicionales].filter(Boolean).join(' '));
+      return palabras.every((x) => t.includes(x));
+    });
   });
+
+  protected readonly pag = new Paginacion(this.filtrados);
+  protected readonly tamanos = TAMANOS_PAGINA;
+  protected readonly columnas = ['seleccion', 'num', 'usuario', 'nombre', 'puesto', 'cartera', 'cuentas', 'adicionales'];
+
+  protected readonly nombreDestino = computed(
+    () => this.carteras().find((c) => c.idCartera === this.destino())?.nombre ?? '',
+  );
+
+  /** Se puede marcar si no tiene cuentas y no está ya en la campaña destino. */
+  protected puedeMarcar(p: PersonalCartera): boolean {
+    return p.cuentas === 0 && p.idCartera !== this.destino();
+  }
+
+  protected motivoNoMarcar(p: PersonalCartera): string {
+    if (p.cuentas > 0)
+      return `Tiene ${p.cuentas.toLocaleString('es-MX')} cuenta(s) asignada(s) en ${p.cartera}: el cambio se hace antes de la carga de asignaciones.`;
+    if (p.idCartera === this.destino()) return `Ya está en ${p.cartera}.`;
+    return '';
+  }
+
+  /** Marcados que siguen siendo válidos (si cambia el destino, se descartan los que ya están ahí). */
+  protected readonly elegidos = computed(() => {
+    const sel = this.seleccionados();
+    return this.todos().filter((p) => sel.has(p.idEmpleado) && this.puedeMarcar(p));
+  });
+
+  private readonly marcablesVisibles = computed(() => this.filtrados().filter((p) => this.puedeMarcar(p)));
+  protected readonly todosMarcados = computed(() => {
+    const m = this.marcablesVisibles();
+    return m.length > 0 && m.every((p) => this.seleccionados().has(p.idEmpleado));
+  });
+  protected readonly algunosMarcados = computed(
+    () => !this.todosMarcados() && this.marcablesVisibles().some((p) => this.seleccionados().has(p.idEmpleado)),
+  );
 
   constructor() {
     void this.inicializar();
   }
 
   private async inicializar(): Promise<void> {
-    this.cargando.set(true);
     try {
-      const catalogos = await this.catalogosService.consultar();
-      this.catalogos.set(catalogos);
-
-      const actual = this.sesion.sesion()?.idCartera ?? catalogos.carteras[0]?.idCartera ?? 0;
-      this.carteraId.set(actual);
-      this.departamentoId.set(
-        catalogos.carteras.find((c) => c.idCartera === actual)?.idDepartamento ?? 0,
-      );
-      await this.buscar();
+      const [carteras] = await Promise.all([this.carterasService.destinos(), this.cargar()]);
+      this.carteras.set(carteras);
     } catch {
-      this.avisos.open('No se pudieron cargar las carteras.', 'Cerrar');
-    } finally {
-      this.cargando.set(false);
+      this.avisos.error('No se pudieron cargar las campañas.');
     }
   }
 
-  protected async cambiarCartera(idCartera: number): Promise<void> {
-    this.carteraId.set(idCartera);
-    this.seleccionados.set(new Set());
-    this.departamentoId.set(
-      this.catalogos()?.carteras.find((c) => c.idCartera === idCartera)?.idDepartamento ?? 0,
-    );
-    await this.buscar();
-  }
-
-  protected async buscar(): Promise<void> {
-    const idCartera = this.carteraId();
-    if (!idCartera) return;
-
+  protected async cargar(): Promise<void> {
     this.cargando.set(true);
     try {
-      const [personal, operativo] = await Promise.all([
-        this.carterasService.personal(idCartera, this.texto().trim() || undefined),
-        this.carterasService.operativo(idCartera),
-      ]);
-      this.personal.set(personal);
-      this.pag.reiniciar();
-      this.operativo.set(operativo);
+      this.todos.set(await this.carterasService.personal());
       this.busco.set(true);
     } catch (e) {
-      this.avisos.open(this.mensajeDeError(e), 'Cerrar', { duration: 6000 });
+      this.avisos.error(this.mensajeDeError(e));
     } finally {
       this.cargando.set(false);
     }
   }
 
-  protected estaSeleccionado(idEmpleado: number): boolean {
-    return this.seleccionados().has(idEmpleado);
+  protected filtrar(valor: string): void {
+    this.texto.set(valor ?? '');
+    this.pag.reiniciar();
   }
 
-  protected toggle(idEmpleado: number): void {
-    const siguiente = new Set(this.seleccionados());
-    if (siguiente.has(idEmpleado)) siguiente.delete(idEmpleado);
-    else siguiente.add(idEmpleado);
-    this.seleccionados.set(siguiente);
+  protected marcado(p: PersonalCartera): boolean {
+    return this.seleccionados().has(p.idEmpleado) && this.puedeMarcar(p);
   }
 
-  protected seleccionarTodos(): void {
-    this.seleccionados.set(
-      this.todosSeleccionados()
-        ? new Set()
-        : new Set(this.personal().map((p) => p.idEmpleado)),
-    );
+  protected alternar(p: PersonalCartera): void {
+    if (!this.puedeMarcar(p)) return;
+    const s = new Set(this.seleccionados());
+    if (s.has(p.idEmpleado)) s.delete(p.idEmpleado);
+    else s.add(p.idEmpleado);
+    this.seleccionados.set(s);
+  }
+
+  /** Marca o desmarca a todos los que se ven (solo los que se pueden mover). */
+  protected alternarTodos(): void {
+    const s = new Set(this.seleccionados());
+    const marcar = !this.todosMarcados();
+    for (const p of this.marcablesVisibles()) {
+      if (marcar) s.add(p.idEmpleado);
+      else s.delete(p.idEmpleado);
+    }
+    this.seleccionados.set(s);
+  }
+
+  /** Abre la confirmación: a quién, de dónde a dónde. */
+  protected confirmar(): void {
+    if (!this.destino()) {
+      this.avisos.error('Elige la campaña destino.', 4000, 'Falta la campaña destino');
+      return;
+    }
+    if (this.elegidos().length === 0) {
+      this.avisos.error('Marca al menos un empleado.', 4000, 'No hay empleados marcados');
+      return;
+    }
+    this.ventana = this.dialogo.open(this.plantillaConfirmar(), {
+      width: '620px',
+      maxWidth: '95vw',
+      maxHeight: '90vh',
+      disableClose: true,
+      autoFocus: 'first-tabbable',
+    });
+  }
+
+  protected cancelar(): void {
+    this.ventana?.close();
   }
 
   protected async asignar(): Promise<void> {
-    const ids = [...this.seleccionados()];
-    if (ids.length === 0) {
-      this.avisos.open('Selecciona al menos un empleado.', 'Cerrar');
-      return;
-    }
-
+    if (this.guardando()) return;
     this.guardando.set(true);
     try {
-      const resultado = await this.carterasService.asignar(
-        this.carteraId(),
-        ids,
-        this.departamentoId() || null,
-        this.registrarOperativo(),
-      );
-      this.avisos.open(
-        `${resultado.mensaje} Asignados: ${resultado.asignados}. Omitidos: ${resultado.omitidos}.`,
-        'Cerrar',
-        { duration: 5000 },
-      );
+      const r = await this.carterasService.asignar(this.destino(), this.elegidos().map((p) => p.idEmpleado));
+      this.ventana?.close();
+      this.avisos.exito(r.mensaje, 5000, 'Campaña cambiada');
       this.seleccionados.set(new Set());
-      await this.buscar();
+      await this.cargar();
     } catch (e) {
-      this.avisos.open(this.mensajeDeError(e), 'Cerrar', { duration: 6000 });
+      this.avisos.error(this.mensajeDeError(e), 8000);
     } finally {
       this.guardando.set(false);
     }
   }
 
-
-
-
-
-  protected async restaurar(): Promise<void> {
-    const ids = this.operativo().map((o) => o.idEmpleado);
-    if (ids.length === 0) {
-      this.avisos.open('No hay personal operativo que restaurar en esta cartera.', 'Cerrar');
-      return;
-    }
-
-    this.restaurando.set(true);
-    try {
-      const resultado = await this.carterasService.restaurar(ids);
-      this.avisos.open(resultado.mensaje, 'Cerrar', { duration: 5000 });
-      await this.buscar();
-    } catch (e) {
-      this.avisos.open(this.mensajeDeError(e), 'Cerrar', { duration: 6000 });
-    } finally {
-      this.restaurando.set(false);
-    }
-  }
-
   private mensajeDeError(e: unknown): string {
-    if (e instanceof HttpErrorResponse) {
-      return e.error?.title ?? 'No se pudo completar la operación.';
-    }
+    if (e instanceof HttpErrorResponse) return e.error?.title ?? 'No se pudo completar la operación.';
     return 'No hay comunicación con el servidor.';
   }
 }
