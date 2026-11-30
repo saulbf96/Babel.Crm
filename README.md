@@ -37,17 +37,52 @@ Login **propio del CRM**: usuarios en la base `BABEL_UNIFICADA` (esquema `seg`) 
 - La sesión es una cookie `HttpOnly`, `Secure`, `SameSite=Strict` que vence tras 30 minutos sin actividad.
 - La contraseña nunca se escribe en bitácora y los usuarios inactivos o bloqueados no entran.
 
-Usuario de prueba (solo local): **ADMIN** / **Babel2026!** (créalo con `database/BABEL_UNIFICADA/04_seg_usuarios.sql`).
+Usuarios de prueba (solo local): se crean con `database/BABEL_UNIFICADA/04_seg_usuarios.sql` y `24_seg_crear_root.ps1`; para poner una contraseña temporal a ADMIN, ROOT u otro usuario usa `25_seg_restablecer_usuario_sistema.ps1`. **Las contraseñas no se escriben en el repositorio.**
+
+**ROOT** (`seg.Usuario.EsRoot = 1`) no tiene campaña: ve y opera **todas** las campañas en Usuarios, Bajas, Consulta/Editar empleados, historial de altas y Asignación de cartera. Los demás administradores solo ven su campaña.
 
 ## Módulos de Administración
 
 | Pantalla | Estado |
 |---|---|
-| Consulta de empleados | Funcional |
-| Alta de empleados | Funcional |
-| Cambia cartera | Funcional (cambio de sesión) |
-| Asignar personal a cartera | Funcional (asignar, operativo y restaurar) |
-| Carga de asignaciones | Staging: registra archivo e historial; el proceso real está pendiente |
+| Consulta de empleados | Funcional (editar; ROOT edita a cualquiera) |
+| Alta de empleados | Funcional (multi-campaña, contraseña temporal única, historial) |
+| Bajas de personal | Funcional (baja lógica y reactivación) |
+| Usuarios | Funcional (bloquear, desbloquear, restablecer contraseña, buscador) |
+| Cambio de cartera | Funcional (cambio de campaña de la sesión) |
+| Asignación de cartera | Funcional (cambio de campaña principal; no se mueve a quien tiene cuentas) |
+| Campañas | Funcional (alta/edición por nombre y layout de carga versionado) |
+| Carga de asignaciones | Funcional (solo proceso Cuadre en esta versión) |
+
+### Campañas y layout de carga
+
+- Cada campaña tiene un **layout versionado** (`cart.LayoutCampana` / `cart.LayoutCampo`): columnas del archivo del cliente con tipo de dato (texto, entero, decimal, fecha, teléfono), destino (número de cuenta, nombre, saldo, teléfono, dato adicional o ignorar), obligatorio y si lo ve el gestor.
+- El layout se captura en pantalla o se lee de un archivo de ejemplo (`.xlsx`, `.csv`, `.txt`); editar crea una versión nueva y las anteriores se conservan.
+- **No se crean tablas por campaña**: todas comparten las mismas tablas con `IdCartera`; los datos propios de la campaña van en `ope.Cuenta.DatosCarga` (JSON).
+
+### Carga de asignaciones (Cuadre)
+
+El archivo es **diario** y trae la cartera completa: lo que viene es lo que ven los gestores.
+
+1. El archivo debe traer **exactamente** las columnas del layout vigente (si sobran o faltan, se rechaza y dice cuáles).
+2. Las filas pasan a la **temporal** `adm.CargaCuenta`, que **nunca se borra** (histórico de cada carga).
+3. **Vista previa**: nuevas, se actualizan, regresan, dejan de verse; avisos de repetidas, sin cuenta y datos mal escritos (Excel). Si dejarían de verse más del 30 % de las activas, se pide confirmar.
+4. Al confirmar se aplica todo o nada en `ope.Cuenta`: misma cuenta = misma fila; las que no vienen quedan inactivas (no se borran); los teléfonos capturados por gestores no se tocan.
+
+### Scripts de base
+
+`database/` **no se versiona en git**: los scripts viven en `database/BABEL_UNIFICADA/` y deben respaldarse aparte. Se corren con `sqlcmd -S localhost -E -I -f 65001 -i <script>` (`-I` para QUOTED_IDENTIFIER, `-f 65001` para los acentos).
+
+| Script | Qué hace |
+|---|---|
+| 28 | Campañas y layouts (`cart.LayoutCampana`, `cart.LayoutCampo`) |
+| 29 | Carga de asignaciones Cuadre (temporal `adm.CargaCuenta`, aplicar, cancelar, historial) |
+| 30 | ROOT en Usuarios y Bajas (todas las campañas) |
+| 31 | ROOT en historial de altas |
+| 32 | Campaña solo con nombre (cliente y departamento por dentro) |
+| 33 | Corrige el índice único de `IdBaseLegacy` (permitía una sola campaña nueva) |
+| 34 | Listas de campañas en orden alfabético |
+| 35 | ROOT en Asignación de cartera y consulta 20 veces más rápida |
 
 ## Configuración local (secretos)
 
@@ -92,6 +127,8 @@ cd uno-contact-crm.client; npx ng test --watch=false   # Angular (Vitest)
 
 ## Reglas del repositorio
 
-- Ramas: `feature/*` → `Preprod` → `master`.
+- Ramas: `feature/*` → PR a `release/v.1.00` → `Preprod` → `master`.
+- Crear las ramas **sin seguimiento** de release, para que `git push` no suba directo a ella:
+  `git switch -c feature/<nombre> --no-track origin/release/v.1.00` y el primer push con `git push -u origin feature/<nombre>`.
 - El código descompilado de BABEL **no** se sube aquí.
 - Nunca se suben secretos ni datos reales de clientes o empleados.
