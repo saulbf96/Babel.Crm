@@ -34,12 +34,15 @@
       </button>
       <span class="titulo">UNO Contact</span>
       <span class="espacio"></span>
+      <span class="reloj hora" [matTooltip]="fechaHoy()">
+        <mat-icon>schedule</mat-icon>{{ horaActual() }}
+      </span>
       <span
         class="reloj"
         [class.aviso]="inactividad.nivel() === 'aviso'"
         [class.critico]="inactividad.nivel() === 'critico'"
         role="timer"
-        [matTooltip]="'La sesión se cierra tras ' + minutosInactividad + ' minutos sin actividad. Cualquier movimiento reinicia el reloj.'"
+        [matTooltip]="'La sesión se cierra tras ' + minutosInactividad + ' minutos sin actividad.'"
       >
         <mat-icon>timer</mat-icon>{{ inactividad.reloj() }}
       </span>
