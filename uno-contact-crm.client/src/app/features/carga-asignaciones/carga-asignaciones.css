@@ -1,0 +1,286 @@
+.encabezado {
+  margin-bottom: 1rem;
+}
+
+.subtitulo {
+  margin: 0.25rem 0 0;
+  color: var(--mat-sys-on-surface-variant, #5f6368);
+  font-size: 0.9rem;
+  max-width: 65rem;
+}
+
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: 0.5rem;
+  background: var(--mat-sys-secondary-container, #e8def8);
+  font-size: 0.9rem;
+}
+
+.aviso mat-icon {
+  flex-shrink: 0;
+}
+
+.formulario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.formulario mat-form-field {
+  min-width: 18rem;
+}
+
+.archivo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3.5rem;
+}
+
+.nombre-archivo {
+  font-size: 0.9rem;
+  word-break: break-all;
+}
+
+.nombre-archivo.vacio {
+  color: var(--mat-sys-on-surface-variant, #5f6368);
+}
+
+.acciones {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.conteo {
+  color: var(--mat-sys-on-surface-variant, #5f6368);
+  font-size: 0.9rem;
+}
+
+.historial {
+  margin-top: 1.5rem;
+}
+
+.historial h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.75rem;
+}
+
+.tabla-contenedor {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+}
+
+.vacio {
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--mat-sys-on-surface-variant, #5f6368);
+}
+
+/* Tipo de proceso fijo (solo Cuadre): se ve como dato normal, no deshabilitado. */
+.proceso-fijo {
+  font-weight: 600;
+  color: #003087;
+  cursor: default;
+}
+
+.proceso-icono {
+  color: #009cde;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 26px;
+  font-weight: 700;
+  color: #012169;
+}
+
+.historial h2,
+.tarjeta h2 {
+  color: #012169;
+}
+
+.numero {
+  text-align: right;
+  padding-right: 18px;
+}
+
+.col-num {
+  width: 40px;
+  color: #64748b;
+}
+
+/* ---- Vista previa / resultado ---- */
+.tarjeta {
+  border: 1px solid #e2e8f0;
+  border-top: 4px solid #009cde;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 16px 20px;
+  margin: 8px 0 16px;
+  max-width: 1100px;
+}
+
+.tarjeta.hecho {
+  border-top-color: #003087;
+}
+
+.tarjeta-titulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #003087;
+}
+
+.tarjeta-titulo h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.tarjeta-detalle {
+  margin: 4px 0 12px 34px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.cifras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.cifra {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f1f5f9;
+}
+
+.cifra .valor {
+  font-size: 24px;
+  font-weight: 700;
+  color: #003087;
+  font-variant-numeric: tabular-nums;
+}
+
+.cifra .etiqueta {
+  font-size: 13px;
+  color: #475569;
+}
+
+.cifra.tenue .valor {
+  color: #64748b;
+}
+
+.cifra.alerta {
+  background: #fce4e6;
+}
+
+.cifra.alerta .valor {
+  color: #c20412;
+}
+
+.nota {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.nota span {
+  flex: 1;
+  min-width: 260px;
+}
+
+.nota.aviso {
+  background: #e7f2fb;
+  color: #012169;
+}
+
+.nota.alerta {
+  background: #fce4e6;
+  color: #8b0a14;
+}
+
+.nota.alerta mat-icon {
+  color: #c20412;
+}
+
+.btn-excel mat-icon {
+  color: #1f7a3d;
+}
+
+.tarjeta-botones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.resumen {
+  margin: 0 0 4px 34px;
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.chip {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.chip.ok {
+  background: #e3f3e8;
+  color: #1f7a3d;
+}
+
+.chip.no {
+  background: #eceff3;
+  color: #64748b;
+}
+
+.chip.aviso {
+  background: #e7f2fb;
+  color: #0b5cab;
+}
+
+/* ---- Filtros del historial ---- */
+.filtros-historial {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.filtros-historial mat-form-field {
+  width: 170px;
+}
+
+.filtros-historial .filtro-estatus {
+  width: 180px;
+}
+
+.conteo-historial {
+  color: #64748b;
+  font-size: 13px;
+}

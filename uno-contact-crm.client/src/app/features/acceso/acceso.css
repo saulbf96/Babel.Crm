@@ -1,0 +1,256 @@
+/* Identidad UNO Contact Solutions Bureau (1csb.mx)
+   Azul UNO #003087 · Marino #012169 · Cielo #009cde · Rojo #c20412
+   Pantalla dividida (28/11/2026): mitad izquierda la marca, mitad derecha el formulario. */
+.contenedor {
+  /* La marca tiñe los componentes Material de esta pantalla (foco, botón, barra). */
+  --mat-sys-primary: #003087;
+  --mat-sys-on-primary: #ffffff;
+
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  background: #ffffff;
+}
+
+/* ---------- Mitad izquierda: la marca ---------- */
+.marca {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 32px;
+  color: #ffffff;
+  background:
+    radial-gradient(900px 520px at 20% 0%, rgba(0, 156, 222, 0.35), transparent 60%),
+    linear-gradient(160deg, #012169 0%, #003087 55%, #00225f 100%);
+}
+
+/* Aros muy tenues que recuerdan el símbolo del logo. */
+.aro {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.07);
+  pointer-events: none;
+}
+
+.aro-1 { width: 520px; height: 520px; top: -160px; left: -180px; }
+.aro-2 { width: 380px; height: 380px; bottom: -140px; right: -120px; border-color: rgba(0, 156, 222, 0.18); }
+.aro-3 { width: 220px; height: 220px; bottom: 18%; left: 8%; }
+
+.marca-centro {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.logo {
+  width: 300px;
+  max-width: 75%;
+  height: auto;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.35));
+  user-select: none;
+}
+
+.lema {
+  margin: 20px 0 0;
+  max-width: 320px;
+  font-size: 18px;
+  font-weight: 300;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* La frase va en un span: la animación de entrada del .lema fija su opacidad, así que el
+   desvanecido de cada cambio se hace en el texto de adentro. */
+.frase {
+  display: inline-block;
+  min-height: 2.8em;
+  transition: opacity 500ms ease, transform 500ms ease;
+}
+
+.frase.saliendo {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.marca-pie {
+  position: absolute;
+  bottom: 20px;
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* ---------- Mitad derecha: el formulario ---------- */
+.acceso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 32px;
+}
+
+.caja {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+}
+
+.progreso {
+  position: absolute;
+  top: -16px;
+  left: 0;
+  right: 0;
+}
+
+.titulo {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  color: #012169;
+}
+
+.subtitulo {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: #64748b;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 28px;
+}
+
+.btn-entrar {
+  margin-top: 10px;
+  height: 48px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  border-radius: 10px;
+  background: #003087;
+  color: #ffffff;
+}
+
+.btn-entrar:hover:not([disabled]) {
+  background: #012169;
+}
+
+.error {
+  color: #c20412;
+  font-weight: 500;
+  margin: 0 0 12px;
+}
+
+/* Usuario bloqueado: aviso fuerte; contraseña y botón quedan deshabilitados. */
+.error.error-bloqueo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fdecee;
+  color: #c20412;
+  font-weight: 600;
+}
+
+.error.error-bloqueo mat-icon {
+  flex: none;
+}
+
+.nota-bloqueo {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #767676;
+  text-align: center;
+}
+
+.pie {
+  margin: 40px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+/* ---------- Pantallas angostas (celular): se apila ---------- */
+@media (max-width: 860px) {
+  .contenedor {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .marca {
+    padding: 36px 24px 40px;
+  }
+
+  .logo {
+    width: 200px;
+  }
+
+  .lema {
+    margin-top: 12px;
+    font-size: 15px;
+  }
+
+  .marca-pie,
+  .aro-3 {
+    display: none;
+  }
+
+  .acceso {
+    justify-content: flex-start;
+    padding: 32px 24px;
+  }
+}
+
+/* ---------- Entrada: primero la marca, luego entra el formulario (~1.8 s) ---------- */
+.logo {
+  animation: login-logo 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.lema {
+  animation: login-aparece 700ms ease-out 450ms both;
+}
+
+.caja {
+  animation: login-entra 800ms cubic-bezier(0.2, 0.7, 0.2, 1) 650ms both;
+}
+
+.pie,
+.marca-pie {
+  animation: login-aparece 600ms ease-out 1200ms both;
+}
+
+@keyframes login-logo {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes login-entra {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes login-aparece {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frase {
+    transition: none;
+  }
+
+  .logo,
+  .lema,
+  .caja,
+  .pie,
+  .marca-pie {
+    animation: none;
+  }
+}
