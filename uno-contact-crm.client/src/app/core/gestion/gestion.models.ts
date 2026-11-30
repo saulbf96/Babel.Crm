@@ -3,7 +3,7 @@ export interface CuentaResumen {
   idCuenta: number;
   idCartera: number;
   cartera: string;
-  idControlLegacy: number;
+  idControlLegacy: number | null; // null = cuenta cargada en UNO Contact
   numeroCuenta: string;
   nombreCliente: string | null;
   situacionCuenta: string | null;
@@ -18,7 +18,7 @@ export interface CuentaDetalle {
   idCuenta: number;
   idCartera: number;
   cartera: string;
-  idControlLegacy: number;
+  idControlLegacy: number | null; // null = cuenta cargada en UNO Contact
   numeroCuenta: string;
   nombreCliente: string | null;
   situacionCuenta: string | null;

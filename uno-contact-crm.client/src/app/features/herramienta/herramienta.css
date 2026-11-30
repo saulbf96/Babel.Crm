@@ -148,3 +148,10 @@ code {
   padding: 0.1rem 0.3rem;
   border-radius: 4px;
 }
+
+/* Importes alineados a la derecha, con formato $1,234.56 */
+.importe {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

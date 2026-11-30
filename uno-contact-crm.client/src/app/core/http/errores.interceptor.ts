@@ -9,6 +9,7 @@ const MENSAJES: Record<number, string> = {
   0: 'No hay comunicación con el servidor.',
   403: 'No tienes permiso para realizar esta acción.',
   404: 'No se encontró la información solicitada.',
+  413: 'El archivo es demasiado grande.',
   429: 'Demasiados intentos. Espera un minuto y vuelve a intentar.',
 };
 

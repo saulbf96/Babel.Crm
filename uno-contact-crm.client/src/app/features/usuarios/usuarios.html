@@ -2,11 +2,25 @@
   <header>
     <h1>Usuarios</h1>
     <p class="subtitulo">
-      Usuarios de la campaña <strong>{{ cartera() }}</strong>. Puedes bloquear, desbloquear y restablecer la contraseña.
+      @if (esRoot()) {
+        Usuarios de <strong>todas las campañas</strong>. Puedes bloquear, desbloquear y restablecer la contraseña.
+      } @else {
+        Usuarios de la campaña <strong>{{ cartera() }}</strong>. Puedes bloquear, desbloquear y restablecer la contraseña.
+      }
     </p>
   </header>
 
   <div class="filtros">
+    <mat-form-field appearance="outline" class="buscar" subscriptSizing="dynamic">
+      <mat-label>Buscar</mat-label>
+      <mat-icon matPrefix>search</mat-icon>
+      <input matInput [ngModel]="buscar()" (ngModelChange)="buscar.set($event)" autocomplete="off" placeholder="Usuario, nombre, puesto o campaña" />
+      @if (buscar()) {
+        <button matSuffix mat-icon-button type="button" aria-label="Borrar búsqueda" (click)="buscar.set('')">
+          <mat-icon>close</mat-icon>
+        </button>
+      }
+    </mat-form-field>
     <mat-checkbox
       [checked]="soloBloqueados()"
       (change)="alternarSoloBloqueados($event.checked)"
@@ -44,6 +58,11 @@
         <td mat-cell *matCellDef="let u">{{ u.puesto || '—' }}</td>
       </ng-container>
 
+      <ng-container matColumnDef="campana">
+        <th mat-header-cell *matHeaderCellDef>Campaña</th>
+        <td mat-cell *matCellDef="let u">{{ u.cartera || '—' }}</td>
+      </ng-container>
+
       <ng-container matColumnDef="estatus">
         <th mat-header-cell *matHeaderCellDef>Estatus</th>
         <td mat-cell *matCellDef="let u">
@@ -76,8 +95,8 @@
         </td>
       </ng-container>
 
-      <tr mat-header-row *matHeaderRowDef="columnas"></tr>
-      <tr mat-row *matRowDef="let fila; columns: columnas"></tr>
+      <tr mat-header-row *matHeaderRowDef="columnas()"></tr>
+      <tr mat-row *matRowDef="let fila; columns: columnas()"></tr>
     </table>
 
     @if (pag.total() > tamanos[0]) {
@@ -91,8 +110,10 @@
       />
     }
 
-    @if (!cargando() && usuarios().length === 0) {
-      <p class="vacio">No hay usuarios en esta campaña{{ soloBloqueados() ? ' que estén bloqueados' : '' }}.</p>
+    @if (!cargando() && filtrados().length === 0) {
+      <p class="vacio">
+        No hay usuarios{{ buscar() ? ' que coincidan con la búsqueda' : esRoot() ? '' : ' en esta campaña' }}{{ soloBloqueados() ? ' que estén bloqueados' : '' }}.
+      </p>
     }
   </div>
 </section>

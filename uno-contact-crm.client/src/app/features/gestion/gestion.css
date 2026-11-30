@@ -122,3 +122,10 @@ tr.seleccionada {
     grid-template-columns: 1fr;
   }
 }
+
+/* Importes alineados a la derecha, con formato $1,234.56 */
+.importe {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

@@ -102,7 +102,8 @@ public sealed class ServicioEmpleados(
             throw new ArgumentException("Revisa el rango: \"Desde\" no puede ser mayor que \"Hasta\".");
         if (h.DayNumber - d.DayNumber > RangoMaximoDias)
             throw new ArgumentException("El rango no puede ser mayor a un año.");
-        return repositorio.ConsultarAltasAsync(Cartera(), d, h, cancelacion);
+        // ROOT ve las altas de todas las campañas (null).
+        return repositorio.ConsultarAltasAsync(usuario.EsRoot ? null : Cartera(), d, h, cancelacion);
     }
 
     public async Task EditarAsync(int idEmpleado, SolicitudEdicionEmpleado solicitud, CancellationToken cancelacion = default)
@@ -134,7 +135,8 @@ public sealed class ServicioEmpleados(
 
         // Campañas ADICIONALES (cualquier campaña activa). La principal no se cambia aquí: solo en
         // Asignación de cartera (decisión 28/11/2026). Quitar una con cuentas lo rechaza la base.
-        var sesion = Cartera();
+        // ROOT edita a cualquiera: se usa la campaña principal del empleado en lugar de la de la sesión.
+        var sesion = usuario.EsRoot ? await PrincipalDeAsync(idEmpleado, cancelacion) : Cartera();
         IReadOnlyCollection<byte>? adicionales = null, alcance = null;
         if (s.CampanasAdicionales is { } pedidas)
         {
@@ -206,6 +208,10 @@ public sealed class ServicioEmpleados(
 
         return aplicaHorario;
     }
+
+    private async Task<byte> PrincipalDeAsync(int idEmpleado, CancellationToken cancelacion) =>
+        (await repositorio.CampanasDeEmpleadoAsync(idEmpleado, cancelacion)).FirstOrDefault(c => c.EsPrincipal)?.IdCartera
+        ?? throw new ArgumentException("El empleado no tiene campaña principal activa (puede estar dado de baja).");
 
     private byte Cartera() =>
         usuario.IdCartera is >= 1 and <= 255

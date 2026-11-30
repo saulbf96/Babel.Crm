@@ -7,7 +7,8 @@ public sealed record CuentaResumen(
     long IdCuenta,
     byte IdCartera,
     string Cartera,
-    int IdControlLegacy,
+    // Número de control de BABEL: null en cuentas cargadas en UNO Contact (Carga de asignaciones).
+    int? IdControlLegacy,
     string NumeroCuenta,
     string? NombreCliente,
     string? SituacionCuenta,
@@ -21,7 +22,8 @@ public sealed record CuentaDetalle(
     long IdCuenta,
     byte IdCartera,
     string Cartera,
-    int IdControlLegacy,
+    // Número de control de BABEL: null en cuentas cargadas en UNO Contact (Carga de asignaciones).
+    int? IdControlLegacy,
     string NumeroCuenta,
     string? NombreCliente,
     string? SituacionCuenta,

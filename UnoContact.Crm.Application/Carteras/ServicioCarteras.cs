@@ -59,8 +59,10 @@ public sealed class ServicioCarteras(
             solicitud with { IdsEmpleados = ids }, usuario.IdUsuario, CarteraSesion(), usuario.Usuario, cancelacion);
     }
 
-    private byte CarteraSesion() =>
-        usuario.IdCartera is >= 1 and <= 255
+    /// <summary>Campaña de la sesión; ROOT = null (todas las campañas, decisión del usuario 30/11/2026).</summary>
+    private byte? CarteraSesion() =>
+        usuario.EsRoot ? null
+        : usuario.IdCartera is >= 1 and <= 255
             ? (byte)usuario.IdCartera
             : throw new InvalidOperationException("La sesión no tiene una cartera activa.");
 }

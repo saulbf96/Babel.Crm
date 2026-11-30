@@ -108,7 +108,7 @@ public sealed class RepositorioEmpleados(
             ],
             cancelacion);
 
-    public Task<IReadOnlyList<AltaRegistrada>> ConsultarAltasAsync(byte idCartera, DateOnly desde, DateOnly hasta, CancellationToken cancelacion = default) =>
+    public Task<IReadOnlyList<AltaRegistrada>> ConsultarAltasAsync(byte? idCartera, DateOnly desde, DateOnly hasta, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
             "BABEL_UNIFICADA.rh.USP_CONSULTA_ALTAS",
             [

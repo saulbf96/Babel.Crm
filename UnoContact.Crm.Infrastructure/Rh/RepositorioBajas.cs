@@ -16,7 +16,7 @@ public sealed class RepositorioBajas(IEjecutorProcedimientos ejecutor) : IReposi
             r => new CausaBaja(Convert.ToByte(r["IdCausaBaja"]), Convert.ToString(r["Nombre"]) ?? string.Empty),
             cancelacion);
 
-    public Task<IReadOnlyList<EmpleadoBaja>> ConsultarAsync(byte idCartera, string? nombre, EstatusBaja estatus, CancellationToken cancelacion) =>
+    public Task<IReadOnlyList<EmpleadoBaja>> ConsultarAsync(byte? idCartera, string? nombre, EstatusBaja estatus, CancellationToken cancelacion) =>
         ejecutor.ConsultarAsync(
             Base + "USP_CONSULTA_BAJAS",
             [
@@ -41,11 +41,12 @@ public sealed class RepositorioBajas(IEjecutorProcedimientos ejecutor) : IReposi
                 ComentarioBaja: Texto(r["ComentarioBaja"]),
                 UsuarioBaja: Texto(r["UsuarioBaja"]),
                 FechaRegistroBaja: r["FechaRegistroBaja"] is DBNull ? null : Convert.ToDateTime(r["FechaRegistroBaja"]),
-                CuentasAsignadas: Convert.ToInt32(r["CuentasAsignadas"])),
+                CuentasAsignadas: Convert.ToInt32(r["CuentasAsignadas"]),
+                Cartera: r["Cartera"] is DBNull ? null : Convert.ToString(r["Cartera"])),
             cancelacion);
 
     public async Task<ResultadoBaja> DarDeBajaAsync(
-        int idEmpleado, byte idCartera, byte idCausaBaja, string comentario, DateOnly fechaBaja,
+        int idEmpleado, byte? idCartera, byte idCausaBaja, string comentario, DateOnly fechaBaja,
         int idUsuarioActual, string usuario, CancellationToken cancelacion)
     {
         var filas = await ejecutor.ConsultarAsync(
@@ -65,7 +66,7 @@ public sealed class RepositorioBajas(IEjecutorProcedimientos ejecutor) : IReposi
         return filas.Count > 0 ? filas[0] : new ResultadoBaja(0, 0);
     }
 
-    public Task ReactivarAsync(int idEmpleado, byte idCartera, string comentario, string usuario, CancellationToken cancelacion) =>
+    public Task ReactivarAsync(int idEmpleado, byte? idCartera, string comentario, string usuario, CancellationToken cancelacion) =>
         ejecutor.EjecutarAsync(
             Base + "USP_REACTIVAR_EMPLEADO",
             [

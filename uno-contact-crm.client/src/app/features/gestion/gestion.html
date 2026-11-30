@@ -29,7 +29,7 @@
       } @else {
         <table>
           <thead>
-            <tr><th>Control</th><th>Cuenta</th><th>Cliente</th><th>Saldo</th></tr>
+            <tr><th>Cuenta</th><th>Cliente</th><th class="importe">Saldo</th></tr>
           </thead>
           <tbody>
             @for (fila of cuentas(); track fila.idCuenta) {
@@ -37,10 +37,9 @@
                 (click)="seleccionar(fila)"
                 [class.seleccionada]="cuenta()?.idCuenta === fila.idCuenta"
               >
-                <td>{{ fila.idControlLegacy }}</td>
                 <td>{{ fila.numeroCuenta }}</td>
                 <td>{{ fila.nombreCliente || '—' }}</td>
-                <td>{{ fila.saldo ?? 0 }}</td>
+                <td class="importe">{{ (fila.saldo ?? 0) | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</td>
               </tr>
             }
           </tbody>
@@ -84,8 +83,8 @@
     @if (cuenta(); as c) {
       <h2>{{ c.numeroCuenta }} · {{ c.nombreCliente || 'Sin cliente' }}</h2>
       <p class="datos">
-        Cartera {{ c.cartera }} · Control {{ c.idControlLegacy }} · Situación
-        {{ c.situacionCuenta || '—' }} · Saldo {{ c.saldo ?? 0 }}
+        Cartera {{ c.cartera }} · Situación
+        {{ c.situacionCuenta || '—' }} · Saldo {{ (c.saldo ?? 0) | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}
       </p>
 
       <h3>Teléfonos</h3>

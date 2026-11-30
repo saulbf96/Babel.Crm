@@ -187,3 +187,8 @@ tr.fila-bloqueada td {
   font-size: 13px;
   color: #475569;
 }
+
+.origen {
+  width: 240px;
+  max-width: 100%;
+}

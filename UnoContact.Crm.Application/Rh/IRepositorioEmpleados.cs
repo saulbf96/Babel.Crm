@@ -26,7 +26,7 @@ public interface IRepositorioEmpleados
     Task DarAccesoCarteraAsync(int idEmpleado, byte idCartera, string usuario, CancellationToken cancelacion = default);
 
     /// <summary>Altas hechas en el sistema (bitácora) en la cartera, entre dos fechas (inclusivo).</summary>
-    Task<IReadOnlyList<AltaRegistrada>> ConsultarAltasAsync(byte idCartera, DateOnly desde, DateOnly hasta, CancellationToken cancelacion = default);
+    Task<IReadOnlyList<AltaRegistrada>> ConsultarAltasAsync(byte? idCartera, DateOnly desde, DateOnly hasta, CancellationToken cancelacion = default);
 
     /// <summary>Edita nombre, puesto, sexo y horario de un empleado activo de la cartera.</summary>
     /// <param name="ajustesPermisos">null = no se cambian; "" = solo lo de su puesto.</param>

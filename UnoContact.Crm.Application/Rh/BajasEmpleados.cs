@@ -18,7 +18,9 @@ public sealed record EmpleadoBaja(
     string? ComentarioBaja,
     string? UsuarioBaja,
     DateTime? FechaRegistroBaja,   // cuándo se capturó la baja en el sistema (con hora)
-    int CuentasAsignadas);
+    int CuentasAsignadas,
+    // Campaña principal (se muestra cuando ROOT ve todas).
+    string? Cartera = null);
 
 /// <summary>A = activos, B = dados de baja, T = todos.</summary>
 public enum EstatusBaja { Activos, Bajas, Todos }
@@ -34,13 +36,13 @@ public interface IRepositorioBajas
 {
     Task<IReadOnlyList<CausaBaja>> CausasAsync(CancellationToken cancelacion);
 
-    Task<IReadOnlyList<EmpleadoBaja>> ConsultarAsync(byte idCartera, string? nombre, EstatusBaja estatus, CancellationToken cancelacion);
+    Task<IReadOnlyList<EmpleadoBaja>> ConsultarAsync(byte? idCartera, string? nombre, EstatusBaja estatus, CancellationToken cancelacion);
 
     Task<ResultadoBaja> DarDeBajaAsync(
-        int idEmpleado, byte idCartera, byte idCausaBaja, string comentario, DateOnly fechaBaja,
+        int idEmpleado, byte? idCartera, byte idCausaBaja, string comentario, DateOnly fechaBaja,
         int idUsuarioActual, string usuario, CancellationToken cancelacion);
 
-    Task ReactivarAsync(int idEmpleado, byte idCartera, string comentario, string usuario, CancellationToken cancelacion);
+    Task ReactivarAsync(int idEmpleado, byte? idCartera, string comentario, string usuario, CancellationToken cancelacion);
 }
 
 public interface IServicioBajas
@@ -99,8 +101,10 @@ public sealed class ServicioBajas(IRepositorioBajas repositorio, IUsuarioActual 
         return c;
     }
 
-    private byte Cartera() =>
-        usuario.IdCartera is >= 1 and <= 255
+    /// <summary>ROOT ve y opera a todos (null = todas las campañas); los demás, solo su campaña.</summary>
+    private byte? Cartera() =>
+        usuario.EsRoot ? null
+        : usuario.IdCartera is >= 1 and <= 255
             ? (byte)usuario.IdCartera
             : throw new InvalidOperationException("La sesión no tiene una cartera activa.");
 }

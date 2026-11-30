@@ -20,6 +20,8 @@ export interface EmpleadoBaja {
   usuarioBaja: string | null;
   fechaRegistroBaja: string | null; // cuándo se capturó la baja (con hora)
   cuentasAsignadas: number;
+  /** Campaña principal (se muestra cuando ROOT ve todas). */
+  cartera: string | null;
 }
 
 export type EstatusBaja = 'Activos' | 'Bajas' | 'Todos';

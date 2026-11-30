@@ -28,13 +28,13 @@ public interface IRepositorioCarteras
     Task<CarteraDto?> ValidarAsync(int idUsuario, byte idCartera, CancellationToken cancelacion = default);
 
     /// <param name="idCartera">Campaña de la sesión: solo su gente (si es una de las campañas del usuario).</param>
-    Task<IReadOnlyList<PersonalCartera>> ConsultarPersonalAsync(int idUsuario, byte idCartera, CancellationToken cancelacion = default);
+    Task<IReadOnlyList<PersonalCartera>> ConsultarPersonalAsync(int idUsuario, byte? idCartera, CancellationToken cancelacion = default);
 
     /// <summary>Todas las campañas activas (destino de Asignación de cartera).</summary>
     Task<IReadOnlyList<CarteraDto>> ConsultarDestinosAsync(CancellationToken cancelacion = default);
 
     Task<ResultadoAsignacion> AsignarAsync(
-        SolicitudAsignacionPersonal solicitud, int idUsuario, byte idCarteraOrigen, string usuario, CancellationToken cancelacion = default);
+        SolicitudAsignacionPersonal solicitud, int idUsuario, byte? idCarteraOrigen, string usuario, CancellationToken cancelacion = default);
 }
 
 public interface IServicioCarteras

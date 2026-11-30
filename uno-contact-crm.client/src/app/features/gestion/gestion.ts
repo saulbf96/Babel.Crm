@@ -1,3 +1,4 @@
+import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -34,6 +35,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 @Component({
   selector: 'app-gestion',
   imports: [
+    CurrencyPipe,
     FormsModule,
     MatButtonModule,
     MatCardModule,

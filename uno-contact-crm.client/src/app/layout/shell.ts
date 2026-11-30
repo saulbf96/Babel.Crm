@@ -1,5 +1,5 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { InactividadService, MINUTOS_INACTIVIDAD } from '../core/sesion/inactividad';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -8,8 +8,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { map } from 'rxjs';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
+import { agruparMenu, grupoDeRuta, guardarAbiertos, leerAbiertos } from './menu-grupos';
 import { SesionService } from '../core/sesion/sesion.service';
 
 /** Estructura principal: barra superior y menú lateral según los perfiles del usuario. */
@@ -50,6 +51,48 @@ export class Shell {
     const id = setInterval(() => this.ahora.set(new Date()), 1000);
     destroyRef.onDestroy(() => clearInterval(id));
   }
+
+  // ---------- Menú con grupos que se abren y cierran (30/11/2026) ----------
+  protected readonly secciones = computed(() => agruparMenu(this.sesion.menu()));
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  /** Grupos abiertos. La primera vez (nada guardado) todos abiertos, como antes. */
+  private readonly abiertos = signal<Set<string>>(
+    leerAbiertos(typeof localStorage === 'undefined' ? null : localStorage) ?? new Set(this.gruposDelMenu()),
+  );
+
+  /** Grupo de la pantalla actual: su título se resalta aunque esté cerrado. */
+  protected readonly grupoActual = computed(() => grupoDeRuta(this.sesion.menu(), this.url()));
+
+  protected abierto(grupo: string): boolean {
+    return this.abiertos().has(grupo);
+  }
+
+  protected alternarGrupo(grupo: string): void {
+    const nuevo = new Set(this.abiertos());
+    if (!nuevo.delete(grupo)) nuevo.add(grupo);
+    this.abiertos.set(nuevo);
+    guardarAbiertos(typeof localStorage === 'undefined' ? null : localStorage, nuevo);
+  }
+
+  private gruposDelMenu(): string[] {
+    return agruparMenu(this.sesion.menu()).map((s) => s.grupo).filter((g): g is string => !!g);
+  }
+
+  /** El grupo de la pantalla actual se abre solo, para que la opción no quede escondida. */
+  private readonly abrirGrupoActual = effect(() => {
+    const grupo = grupoDeRuta(this.sesion.menu(), this.url());
+    if (grupo && !this.abiertos().has(grupo)) {
+      const nuevo = new Set(this.abiertos()).add(grupo);
+      this.abiertos.set(nuevo);
+      guardarAbiertos(typeof localStorage === 'undefined' ? null : localStorage, nuevo);
+    }
+  });
 
   protected readonly esMovil = toSignal(
     inject(BreakpointObserver).observe(Breakpoints.Handset).pipe(map((r) => r.matches)),

@@ -76,6 +76,19 @@ public sealed class ServicioBajasTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => CrearServicio().ConsultarAsync(null, EstatusBaja.Activos));
     }
 
+    [Fact]
+    public async Task Root_ve_y_opera_todas_las_campanas()
+    {
+        // ROOT no tiene campaña: se manda null (= todas) aunque la sesión traiga una.
+        var repo = new RepositorioFalso();
+        var servicio = new ServicioBajas(repo, new UsuarioFalso { EsRoot = true, IdCartera = 7 });
+
+        await servicio.ConsultarAsync(null, EstatusBaja.Activos);
+
+        Assert.Null(repo.Cartera);
+        Assert.True(repo.Consultado);
+    }
+
     private sealed class UsuarioFalso : IUsuarioActual
     {
         public bool EstaAutenticado => true;
@@ -83,6 +96,7 @@ public sealed class ServicioBajasTests
         public int IdUsuario => 99;
         public string Usuario => "ADMIN";
         public int IdCartera { get; set; } = 7;
+        public bool EsRoot { get; set; }
         public string Cartera => "CARTERA_PRUEBA";
         public IReadOnlyCollection<Perfil> Perfiles => [Perfil.Administrador];
     }
@@ -98,14 +112,17 @@ public sealed class ServicioBajasTests
         public Task<IReadOnlyList<CausaBaja>> CausasAsync(CancellationToken cancelacion) =>
             Task.FromResult<IReadOnlyList<CausaBaja>>([new CausaBaja(1, "FALTAS")]);
 
-        public Task<IReadOnlyList<EmpleadoBaja>> ConsultarAsync(byte idCartera, string? nombre, EstatusBaja estatus, CancellationToken cancelacion)
+        public bool Consultado { get; private set; }
+
+        public Task<IReadOnlyList<EmpleadoBaja>> ConsultarAsync(byte? idCartera, string? nombre, EstatusBaja estatus, CancellationToken cancelacion)
         {
             Cartera = idCartera;
+            Consultado = true;
             return Task.FromResult<IReadOnlyList<EmpleadoBaja>>([]);
         }
 
         public Task<ResultadoBaja> DarDeBajaAsync(
-            int idEmpleado, byte idCartera, byte idCausaBaja, string comentario, DateOnly fechaBaja,
+            int idEmpleado, byte? idCartera, byte idCausaBaja, string comentario, DateOnly fechaBaja,
             int idUsuarioActual, string usuario, CancellationToken cancelacion)
         {
             Cartera = idCartera;
@@ -116,7 +133,7 @@ public sealed class ServicioBajasTests
             return Task.FromResult(new ResultadoBaja(25, 1));
         }
 
-        public Task ReactivarAsync(int idEmpleado, byte idCartera, string comentario, string usuario, CancellationToken cancelacion)
+        public Task ReactivarAsync(int idEmpleado, byte? idCartera, string comentario, string usuario, CancellationToken cancelacion)
         {
             Cartera = idCartera;
             return Task.CompletedTask;

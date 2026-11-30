@@ -1,4 +1,7 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
@@ -13,11 +16,19 @@ import { UsuariosService } from '../../core/usuarios/usuarios.service';
 import { CredencialesDialogo } from '../../shared/credenciales/credenciales-dialogo';
 import { MatDialog } from '@angular/material/dialog';
 
+/** Minúsculas y sin acentos, para buscar sin importar cómo se escriba. */
+function normalizar(texto: string): string {
+  return (texto ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+}
+
 /** Administración de usuarios del Administrador (bloquear / desbloquear / restablecer contraseña), por campaña. */
 @Component({
   selector: 'app-usuarios',
   imports: [
+    FormsModule,
     MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
     MatCheckboxModule,
     MatIconModule,
     MatProgressBarModule,
@@ -37,11 +48,27 @@ export class Usuarios {
   protected readonly usuarioSesion = this.sesion.usuario;
 
   protected readonly cartera = this.sesion.cartera;
+  /** ROOT ve y opera a todos los usuarios, de todas las campañas. */
+  protected readonly esRoot = this.sesion.esRoot;
+  /** Búsqueda en tiempo real: usuario, empleado, puesto o campaña. */
+  protected readonly buscar = signal('');
   protected readonly cargando = signal(false);
   protected readonly soloBloqueados = signal(false);
   protected readonly usuarios = signal<UsuarioAdmin[]>([]);
-  protected readonly columnas = ['num', 'usuario', 'empleado', 'puesto', 'estatus', 'acciones'];
-  protected readonly pag = new Paginacion(this.usuarios);
+  protected readonly columnas = computed(() =>
+    this.esRoot()
+      ? ['num', 'usuario', 'empleado', 'puesto', 'campana', 'estatus', 'acciones']
+      : ['num', 'usuario', 'empleado', 'puesto', 'estatus', 'acciones'],
+  );
+  protected readonly filtrados = computed(() => {
+    const palabras = normalizar(this.buscar()).split(/\s+/).filter(Boolean);
+    if (!palabras.length) return this.usuarios();
+    return this.usuarios().filter((u) => {
+      const t = normalizar([u.usuario, u.empleado, u.puesto, u.cartera].join(' '));
+      return palabras.every((p) => t.includes(p));
+    });
+  });
+  protected readonly pag = new Paginacion(this.filtrados);
   protected readonly tamanos = TAMANOS_PAGINA;
 
   constructor() {

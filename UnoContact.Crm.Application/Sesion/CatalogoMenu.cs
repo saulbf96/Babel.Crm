@@ -47,8 +47,11 @@ public static class CatalogoMenu
         new("empleados", "Consulta de empleados", "badge", "/administracion/empleados", [Perfil.Administrador], "Administración"),
         new("alta-empleados", "Alta de empleados", "person_add", "/administracion/alta-empleados", [Perfil.Administrador], "Administración"),
         new("bajas", "Bajas de personal", "person_remove", "/administracion/bajas", [Perfil.Administrador], "Administración"),
-        new("asignar-personal", "Asignación de cartera", "group_add", "/administracion/asignar-personal", [Perfil.Administrador], "Administración"),
-        new("cambiar-cartera", "Cambia cartera", "swap_horiz", "/administracion/cambiar-cartera", [Perfil.Administrador], "Administración"),
+        new("asignar-personal", "Asignación de cartera", "assignment_ind", "/administracion/asignar-personal", [Perfil.Administrador], "Administración"),
+        new("cambiar-cartera", "Cambio de cartera", "swap_horiz", "/administracion/cambiar-cartera", [Perfil.Administrador], "Administración"),
+        // Campañas y su layout de carga (30/11/2026): sustituye el alta de campañas que hacía el programador en la base.
+        // Sin perfil base: solo ROOT y a quien se le dé el permiso (crear campañas es delicado).
+        new("campanas", "Campañas", "campaign", "/administracion/campanas", [], "Administración"),
         new("carga-asignaciones", "Carga de asignaciones", "upload_file", "/administracion/carga-asignaciones", [Perfil.Administrador], "Administración"),
         new("usuarios", "Usuarios", "manage_accounts", "/administracion/usuarios", [Perfil.Administrador], "Administración"),
     ];

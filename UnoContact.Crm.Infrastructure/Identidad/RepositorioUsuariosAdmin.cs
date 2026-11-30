@@ -14,7 +14,7 @@ public sealed class RepositorioUsuariosAdmin(
 {
     private const string BaseDatos = "BABEL_UNIFICADA";
 
-    public Task<IReadOnlyList<UsuarioAdmin>> ConsultarAsync(int idCartera, bool soloBloqueados, CancellationToken cancelacion) =>
+    public Task<IReadOnlyList<UsuarioAdmin>> ConsultarAsync(int? idCartera, bool soloBloqueados, CancellationToken cancelacion) =>
         procedimientos.ConsultarAsync(
             $"{BaseDatos}.seg.USP_CONSULTA_USUARIOS",
             [
@@ -33,13 +33,13 @@ public sealed class RepositorioUsuariosAdmin(
                 r["UltimoAcceso"] is DBNull ? null : Convert.ToDateTime(r["UltimoAcceso"])),
             cancelacion);
 
-    public async Task<bool> DesbloquearAsync(int idUsuario, int idCartera, CancellationToken cancelacion) =>
+    public async Task<bool> DesbloquearAsync(int idUsuario, int? idCartera, CancellationToken cancelacion) =>
         await EjecutarConAlcanceAsync("USP_DESBLOQUEAR_USUARIO", idUsuario, idCartera, cancelacion);
 
-    public async Task<bool> BloquearManualAsync(int idUsuario, int idCartera, CancellationToken cancelacion) =>
+    public async Task<bool> BloquearManualAsync(int idUsuario, int? idCartera, CancellationToken cancelacion) =>
         await EjecutarConAlcanceAsync("USP_BLOQUEAR_MANUAL", idUsuario, idCartera, cancelacion);
 
-    public async Task<bool> RestablecerContrasenaAsync(int idUsuario, int idCartera, string contrasenaTemporal, string usuario, CancellationToken cancelacion)
+    public async Task<bool> RestablecerContrasenaAsync(int idUsuario, int? idCartera, string contrasenaTemporal, string usuario, CancellationToken cancelacion)
     {
         var filas = await procedimientos.ConsultarAsync(
             $"{BaseDatos}.seg.USP_RESTABLECER_CONTRASENA",
@@ -54,7 +54,7 @@ public sealed class RepositorioUsuariosAdmin(
         return filas.Count > 0 && filas[0] > 0;
     }
 
-    public async Task<bool> CambiarActivoAsync(int idUsuario, int idCartera, bool activo, CancellationToken cancelacion)
+    public async Task<bool> CambiarActivoAsync(int idUsuario, int? idCartera, bool activo, CancellationToken cancelacion)
     {
         var filas = await procedimientos.ConsultarAsync(
             $"{BaseDatos}.seg.USP_ACTIVAR_USUARIO",
@@ -69,7 +69,7 @@ public sealed class RepositorioUsuariosAdmin(
         return filas.Count > 0 && filas[0] > 0;
     }
 
-    private async Task<bool> EjecutarConAlcanceAsync(string procedimiento, int idUsuario, int idCartera, CancellationToken cancelacion)
+    private async Task<bool> EjecutarConAlcanceAsync(string procedimiento, int idUsuario, int? idCartera, CancellationToken cancelacion)
     {
         var filas = await procedimientos.ConsultarAsync(
             $"{BaseDatos}.seg.{procedimiento}",

@@ -28,7 +28,7 @@ const cacheBuscable = new WeakMap<EmpleadoBaja, string>();
 function textoBuscable(e: EmpleadoBaja): string {
   let t = cacheBuscable.get(e);
   if (t === undefined) {
-    t = normalizar([e.nombreCompleto, e.usuario, e.puesto, e.causaBaja, e.comentarioBaja].filter(Boolean).join(' '));
+    t = normalizar([e.nombreCompleto, e.usuario, e.puesto, e.cartera, e.causaBaja, e.comentarioBaja].filter(Boolean).join(' '));
     cacheBuscable.set(e, t);
   }
   return t;
@@ -76,6 +76,8 @@ export class Bajas {
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly cartera = this.sesion.cartera;
+  /** ROOT ve y opera a todos los empleados, de todas las campañas. */
+  protected readonly esRoot = this.sesion.esRoot;
   protected readonly cargando = signal(false);
   protected readonly guardando = signal(false);
   protected readonly empleados = signal<EmpleadoBaja[]>([]);
@@ -84,7 +86,11 @@ export class Bajas {
   /** Búsqueda en tiempo real: nombre, usuario, puesto, causa o comentario de la baja. */
   protected readonly buscar = signal('');
   // Sin columna Cuentas (28/11/2026): el aviso de cuentas sale solo en la ventana de baja.
-  protected readonly columnas = ['num', 'empleado', 'puesto', 'ingreso', 'estatus', 'acciones'];
+  protected readonly columnas = computed(() =>
+    this.esRoot()
+      ? ['num', 'empleado', 'puesto', 'campana', 'ingreso', 'estatus', 'acciones']
+      : ['num', 'empleado', 'puesto', 'ingreso', 'estatus', 'acciones'],
+  );
 
   /** Se cargan TODOS una vez; estatus y búsqueda se filtran en el navegador (instantáneo). */
   protected readonly filtrados = computed(() => {
@@ -253,7 +259,7 @@ export class Bajas {
       await exportarExcel({
         archivo: `bajas_${this.estatus().toLowerCase()}_${marcaArchivo(ahora)}`,
         hoja: 'Bajas',
-        titulo: `Bajas de personal · ${this.cartera()} · ${estatus}`,
+        titulo: `Bajas de personal · ${this.esRoot() ? 'Todas las campañas' : this.cartera()} · ${estatus}`,
         detalle:
           `Filtro: ${estatus}` +
           (busqueda ? ` · Búsqueda: "${busqueda}"` : '') +
@@ -264,6 +270,7 @@ export class Bajas {
           { titulo: 'Empleado', valor: (e) => e.nombreCompleto, ancho: 36 },
           { titulo: 'Usuario', valor: (e) => e.usuario ?? '', ancho: 14 },
           { titulo: 'Puesto', valor: (e) => e.puesto, ancho: 26 },
+          ...(this.esRoot() ? [{ titulo: 'Campaña', valor: (e: EmpleadoBaja) => e.cartera ?? '', ancho: 24 }] : []),
           { titulo: 'Ingreso', valor: (e) => fechaExcel(e.fechaIngreso), ancho: 12, formato: 'dd/mm/yyyy' },
           { titulo: 'Estatus', valor: (e) => (e.activo ? 'Activo' : 'Baja'), ancho: 10 },
           {

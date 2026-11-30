@@ -1,5 +1,6 @@
 using UnoContact.Crm.Application.Acceso;
 using UnoContact.Crm.Application.Adm;
+using UnoContact.Crm.Application.Campanas;
 using UnoContact.Crm.Application.Carteras;
 using UnoContact.Crm.Application.Catalogos;
 using UnoContact.Crm.Application.Gestion;
@@ -25,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IServicioCatalogos, ServicioCatalogos>();
         services.AddScoped<IServicioCarteras, ServicioCarteras>();
         services.AddScoped<IServicioCargas, ServicioCargas>();
+        services.AddScoped<IServicioCampanas, ServicioCampanas>();
         services.AddScoped<IServicioGestion, ServicioGestion>();
         services.AddScoped<IServicioHerramientas, ServicioHerramientas>();
         services.AddScoped<IServicioUsuarios, ServicioUsuarios>();

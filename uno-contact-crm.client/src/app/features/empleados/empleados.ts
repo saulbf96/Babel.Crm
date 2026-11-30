@@ -285,12 +285,15 @@ export class Empleados {
   /** Por qué no se puede editar (se ve al pasar el mouse sobre el botón deshabilitado). */
   protected motivoNoEditar(e: EmpleadoResumen): string {
     if (!e.activo) return 'Está dado de baja. Para cambiar sus datos, reactívalo en Bajas de personal.';
-    return `Pertenece a la cartera ${e.cartera ?? '(sin cartera)'}. Para editarlo, cámbiate a esa cartera en "Cambia cartera".`;
+    return `Pertenece a la cartera ${e.cartera ?? '(sin cartera)'}. Para editarlo, cámbiate a esa cartera en "Cambio de cartera".`;
   }
 
-  /** Solo se editan empleados activos de la cartera de la sesión (el servidor lo vuelve a validar). */
+  /**
+   * Se editan empleados activos de la cartera de la sesión; ROOT edita a cualquiera activo
+   * (el servidor lo vuelve a validar).
+   */
   protected puedeEditar(e: EmpleadoResumen): boolean {
-    return e.activo && e.idCartera === this.idCarteraSesion();
+    return e.activo && (this.sesion.esRoot() || e.idCartera === this.idCarteraSesion());
   }
 
   /** Texto de la columna Horario. */

@@ -128,6 +128,18 @@ public sealed class ServicioEmpleadosTests
     }
 
     [Fact]
+    public async Task Root_edita_a_cualquiera_con_la_campana_principal_del_empleado()
+    {
+        // ROOT está en la campaña 5, el empleado es de SEARS (10): se edita con la 10.
+        var repositorio = new RepositorioEmpleadosFalso { Campanas = [new CampanaEmpleado(3, "BAZ_MOVILIDAD", false), new CampanaEmpleado(10, "SEARS", true)] };
+        var servicio = new ServicioEmpleados(repositorio, new UsuarioActualFalso { IdCartera = 5, EsRoot = true });
+
+        await servicio.EditarAsync(10, new SolicitudEdicionEmpleado("ANA", "PEREZ", "LOPEZ", 14, 2, new TimeOnly(15, 0), new TimeOnly(21, 30)));
+
+        Assert.Equal((byte)10, repositorio.EdicionCartera);
+    }
+
+    [Fact]
     public async Task Editar_usa_la_cartera_de_la_sesion_y_valida_horario()
     {
         var repositorio = new RepositorioEmpleadosFalso();
@@ -299,7 +311,7 @@ public sealed class ServicioEmpleadosTests
 
         public (DateOnly Desde, DateOnly Hasta)? RangoAltas { get; private set; }
 
-        public Task<IReadOnlyList<AltaRegistrada>> ConsultarAltasAsync(byte idCartera, DateOnly desde, DateOnly hasta, CancellationToken cancelacion = default)
+        public Task<IReadOnlyList<AltaRegistrada>> ConsultarAltasAsync(byte? idCartera, DateOnly desde, DateOnly hasta, CancellationToken cancelacion = default)
         {
             RangoAltas = (desde, hasta);
             return Task.FromResult<IReadOnlyList<AltaRegistrada>>([]);
@@ -323,8 +335,10 @@ public sealed class ServicioEmpleadosTests
 
         public (IReadOnlyCollection<byte> Adicionales, IReadOnlyCollection<byte> Alcance)? CampanasGuardadas { get; private set; }
 
+        public IReadOnlyList<CampanaEmpleado> Campanas { get; init; } = [];
+
         public Task<IReadOnlyList<CampanaEmpleado>> CampanasDeEmpleadoAsync(int idEmpleado, CancellationToken cancelacion = default) =>
-            Task.FromResult<IReadOnlyList<CampanaEmpleado>>([]);
+            Task.FromResult(Campanas);
 
         public Task GuardarCampanasAsync(int idEmpleado, byte idCartera, IReadOnlyCollection<byte> adicionales, IReadOnlyCollection<byte> alcance, string usuario, CancellationToken cancelacion = default)
         {
@@ -387,6 +401,8 @@ public sealed class ServicioEmpleadosTests
         public string Usuario => "ADMIN";
 
         public int IdCartera { get; init; } = 7;
+
+        public bool EsRoot { get; init; }
 
         public string Cartera => "BAZ_FRANQUICIA";
 

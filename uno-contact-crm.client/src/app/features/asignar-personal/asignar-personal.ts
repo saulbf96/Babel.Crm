@@ -73,10 +73,22 @@ export class AsignarPersonal {
   protected readonly busco = signal(false);
   /** Campaña de la sesión: solo se ve y se mueve a su gente (para otra, "Cambia cartera"). */
   protected readonly campanaActual = computed(() => this.sesion.sesion()?.cartera ?? '');
+  /** ROOT ve a la gente de TODAS las campañas (30/11/2026) y puede filtrar por campaña de origen. */
+  protected readonly esRoot = this.sesion.esRoot;
+  /** Filtro "Ver gente de" (solo ROOT): 0 = todas. */
+  protected readonly origen = signal(0);
+  /** Campañas que tienen gente en la lista (para el filtro de ROOT), en orden alfabético. */
+  protected readonly campanasConGente = computed(() => {
+    const m = new Map<number, string>();
+    for (const p of this.todos()) m.set(p.idCartera, p.cartera);
+    return [...m].map(([idCartera, nombre]) => ({ idCartera, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  });
 
   protected readonly filtrados = computed(() => {
     const palabras = normalizar(this.texto()).split(/\s+/).filter(Boolean);
+    const origen = this.origen();
     return this.todos().filter((p) => {
+      if (origen && p.idCartera !== origen) return false;
       const t = normalizar([p.nombreCompleto, p.usuario, p.puesto, p.cartera, p.adicionales].filter(Boolean).join(' '));
       return palabras.every((x) => t.includes(x));
     });

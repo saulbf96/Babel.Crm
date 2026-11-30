@@ -1,11 +1,26 @@
 <section class="encabezado">
   <h1>Asignación de cartera</h1>
   <p class="subtitulo">
-    Mueve a la gente de <strong>{{ campanaActual() }}</strong> a otra campaña. Solo se puede mover a quien no tiene cuentas.
+    @if (esRoot()) {
+      Mueve a la gente de <strong>cualquier campaña</strong> a otra. Solo se puede mover a quien no tiene cuentas.
+    } @else {
+      Mueve a la gente de <strong>{{ campanaActual() }}</strong> a otra campaña. Solo se puede mover a quien no tiene cuentas.
+    }
   </p>
 </section>
 
 <div class="filtros">
+  @if (esRoot()) {
+    <mat-form-field appearance="outline" class="origen" subscriptSizing="dynamic">
+      <mat-label>Ver gente de</mat-label>
+      <mat-select [value]="origen()" (valueChange)="origen.set($event); pag.reiniciar()">
+        <mat-option [value]="0">Todas las campañas</mat-option>
+        @for (c of campanasConGente(); track c.idCartera) {
+          <mat-option [value]="c.idCartera">{{ c.nombre }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
   <mat-form-field appearance="outline" class="buscador" subscriptSizing="dynamic">
     <mat-label>Buscar</mat-label>
     <mat-icon matPrefix>search</mat-icon>

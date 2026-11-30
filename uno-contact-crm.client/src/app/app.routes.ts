@@ -136,7 +136,14 @@ export const routes: Routes = [
         canMatch: [permisoGuard('cambiar-cartera')],
         loadComponent: () =>
           import('./features/cambiar-cartera/cambiar-cartera').then((m) => m.CambiarCartera),
-        title: 'Cambia cartera · UNO Contact',
+        title: 'Cambio de cartera · UNO Contact',
+      },
+      {
+        path: 'administracion/campanas',
+        canMatch: [permisoGuard('campanas')],
+        loadComponent: () =>
+          import('./features/campanas/campanas').then((m) => m.Campanas),
+        title: 'Campañas · UNO Contact',
       },
       {
         path: 'administracion/carga-asignaciones',

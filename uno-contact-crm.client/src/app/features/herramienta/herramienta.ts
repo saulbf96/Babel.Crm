@@ -1,3 +1,4 @@
+import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -54,6 +55,7 @@ const TITULOS: Record<string, string> = {
 @Component({
   selector: 'app-herramienta',
   imports: [
+    CurrencyPipe,
     FormsModule,
     MatButtonModule,
     MatCardModule,

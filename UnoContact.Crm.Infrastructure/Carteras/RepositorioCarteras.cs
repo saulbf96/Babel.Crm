@@ -30,7 +30,7 @@ public sealed class RepositorioCarteras(IEjecutorProcedimientos ejecutor) : IRep
         return filas.Count > 0 ? filas[0] : null;
     }
 
-    public Task<IReadOnlyList<PersonalCartera>> ConsultarPersonalAsync(int idUsuario, byte idCartera, CancellationToken cancelacion = default) =>
+    public Task<IReadOnlyList<PersonalCartera>> ConsultarPersonalAsync(int idUsuario, byte? idCartera, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
             $"{Base}.cart.USP_CONSULTA_PERSONAL",
             [
@@ -63,7 +63,7 @@ public sealed class RepositorioCarteras(IEjecutorProcedimientos ejecutor) : IRep
             cancelacion);
 
     public async Task<ResultadoAsignacion> AsignarAsync(
-        SolicitudAsignacionPersonal solicitud, int idUsuario, byte idCarteraOrigen, string usuario, CancellationToken cancelacion = default)
+        SolicitudAsignacionPersonal solicitud, int idUsuario, byte? idCarteraOrigen, string usuario, CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
             $"{Base}.cart.USP_ASIGNA_PERSONAL",

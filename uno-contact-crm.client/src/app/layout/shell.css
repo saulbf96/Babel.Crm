@@ -3,7 +3,15 @@
 }
 
 .menu {
-  width: 264px;
+  /* +20 px (30/11/2026): que "Consulta de empleados", "Carga de asignaciones"… quepan en una línea. */
+  width: 284px;
+  /* El tema de Material pinta su propio "seleccionado"/foco en lavanda (se notaba en Inicio):
+     se apaga y se usan los colores de la marca definidos abajo. */
+  --mat-list-active-indicator-color: transparent;
+  --mat-list-list-item-hover-state-layer-opacity: 0;
+  --mat-list-list-item-focus-state-layer-color: #003087;
+  --mat-list-list-item-focus-state-layer-opacity: 0.06;
+  --mat-list-list-item-selected-trailing-icon-color: #003087;
 }
 
 /* Opciones del menú: texto completo, sin "…". Si no cabe, pasa a una segunda línea. */
@@ -22,16 +30,60 @@
 }
 
 .grupo {
-  margin: 12px 16px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(100% - 16px);
+  margin: 10px 8px 2px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #5f6368;
+  transition: background-color 0.15s ease;
+}
+
+.grupo:hover {
+  background-color: rgba(0, 48, 135, 0.06);
+  color: #003087;
+}
+
+.grupo .flecha {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  transition: transform 0.15s ease;
+}
+
+/* Grupo de la pantalla actual: título en azul de la marca con fondo suave (se ve aunque esté cerrado). */
+.grupo.actual {
+  color: #003087;
+  background-color: rgba(0, 48, 135, 0.08);
+}
+
+.grupo.actual:hover {
+  background-color: rgba(0, 48, 135, 0.12);
+}
+
+/* Cerrado: la flecha apunta a la derecha. */
+.grupo.cerrado .flecha {
+  transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grupo .flecha {
+    transition: none;
+  }
 }
 
 a.submenu {
-  padding-left: 28px;
+  padding-left: 16px;
 }
 
 /* ---- Animación de las opciones del menú (28/11/2026) ----

@@ -1,12 +1,14 @@
 using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Acceso;
 using UnoContact.Crm.Application.Adm;
+using UnoContact.Crm.Application.Campanas;
 using UnoContact.Crm.Application.Carteras;
 using UnoContact.Crm.Application.Catalogos;
 using UnoContact.Crm.Application.Gestion;
 using UnoContact.Crm.Application.Rh;
 using UnoContact.Crm.Application.Usuarios;
 using UnoContact.Crm.Infrastructure.Adm;
+using UnoContact.Crm.Infrastructure.Campanas;
 using UnoContact.Crm.Infrastructure.Carteras;
 using UnoContact.Crm.Infrastructure.Catalogos;
 using UnoContact.Crm.Infrastructure.Gestion;
@@ -59,6 +61,8 @@ public static class DependencyInjection
         services.AddScoped<IRepositorioCatalogos, RepositorioCatalogos>();
         services.AddScoped<IRepositorioCarteras, RepositorioCarteras>();
         services.AddScoped<IRepositorioCargas, RepositorioCargas>();
+        services.AddScoped<IRepositorioCampanas, RepositorioCampanas>();
+        services.AddSingleton<ILectorArchivoTabular, LectorArchivoTabular>();
         services.AddScoped<IRepositorioGestion, RepositorioGestion>();
         services.AddScoped<IRepositorioHerramientas, RepositorioHerramientas>();
         services.AddSingleton<IControlIntentos, ControlIntentosMemoria>();

@@ -1,93 +1,195 @@
 <section class="encabezado">
   <h1>Carga de asignaciones</h1>
   <p class="subtitulo">
-    Registra el archivo de asignaciones de la cartera. La carga queda en staging con el
-    nombre del archivo y, si es CSV o TXT, también sus filas.
+    Sube el archivo del día. Antes de guardar verás qué cuentas entran, se actualizan o salen.
   </p>
 </section>
-
-<div class="aviso">
-  <mat-icon>info</mat-icon>
-  <span>
-    El procesamiento automático del archivo todavía no está habilitado: el procedimiento
-    del sistema anterior está cifrado y falta confirmarlo con sistemas. Por ahora la carga
-    queda registrada para revisión.
-  </span>
-</div>
 
 @if (cargando()) {
   <mat-progress-bar mode="indeterminate" />
 }
 
-@if (catalogos(); as c) {
-  <form class="formulario" (ngSubmit)="registrar()">
-    <mat-form-field appearance="outline">
-      <mat-label>Cartera</mat-label>
-      <mat-select [ngModel]="carteraId()" (ngModelChange)="cambiarCartera($event)" name="cartera">
-        @for (cartera of c.carteras; track cartera.idCartera) {
-          <mat-option [value]="cartera.idCartera">{{ cartera.nombre }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+<form class="formulario" (ngSubmit)="revisar()">
+  <mat-form-field appearance="outline">
+    <mat-label>Campaña</mat-label>
+    <mat-select [ngModel]="carteraId()" (ngModelChange)="cambiarCartera($event)" name="cartera" [disabled]="revisando() || aplicando()">
+      @for (c of carteras(); track c.idCartera) {
+        <mat-option [value]="c.idCartera">{{ c.nombre }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
 
-    <mat-form-field appearance="outline">
-      <mat-label>Tipo de proceso</mat-label>
-      <mat-select [ngModel]="procesoId()" (ngModelChange)="procesoId.set($event)" name="proceso">
-        <mat-option [value]="0" disabled>Selecciona el proceso</mat-option>
-        @for (proceso of procesos(); track proceso.idProceso) {
-          <mat-option [value]="proceso.idProceso">
-            {{ proceso.idProceso }}.- {{ proceso.nombre }}
-          </mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Tipo de proceso</mat-label>
+    <!-- En esta versión solo existe Cuadre: se muestra como texto fijo (legible), no como lista. -->
+    <input matInput class="proceso-fijo" value="Cuadre" readonly tabindex="-1" aria-readonly="true" />
+    <mat-icon matSuffix class="proceso-icono">task_alt</mat-icon>
+    <mat-hint>Es el único tipo de carga disponible.</mat-hint>
+  </mat-form-field>
 
-    <div class="archivo">
-      <input
-        #archivoInput
-        type="file"
-        accept=".csv,.txt,.xls,.xlsx"
-        hidden
-        (change)="seleccionarArchivo($event)"
-      />
-      <button
-        mat-stroked-button
-        type="button"
-        [disabled]="enviando()"
-        (click)="archivoInput.value = ''; archivoInput.click()"
-      >
-        <mat-icon>attach_file</mat-icon> Seleccionar archivo
-      </button>
-      @if (nombreArchivo()) {
-        <span class="nombre-archivo">{{ nombreArchivo() }}</span>
-        <button mat-icon-button type="button" aria-label="Quitar archivo" (click)="limpiarArchivo()">
+  <div class="archivo">
+    <input #archivoInput type="file" accept=".xlsx,.csv,.txt" hidden (change)="seleccionarArchivo($event)" />
+    <button
+      mat-stroked-button
+      type="button"
+      [disabled]="revisando() || aplicando() || !!previa()"
+      (click)="archivoInput.value = ''; archivoInput.click()"
+    >
+      <mat-icon>attach_file</mat-icon> Seleccionar archivo
+    </button>
+    @if (archivo(); as a) {
+      <span class="nombre-archivo">{{ a.name }}</span>
+      @if (!previa()) {
+        <button mat-icon-button type="button" aria-label="Quitar archivo" (click)="quitarArchivo()">
           <mat-icon>close</mat-icon>
         </button>
-      } @else {
-        <span class="nombre-archivo vacio">Ningún archivo seleccionado</span>
+      }
+    } @else {
+      <span class="nombre-archivo vacio">Ningún archivo seleccionado (.xlsx o .csv)</span>
+    }
+  </div>
+
+  @if (!previa()) {
+    <div class="acciones">
+      <button mat-flat-button color="primary" type="submit" [disabled]="!archivo() || !carteraId() || revisando() || cargando()">
+        <mat-icon>fact_check</mat-icon> {{ revisando() ? 'Revisando…' : 'Revisar archivo' }}
+      </button>
+      @if (revisando()) {
+        <span class="conteo">Leyendo y comparando con las cuentas de la campaña. Puede tardar unos segundos.</span>
       }
     </div>
+  }
+</form>
 
-    <div class="acciones">
+@if (revisando()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+<!-- ===================== Vista previa ===================== -->
+@if (previa(); as p) {
+  <section class="tarjeta">
+    <div class="tarjeta-titulo">
+      <mat-icon>fact_check</mat-icon>
+      <h2>Revisa antes de confirmar</h2>
+    </div>
+    <p class="tarjeta-detalle">
+      {{ p.nombreArchivo }} · {{ p.cartera }} · layout v{{ p.versionLayout }} ·
+      {{ p.totalRegistros | number }} filas en el archivo
+    </p>
+
+    <div class="cifras">
+      <div class="cifra">
+        <span class="valor">{{ p.nuevas | number }}</span>
+        <span class="etiqueta">Nuevas</span>
+      </div>
+      <div class="cifra">
+        <span class="valor">{{ p.actualizadas | number }}</span>
+        <span class="etiqueta">Se actualizan</span>
+      </div>
+      <div class="cifra">
+        <span class="valor">{{ p.reactivadas | number }}</span>
+        <span class="etiqueta">Regresan</span>
+      </div>
+      <div class="cifra" [class.alerta]="p.salidaMasiva">
+        <span class="valor">{{ p.salen | number }}</span>
+        <span class="etiqueta">Dejan de verse ({{ porcentajeSalen(p) }} %)</span>
+      </div>
+      <div class="cifra tenue">
+        <span class="valor">{{ p.activasAntes | number }}</span>
+        <span class="etiqueta">Activas hoy</span>
+      </div>
+    </div>
+
+    @if (problemas() > 0) {
+      <div class="nota aviso">
+        <mat-icon>info</mat-icon>
+        <span>
+          @if (p.repetidas) { <strong>{{ p.repetidas | number }}</strong> cuentas repetidas (se usa la última fila). }
+          @if (p.sinCuenta) { <strong>{{ p.sinCuenta | number }}</strong> filas sin número de cuenta (no entran). }
+          @if (p.rechazadas) { <strong>{{ p.rechazadas | number }}</strong> filas sin un dato obligatorio (esas cuentas no se tocan). }
+          @if (p.conAvisos) { <strong>{{ p.conAvisos | number }}</strong> cuentas con algún dato mal escrito (entran, ese dato queda vacío). }
+        </span>
+        <button mat-stroked-button type="button" class="btn-excel" (click)="descargarAvisos()">
+          <mat-icon>download</mat-icon> Ver en Excel
+        </button>
+      </div>
+    }
+
+    @if (p.salidaMasiva) {
+      <div class="nota alerta">
+        <mat-icon>warning</mat-icon>
+        <span>
+          Dejarían de verse <strong>{{ p.salen | number }}</strong> de {{ p.activasAntes | number }} cuentas
+          ({{ porcentajeSalen(p) }} %). Revisa que sea el archivo correcto de <strong>{{ p.cartera }}</strong>.
+        </span>
+        <mat-checkbox [checked]="confirmoMasiva()" (change)="confirmoMasiva.set($event.checked)">
+          Sí, es el archivo correcto
+        </mat-checkbox>
+      </div>
+    }
+
+    <div class="tarjeta-botones">
+      <button mat-button type="button" (click)="cancelar()" [disabled]="aplicando()">Cancelar</button>
       <button
         mat-flat-button
         color="primary"
-        type="submit"
-        [disabled]="enviando() || cargando()"
+        type="button"
+        (click)="confirmar()"
+        [disabled]="aplicando() || (p.salidaMasiva && !confirmoMasiva())"
       >
-        <mat-icon>upload_file</mat-icon> Registrar carga
+        <mat-icon>check</mat-icon> {{ aplicando() ? 'Aplicando…' : 'Confirmar carga' }}
       </button>
-      @if (filas(); as filas) {
-        <span class="conteo">{{ filas.length }} fila(s) leídas del archivo.</span>
-      } @else if (nombreArchivo()) {
-        <span class="conteo">El archivo se registrará sin desglose de filas.</span>
-      }
     </div>
-  </form>
+    @if (aplicando()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+  </section>
 }
 
+<!-- ===================== Resultado ===================== -->
+@if (resultado(); as r) {
+  <section class="tarjeta hecho">
+    <div class="tarjeta-titulo">
+      <mat-icon>task_alt</mat-icon>
+      <h2>Carga aplicada</h2>
+    </div>
+    <p class="tarjeta-detalle">
+      {{ r.nombreArchivo }} · {{ r.cartera }} · {{ r.fechaAplicacion | date: 'dd/MM/yyyy HH:mm' }} · {{ r.usuarioAplica }}
+    </p>
+    <p class="resumen">
+      <strong>{{ r.nuevas | number }}</strong> nuevas · <strong>{{ r.actualizadas | number }}</strong> actualizadas ·
+      <strong>{{ r.reactivadas | number }}</strong> regresan · <strong>{{ r.salen | number }}</strong> dejan de verse.
+    </p>
+  </section>
+}
+
+<!-- ===================== Historial ===================== -->
 <section class="historial">
   <h2>Historial de cargas</h2>
+
+  <div class="filtros-historial">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Desde</mat-label>
+      <input matInput type="date" [value]="desde()" [max]="hasta() || hoy" (change)="desde.set($any($event.target).value); pag.reiniciar()" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Hasta</mat-label>
+      <input matInput type="date" [value]="hasta()" [min]="desde()" [max]="hoy" (change)="hasta.set($any($event.target).value); pag.reiniciar()" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filtro-estatus">
+      <mat-label>Estatus</mat-label>
+      <mat-select [value]="filtroEstatus()" (valueChange)="filtroEstatus.set($event); pag.reiniciar()">
+        <mat-option value="">Todas</mat-option>
+        <mat-option value="APLICADA">Aplicadas</mat-option>
+        <mat-option value="CANCELADA">Canceladas</mat-option>
+        <mat-option value="PREPARADA">Sin confirmar</mat-option>
+      </mat-select>
+    </mat-form-field>
+    @if (hayFiltros()) {
+      <button mat-button type="button" (click)="limpiarFiltros()"><mat-icon>filter_alt_off</mat-icon> Quitar filtros</button>
+    }
+    <span class="conteo-historial">{{ cargasFiltradas().length | number }} de {{ cargas().length | number }} cargas</span>
+  </div>
 
   <div class="tabla-contenedor">
     <table mat-table [dataSource]="pag.pagina()">
@@ -96,14 +198,9 @@
         <td mat-cell *matCellDef="let fila; let i = index" class="col-num">{{ pag.numero(i) }}</td>
       </ng-container>
 
-      <ng-container matColumnDef="cartera">
-        <th mat-header-cell *matHeaderCellDef>Cartera</th>
-        <td mat-cell *matCellDef="let c">{{ c.cartera }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="proceso">
-        <th mat-header-cell *matHeaderCellDef>Proceso</th>
-        <td mat-cell *matCellDef="let c">{{ c.proceso }}.- {{ c.procesoNombre }}</td>
+      <ng-container matColumnDef="fecha">
+        <th mat-header-cell *matHeaderCellDef>Fecha</th>
+        <td mat-cell *matCellDef="let c">{{ (c.fechaAplicacion ?? c.fechaInicio) | date: 'dd/MM/yyyy HH:mm' }}</td>
       </ng-container>
 
       <ng-container matColumnDef="archivo">
@@ -114,30 +211,34 @@
       <ng-container matColumnDef="estatus">
         <th mat-header-cell *matHeaderCellDef>Estatus</th>
         <td mat-cell *matCellDef="let c">
-          <mat-chip-set>
-            <mat-chip highlighted>{{ c.estatus }}</mat-chip>
-          </mat-chip-set>
+          @let e = estatus(c.estatus);
+          <span [class]="e.clase">{{ e.texto }}</span>
         </td>
       </ng-container>
 
-      <ng-container matColumnDef="registros">
-        <th mat-header-cell *matHeaderCellDef>Registros</th>
-        <td mat-cell *matCellDef="let c">{{ c.totalRegistros }}</td>
+      <ng-container matColumnDef="nuevas">
+        <th mat-header-cell *matHeaderCellDef class="numero">Nuevas</th>
+        <td mat-cell *matCellDef="let c" class="numero">{{ c.estatus === 'APLICADA' ? (c.nuevas | number) : '—' }}</td>
       </ng-container>
 
-      <ng-container matColumnDef="errores">
-        <th mat-header-cell *matHeaderCellDef>Errores</th>
-        <td mat-cell *matCellDef="let c">{{ c.errores }}</td>
+      <ng-container matColumnDef="actualizadas">
+        <th mat-header-cell *matHeaderCellDef class="numero">Actualizadas</th>
+        <td mat-cell *matCellDef="let c" class="numero">{{ c.estatus === 'APLICADA' ? (c.actualizadas | number) : '—' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="reactivadas">
+        <th mat-header-cell *matHeaderCellDef class="numero">Regresan</th>
+        <td mat-cell *matCellDef="let c" class="numero">{{ c.estatus === 'APLICADA' ? (c.reactivadas | number) : '—' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="salen">
+        <th mat-header-cell *matHeaderCellDef class="numero">Dejan de verse</th>
+        <td mat-cell *matCellDef="let c" class="numero">{{ c.estatus === 'APLICADA' ? (c.salen | number) : '—' }}</td>
       </ng-container>
 
       <ng-container matColumnDef="usuario">
         <th mat-header-cell *matHeaderCellDef>Usuario</th>
-        <td mat-cell *matCellDef="let c">{{ c.usuario ?? '—' }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="fecha">
-        <th mat-header-cell *matHeaderCellDef>Fecha</th>
-        <td mat-cell *matCellDef="let c">{{ c.fechaInicio | date: 'dd/MM/yyyy HH:mm' }}</td>
+        <td mat-cell *matCellDef="let c">{{ c.usuarioAplica ?? c.usuario ?? '—' }}</td>
       </ng-container>
 
       <tr mat-header-row *matHeaderRowDef="columnas"></tr>
@@ -156,7 +257,9 @@
     }
 
     @if (!cargando() && cargas().length === 0) {
-      <p class="vacio">Todavía no hay cargas registradas para esta cartera.</p>
+      <p class="vacio">Todavía no hay cargas en esta campaña.</p>
+    } @else if (!cargando() && cargasFiltradas().length === 0) {
+      <p class="vacio">No hay cargas con esos filtros.</p>
     }
   </div>
 </section>

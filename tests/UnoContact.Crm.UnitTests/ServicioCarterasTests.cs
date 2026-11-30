@@ -59,6 +59,21 @@ public sealed class ServicioCarterasTests
     }
 
     [Fact]
+    public async Task Root_ve_y_mueve_gente_de_todas_las_campanas()
+    {
+        // ROOT no tiene campaña: origen = todas (null), aunque la sesión traiga una.
+        var repo = new RepositorioFalso();
+        var servicio = new ServicioCarteras(repo, null!, new UsuarioFalso { Root = true, CarteraActual = 10 });
+
+        await servicio.ConsultarPersonalAsync();
+        await servicio.AsignarAsync(new SolicitudAsignacionPersonal([7], 3));
+
+        Assert.Null(repo.CarteraConsulta);
+        Assert.Null(repo.CarteraOrigen);
+        Assert.Equal((byte)3, repo.Recibida!.IdCartera);
+    }
+
+    [Fact]
     public async Task Con_permiso_cambia_cartera_ve_y_entra_a_cualquier_campana()
     {
         var repo = new RepositorioFalso();
@@ -98,7 +113,7 @@ public sealed class ServicioCarterasTests
             return Task.FromResult<CarteraDto?>(null);
         }
 
-        public Task<IReadOnlyList<PersonalCartera>> ConsultarPersonalAsync(int idUsuario, byte idCartera, CancellationToken cancelacion = default)
+        public Task<IReadOnlyList<PersonalCartera>> ConsultarPersonalAsync(int idUsuario, byte? idCartera, CancellationToken cancelacion = default)
         {
             CarteraConsulta = idCartera;
             return Task.FromResult<IReadOnlyList<PersonalCartera>>([]);
@@ -108,7 +123,7 @@ public sealed class ServicioCarterasTests
             Task.FromResult<IReadOnlyList<CarteraDto>>(
                 new byte[] { 1, 10, 13 }.Select(id => new CarteraDto(id, "C" + id, 1, "CLIENTE", null, null)).ToList());
 
-        public Task<ResultadoAsignacion> AsignarAsync(SolicitudAsignacionPersonal solicitud, int idUsuario, byte idCarteraOrigen, string usuario, CancellationToken cancelacion = default)
+        public Task<ResultadoAsignacion> AsignarAsync(SolicitudAsignacionPersonal solicitud, int idUsuario, byte? idCarteraOrigen, string usuario, CancellationToken cancelacion = default)
         {
             Recibida = solicitud;
             IdUsuario = idUsuario;
@@ -122,6 +137,8 @@ public sealed class ServicioCarterasTests
     {
         public IReadOnlyCollection<string> PermisosAsignados { get; init; } = [];
         public int CarteraActual { get; init; } = 1;
+        public bool Root { get; init; }
+        public bool EsRoot => Root;
         public IReadOnlyCollection<string> Permisos => PermisosAsignados;
         public bool EstaAutenticado => true;
         public int IdEmpleado => 1;
