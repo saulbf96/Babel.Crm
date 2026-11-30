@@ -42,9 +42,32 @@ public sealed record TelefonoResumen(
     byte? Calificacion,
     string? Origen,
     bool Activo,
-    DateTime FechaRegistro);
+    DateTime FechaRegistro,
+    // Contados de las gestiones (como en BABEL): veces que se marcó y cuántas sin contacto.
+    int Intentos = 0,
+    int Fallidos = 0,
+    DateTime? UltimaGestion = null,
+    // Calificación: nombre y tipo (POSITIVA verde, NEUTRA amarillo, NEGATIVA gris).
+    string? CalificacionNombre = null,
+    string? CalificacionTipo = null);
 
-public sealed record TipoGestionDto(byte IdTipoGestion, string Nombre);
+/// <summary>
+/// Dato de la campaña para la carátula del gestor: columna del layout vigente marcada "Gestor",
+/// con su etiqueta y el valor de la última carga (null = vino vacío).
+/// </summary>
+public sealed record DatoCampana(int Orden, string Etiqueta, string TipoDato, string? Valor);
+
+/// <summary>
+/// Resultado de una gestión. <paramref name="Contacto"/>: TITULAR, TERCERO o NO (paso "¿Tuviste contacto?");
+/// <paramref name="Calificacion"/>: cómo queda el teléfono al guardar (como BABEL).
+/// </summary>
+public sealed record TipoGestionDto(
+    byte IdTipoGestion,
+    string Nombre,
+    string? Contacto = null,
+    short? Orden = null,
+    byte? IdCalificacion = null,
+    string? Calificacion = null);
 
 public sealed record GestionResumen(
     long IdGestion,
@@ -106,7 +129,15 @@ public sealed record SolicitudGestion(
     [StringLength(30)] string? TelefonoMarcado,
     bool Inbound,
     int? TiempoLlamadaSegundos,
-    int? TiempoEscrituraSegundos);
+    int? TiempoEscrituraSegundos,
+    // Tiempo sin gestionar antes de esta gestión (BABEL: NEGE_TIEMPO_MUERTO).
+    int? TiempoMuertoSegundos = null);
+
+/// <summary>Opción de catálogo de la captura: LUGAR_PAGO, RAZON_MORA o FUENTE_INGRESO.</summary>
+public sealed record OpcionGestion(string Tipo, string Nombre);
+
+/// <summary>Productividad del gestor HOY en la campaña de la sesión.</summary>
+public sealed record ProductividadDia(int Gestiones, int Contactos, int ContactosTitular, int Promesas, decimal MontoPromesas, int SegundosLlamada);
 
 public sealed record SolicitudPromesa(
     [Range(1, long.MaxValue)] long IdCuenta,
@@ -137,6 +168,9 @@ public interface IRepositorioGestion
     Task<IReadOnlyList<TelefonoResumen>> ConsultarTelefonosAsync(
         byte idCartera, long idCuenta, CancellationToken cancelacion = default);
 
+    Task<IReadOnlyList<DatoCampana>> ConsultarDatosCampanaAsync(
+        byte idCartera, long idCuenta, CancellationToken cancelacion = default);
+
     Task<ResultadoOperacion> RegistrarTelefonoAsync(
         SolicitudTelefono solicitud, byte idCartera, long idCuenta, string usuario,
         CancellationToken cancelacion = default);
@@ -157,6 +191,10 @@ public interface IRepositorioGestion
 
     Task<IReadOnlyList<DemograficoResumen>> ConsultarDemograficosAsync(
         byte idCartera, long idCuenta, CancellationToken cancelacion = default);
+
+    Task<IReadOnlyList<OpcionGestion>> ConsultarOpcionesAsync(byte idCartera, CancellationToken cancelacion = default);
+
+    Task<ProductividadDia> ConsultarProductividadAsync(byte idCartera, int idEmpleado, CancellationToken cancelacion = default);
 }
 
 public interface IServicioGestion
@@ -173,6 +211,10 @@ public interface IServicioGestion
         long idCuenta, CancellationToken cancelacion = default);
 
     Task<IReadOnlyList<TelefonoResumen>> ConsultarTelefonosAsync(
+        long idCuenta, CancellationToken cancelacion = default);
+
+    /// <summary>Carátula: datos de la campaña que el layout marca para el gestor.</summary>
+    Task<IReadOnlyList<DatoCampana>> ConsultarDatosCampanaAsync(
         long idCuenta, CancellationToken cancelacion = default);
 
     Task<ResultadoOperacion> RegistrarTelefonoAsync(
@@ -192,4 +234,10 @@ public interface IServicioGestion
 
     Task<IReadOnlyList<DemograficoResumen>> ConsultarDemograficosAsync(
         long idCuenta, CancellationToken cancelacion = default);
+
+    /// <summary>Catálogos de la captura (lugar de pago, razón de mora, fuente de ingreso) de la campaña.</summary>
+    Task<IReadOnlyList<OpcionGestion>> ConsultarOpcionesAsync(CancellationToken cancelacion = default);
+
+    /// <summary>Productividad del día del gestor de la sesión (ceros si la sesión no tiene empleado, p. ej. ROOT).</summary>
+    Task<ProductividadDia> ConsultarProductividadAsync(CancellationToken cancelacion = default);
 }

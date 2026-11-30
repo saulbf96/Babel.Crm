@@ -1,254 +1,400 @@
-import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
-import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { GestionService } from '../../core/gestion/gestion.service';
+import { ActivatedRoute } from '@angular/router';
 import {
   CuentaDetalle,
   CuentaResumen,
+  DatoCampana,
   DemograficoResumen,
   GestionResumen,
+  OpcionGestion,
+  ProductividadDia,
   PromesaResumen,
-  SolicitudCuenta,
-  SolicitudGestion,
-  SolicitudPromesa,
-  SolicitudTelefono,
   TelefonoResumen,
   TipoGestion,
 } from '../../core/gestion/gestion.models';
+import { GestionService } from '../../core/gestion/gestion.service';
+import { AgendaResumen, NotaResumen } from '../../core/herramientas/herramientas.models';
+import { HerramientasService } from '../../core/herramientas/herramientas.service';
 import { SesionService } from '../../core/sesion/sesion.service';
+import { AvisosService } from '../../shared/avisos/avisos.service';
+import {
+  Contacto,
+  TIPO_PROMESA,
+  comentarioAutomatico,
+  dinero,
+  fechaCorta,
+  fechaLocal,
+  mmss,
+  nombreBonito,
+  resultadosPara,
+  telefonoBonito,
+  valorDato,
+} from './gestion-reglas';
+
+type Pestana = 'gestiones' | 'promesas' | 'agenda' | 'domicilios' | 'notas';
 
 /**
- * Gestión de cartera inicial (equivalente a FRM_GESTION_CARTERA).
- * Permite localizar/capturar cuenta, ver teléfonos, demográficos e historial,
- * y registrar gestión, teléfono o promesa. La cartera viene de la sesión.
+ * Gestión en UNA sola pantalla (30/11/2026; reemplaza a FRM_GESTION_CARTERA y sus ventanas).
+ * Buscar → carátula (datos del layout marcados "Gestor") → teléfono → ¿Tuviste contacto? →
+ * ¿Qué pasó? → promesa / comentario automático / siguiente llamada → Guardar (Ctrl+Enter).
+ * La campaña SIEMPRE es la de la sesión (lo vuelve a validar el servidor).
  */
 @Component({
   selector: 'app-gestion',
-  imports: [
-    CurrencyPipe,
-    FormsModule,
-    MatButtonModule,
-    MatCardModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
-    MatProgressBarModule,
-    MatSelectModule,
-  ],
+  imports: [FormsModule, MatButtonModule, MatButtonToggleModule, MatIconModule, MatProgressBarModule],
   templateUrl: './gestion.html',
   styleUrl: './gestion.css',
 })
 export class Gestion {
   private readonly servicio = inject(GestionService);
+  private readonly herramientas = inject(HerramientasService);
   private readonly sesion = inject(SesionService);
-  private readonly avisos = inject(MatSnackBar);
+  private readonly avisos = inject(AvisosService);
   private readonly ruta = inject(ActivatedRoute);
 
-  protected readonly cuentas = signal<CuentaResumen[]>([]);
-  protected readonly tipos = signal<TipoGestion[]>([]);
+  protected readonly campana = computed(() => this.sesion.sesion()?.cartera ?? '');
+  protected readonly hoy = fechaLocal(new Date());
+  protected readonly maxPromesa = fechaLocal(new Date(Date.now() + 30 * 86_400_000));
+  protected readonly dinero = dinero;
+  protected readonly fechaCorta = fechaCorta;
+  protected readonly telefonoBonito = telefonoBonito;
+  protected readonly valorDato = valorDato;
+  protected readonly nombreBonito = nombreBonito;
+
+  // ---------- Búsqueda ----------
+  protected readonly texto = signal('');
+  protected readonly resultados = signal<CuentaResumen[]>([]);
+  protected readonly buscando = signal(false);
+  protected readonly mostrarResultados = signal(false);
+  private busquedaPendiente?: ReturnType<typeof setTimeout>;
+
+  // ---------- Cuenta abierta ----------
   protected readonly cuenta = signal<CuentaDetalle | null>(null);
+  protected readonly datosCampana = signal<DatoCampana[]>([]);
   protected readonly telefonos = signal<TelefonoResumen[]>([]);
   protected readonly gestiones = signal<GestionResumen[]>([]);
   protected readonly promesas = signal<PromesaResumen[]>([]);
-  protected readonly demograficos = signal<DemograficoResumen[]>([]);
-  protected readonly cargando = signal(true);
-  protected readonly guardando = signal(false);
+  protected readonly agenda = signal<AgendaResumen[]>([]);
+  protected readonly domicilios = signal<DemograficoResumen[]>([]);
+  protected readonly notas = signal<NotaResumen[]>([]);
+  protected readonly cargandoCuenta = signal(false);
+  protected readonly ultimaGestion = computed(() => this.gestiones()[0] ?? null);
+  /** Promesa ACTIVA (pendiente con fecha de hoy en adelante): solo puede haber una por cuenta, como BABEL. */
+  protected readonly promesaActiva = computed(
+    () =>
+      this.promesas()
+        .filter((p) => p.estatus === 'PENDIENTE' && p.fechaPromesa.slice(0, 10) >= this.hoy)
+        .sort((a, b) => a.fechaPromesa.localeCompare(b.fechaPromesa))[0] ?? null,
+  );
+  protected readonly pestana = signal<Pestana>('gestiones');
 
-  protected filtro = '';
-  protected nuevaCuenta: SolicitudCuenta = this.crearSolicitudCuenta();
-  protected nuevoTelefono: SolicitudTelefono = { numero: '', tipo: '', calificacion: null, origen: '' };
-  protected nuevaGestion: SolicitudGestion = this.crearSolicitudGestion();
-  protected nuevaPromesa: SolicitudPromesa = this.crearSolicitudPromesa();
+  // ---------- Teléfono nuevo ----------
+  protected readonly agregandoTelefono = signal(false);
+  protected readonly telefonoNuevo = signal('');
+
+  // ---------- Captura de la gestión ----------
+  protected readonly tipos = signal<TipoGestion[]>([]);
+  protected readonly idTelefono = signal<number | null>(null);
+  protected readonly entrante = signal(false);
+  protected readonly contacto = signal<Contacto | null>(null);
+  protected readonly idTipo = signal<number | null>(null);
+  protected readonly monto = signal<number | null>(null);
+  protected readonly fechaPromesa = signal('');
+  protected readonly lugar = signal('');
+  protected readonly razonMora = signal('');
+  protected readonly fuenteIngreso = signal('');
+  protected readonly comentarioEditado = signal<string | null>(null);
+  protected readonly proxFecha = signal('');
+  protected readonly proxHora = signal('');
+  protected readonly guardando = signal(false);
+  protected readonly error = signal('');
+
+  protected readonly opciones = computed(() => resultadosPara(this.contacto(), this.tipos()));
+  protected readonly esPromesa = computed(() => this.idTipo() === TIPO_PROMESA);
+  /** Cómo quedará calificado el teléfono al guardar (lo decide el resultado, como BABEL). */
+  protected readonly calificacionResultado = computed(
+    () => this.tipos().find((t) => t.idTipoGestion === this.idTipo())?.calificacion ?? null,
+  );
+  protected readonly telefonoElegido = computed(() => this.telefonos().find((t) => t.idTelefono === this.idTelefono()) ?? null);
+  protected readonly comentarioSugerido = computed(() =>
+    comentarioAutomatico({
+      contacto: this.contacto(),
+      resultado: this.tipos().find((t) => t.idTipoGestion === this.idTipo())?.nombre ?? null,
+      esPromesa: this.esPromesa(),
+      monto: this.monto(),
+      fecha: this.fechaPromesa(),
+      lugar: this.lugar(),
+      razonMora: this.razonMora(),
+    }),
+  );
+  /** Lo que se ve en el comentario: lo que escribió el gestor o el automático. */
+  protected readonly comentario = computed(() => this.comentarioEditado() ?? this.comentarioSugerido());
+
+  // ---------- Cronómetros (como BABEL: llamada, escritura, sin gestionar) ----------
+  protected readonly tLlamada = signal(0);
+  protected readonly tEscritura = signal(0);
+  protected readonly tMuerto = signal(0);
+  protected readonly fase = computed<'llamada' | 'escritura' | 'muerto'>(() =>
+    this.contacto() ? 'escritura' : this.idTelefono() ? 'llamada' : 'muerto',
+  );
+  protected readonly mmss = mmss;
+
+  // ---------- Catálogos de la captura y productividad del día (servidor) ----------
+  private readonly opcionesGestion = signal<OpcionGestion[]>([]);
+  protected readonly lugaresPago = computed(() => this.opcionesGestion().filter((o) => o.tipo === 'LUGAR_PAGO'));
+  protected readonly razonesMora = computed(() => this.opcionesGestion().filter((o) => o.tipo === 'RAZON_MORA'));
+  protected readonly fuentesIngreso = computed(() => this.opcionesGestion().filter((o) => o.tipo === 'FUENTE_INGRESO'));
+  protected readonly productividad = signal<ProductividadDia | null>(null);
 
   constructor() {
+    const reloj = setInterval(() => {
+      const f = this.fase();
+      if (f === 'llamada') this.tLlamada.update((n) => n + 1);
+      else if (f === 'escritura') this.tEscritura.update((n) => n + 1);
+      else this.tMuerto.update((n) => n + 1);
+    }, 1000);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(reloj);
+      clearTimeout(this.busquedaPendiente);
+    });
     void this.inicializar();
   }
 
-  protected get carteraActiva(): string {
-    return this.sesion.sesion()?.cartera ?? 'Cartera de la sesión';
+  private async inicializar(): Promise<void> {
+    try {
+      const [tipos, opciones] = await Promise.all([this.servicio.tipos(), this.servicio.opciones()]);
+      this.tipos.set(tipos);
+      this.opcionesGestion.set(opciones);
+      void this.cargarProductividad();
+      const id = Number(this.ruta.snapshot.queryParamMap.get('id'));
+      if (id > 0) await this.abrir(id);
+    } catch (e) {
+      this.avisos.error(this.mensaje(e, 'No se pudo cargar Gestión.'));
+    }
   }
 
-  private async inicializar(): Promise<void> {
-    this.cargando.set(true);
+  private async cargarProductividad(): Promise<void> {
     try {
-      this.tipos.set(await this.servicio.tipos());
-      await this.buscar();
-
-      const id = Number(this.ruta.snapshot.queryParamMap.get('id'));
-      if (id > 0) {
-        const fila = this.cuentas().find((c) => c.idCuenta === id);
-        if (fila) await this.seleccionar(fila);
-        else await this.cargarDetalle(id);
-      }
-    } catch (e) {
-      this.avisos.open(this.mensajeDeError(e, 'No se pudo cargar Gestión.'), 'Cerrar', { duration: 6000 });
-    } finally {
-      this.cargando.set(false);
+      this.productividad.set(await this.servicio.productividad());
+    } catch {
+      /* no detiene la pantalla */
     }
+  }
+
+  // ================= Búsqueda =================
+  protected escribir(valor: string): void {
+    this.texto.set(valor);
+    clearTimeout(this.busquedaPendiente);
+    if (valor.trim().length < 3) {
+      this.resultados.set([]);
+      this.mostrarResultados.set(false);
+      return;
+    }
+    // Espera a que deje de escribir (no consulta en cada tecla).
+    this.busquedaPendiente = setTimeout(() => void this.buscar(), 350);
   }
 
   protected async buscar(): Promise<void> {
+    const texto = this.texto().trim();
+    if (texto.length < 3) return;
+    this.buscando.set(true);
     try {
-      this.cuentas.set(await this.servicio.consultarCuentas(this.filtro.trim() || undefined));
+      const r = await this.servicio.consultarCuentas(texto);
+      this.resultados.set(r.slice(0, 50));
+      this.mostrarResultados.set(true);
+      if (r.length === 1) await this.elegir(r[0]);
     } catch (e) {
-      this.avisos.open(this.mensajeDeError(e, 'No se pudieron consultar las cuentas.'), 'Cerrar');
-    }
-  }
-
-  protected async crearCuenta(): Promise<void> {
-    if (this.guardando()) return;
-    if (!this.nuevaCuenta.numeroCuenta?.trim() || !this.nuevaCuenta.idControlLegacy) {
-      this.avisos.open('Captura el ID de control y el número de cuenta.', 'Cerrar');
-      return;
-    }
-
-    this.guardando.set(true);
-    try {
-      const r = await this.servicio.crearCuenta(this.nuevaCuenta);
-      this.avisos.open(`${r.mensaje} Cuenta #${r.id}.`, 'Cerrar', { duration: 5000 });
-      this.nuevaCuenta = this.crearSolicitudCuenta();
-      await this.buscar();
-      await this.seleccionar({ idCuenta: r.id } as CuentaResumen);
-    } catch (e) {
-      this.avisos.open(this.mensajeDeError(e, 'No se pudo capturar la cuenta.'), 'Cerrar', { duration: 6000 });
+      this.avisos.error(this.mensaje(e, 'No se pudieron buscar las cuentas.'));
     } finally {
-      this.guardando.set(false);
+      this.buscando.set(false);
     }
   }
 
-  protected async seleccionar(fila: CuentaResumen): Promise<void> {
-    await this.cargarDetalle(fila.idCuenta);
+  protected async elegir(c: CuentaResumen): Promise<void> {
+    this.mostrarResultados.set(false);
+    this.texto.set('');
+    await this.abrir(c.idCuenta);
   }
 
-  private async cargarDetalle(idCuenta: number): Promise<void> {
+  // ================= Cuenta =================
+  private async abrir(idCuenta: number): Promise<void> {
+    this.cargandoCuenta.set(true);
     try {
-      const [cuenta, telefonos, gestiones, promesas, demograficos] = await Promise.all([
+      const [cuenta, datos, telefonos, gestiones, promesas, domicilios] = await Promise.all([
         this.servicio.cuenta(idCuenta),
+        this.servicio.datosCampana(idCuenta),
         this.servicio.telefonos(idCuenta),
         this.servicio.gestiones(idCuenta),
         this.servicio.promesas(idCuenta),
         this.servicio.demograficos(idCuenta),
       ]);
       this.cuenta.set(cuenta);
+      this.datosCampana.set(datos);
       this.telefonos.set(telefonos);
       this.gestiones.set(gestiones);
       this.promesas.set(promesas);
-      this.demograficos.set(demograficos);
-      this.nuevoTelefono = { numero: '', tipo: '', calificacion: null, origen: '' };
-      this.nuevaGestion = this.crearSolicitudGestion(idCuenta);
-      this.nuevaPromesa = this.crearSolicitudPromesa(idCuenta);
+      this.domicilios.set(domicilios);
+      this.limpiarCaptura();
+      this.tMuerto.set(0);
+      // Agenda y notas no detienen la pantalla si fallan (son de Herramientas).
+      this.herramientas.agenda(idCuenta).then((a) => this.agenda.set(a)).catch(() => this.agenda.set([]));
+      this.herramientas.notas(idCuenta).then((n) => this.notas.set(n)).catch(() => this.notas.set([]));
     } catch (e) {
-      this.avisos.open(this.mensajeDeError(e, 'No se pudo cargar el detalle de la cuenta.'), 'Cerrar');
+      this.avisos.error(this.mensaje(e, 'No se pudo abrir la cuenta.'));
+    } finally {
+      this.cargandoCuenta.set(false);
     }
   }
 
-  protected async registrarTelefono(): Promise<void> {
-    const c = this.cuenta();
-    if (!c || !this.nuevoTelefono.numero.trim()) {
-      this.avisos.open('Captura un teléfono.', 'Cerrar');
+  protected elegirTelefono(t: TelefonoResumen): void {
+    if (this.idTelefono() !== t.idTelefono) this.tLlamada.set(0);
+    this.idTelefono.set(t.idTelefono);
+    this.error.set('');
+  }
+
+  protected async guardarTelefono(): Promise<void> {
+    const cuenta = this.cuenta();
+    const numero = this.telefonoNuevo().replace(/\D/g, '');
+    if (!cuenta) return;
+    if (numero.length !== 10) {
+      this.avisos.aviso('El teléfono debe tener 10 dígitos.');
       return;
     }
-    await this.ejecutar(
-      () => this.servicio.registrarTelefono(c.idCuenta, this.nuevoTelefono),
-      'Teléfono capturado.',
-      () => this.cargarDetalle(c.idCuenta),
-    );
-  }
-
-  protected async registrarGestion(): Promise<void> {
-    const c = this.cuenta();
-    if (!c || !this.nuevaGestion.idTipoGestion) {
-      this.avisos.open('Selecciona el tipo de gestión.', 'Cerrar');
-      return;
-    }
-    await this.ejecutar(
-      () => this.servicio.registrarGestion(this.nuevaGestion),
-      'Gestión registrada.',
-      () => this.cargarDetalle(c.idCuenta),
-    );
-  }
-
-  protected async registrarPromesa(): Promise<void> {
-    const c = this.cuenta();
-    if (!c || !this.nuevaPromesa.monto || !this.nuevaPromesa.fechaPromesa) {
-      this.avisos.open('Captura el monto y la fecha de promesa.', 'Cerrar');
-      return;
-    }
-    await this.ejecutar(
-      () => this.servicio.registrarPromesa(this.nuevaPromesa),
-      'Promesa registrada.',
-      () => this.cargarDetalle(c.idCuenta),
-    );
-  }
-
-  private async ejecutar(
-    accion: () => Promise<{ mensaje: string }>,
-    mensaje: string,
-    despues: () => Promise<void>,
-  ): Promise<void> {
-    if (this.guardando()) return;
-    this.guardando.set(true);
     try {
-      const r = await accion();
-      this.avisos.open(r.mensaje || mensaje, 'Cerrar', { duration: 5000 });
-      await despues();
-      await this.buscar();
+      await this.servicio.registrarTelefono(cuenta.idCuenta, { numero, origen: 'GESTOR' });
+      this.telefonos.set(await this.servicio.telefonos(cuenta.idCuenta));
+      const nuevo = this.telefonos().find((t) => t.numero === numero);
+      if (nuevo) this.elegirTelefono(nuevo);
+      this.telefonoNuevo.set('');
+      this.agregandoTelefono.set(false);
     } catch (e) {
-      this.avisos.open(this.mensajeDeError(e, 'No se pudo guardar.'), 'Cerrar', { duration: 6000 });
+      this.avisos.error(this.mensaje(e, 'No se pudo agregar el teléfono.'));
+    }
+  }
+
+  // ================= Captura =================
+  protected elegirContacto(c: Contacto): void {
+    if (!this.idTelefono()) {
+      this.error.set('Primero elige el teléfono que marcaste.');
+      return;
+    }
+    this.contacto.set(c);
+    this.idTipo.set(null);
+    this.comentarioEditado.set(null);
+    this.error.set('');
+  }
+
+  protected elegirResultado(t: TipoGestion): void {
+    this.idTipo.set(t.idTipoGestion);
+    this.comentarioEditado.set(null);
+    this.error.set('');
+  }
+
+  protected escribirComentario(valor: string): void {
+    this.comentarioEditado.set(valor);
+  }
+
+  /** Ctrl+Enter guarda desde cualquier campo de la captura. */
+  protected teclas(e: KeyboardEvent): void {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      void this.guardar();
+    }
+  }
+
+  protected cancelar(): void {
+    this.limpiarCaptura();
+  }
+
+  private limpiarCaptura(): void {
+    this.idTelefono.set(null);
+    this.contacto.set(null);
+    this.idTipo.set(null);
+    this.monto.set(null);
+    this.fechaPromesa.set('');
+    this.lugar.set('');
+    this.razonMora.set('');
+    this.fuenteIngreso.set('');
+    this.comentarioEditado.set(null);
+    this.proxFecha.set('');
+    this.proxHora.set('');
+    this.entrante.set(false);
+    this.error.set('');
+    this.tLlamada.set(0);
+    this.tEscritura.set(0);
+  }
+
+  protected async guardar(): Promise<void> {
+    const cuenta = this.cuenta();
+    if (!cuenta || this.guardando()) return;
+    const tel = this.telefonoElegido();
+    if (!tel) return this.error.set('Elige el teléfono que marcaste.');
+    if (!this.contacto()) return this.error.set('Indica si tuviste contacto.');
+    if (!this.idTipo()) return this.error.set('Elige qué pasó en la llamada.');
+    if (this.esPromesa()) {
+      const activa = this.promesaActiva();
+      if (activa)
+        return this.error.set(
+          `La cuenta ya tiene una promesa activa por ${dinero(activa.monto)} para el ${fechaCorta(activa.fechaPromesa)}. Elige otro resultado (por ejemplo, Sin acuerdo).`,
+        );
+      const monto = this.monto() ?? 0;
+      if (monto < 0.5) return this.error.set('Captura el monto de la promesa (mínimo $0.50).');
+      if (!this.fechaPromesa() || this.fechaPromesa() < this.hoy || this.fechaPromesa() > this.maxPromesa)
+        return this.error.set('La fecha de pago debe ser de hoy a 30 días.');
+      if (!this.razonMora()) return this.error.set('Elige la razón de mora.');
+    }
+    if (this.proxFecha() && !this.proxHora()) return this.error.set('Captura la hora de la siguiente llamada.');
+
+    this.guardando.set(true);
+    this.error.set('');
+    try {
+      const r = await this.servicio.registrarGestion({
+        idCuenta: cuenta.idCuenta,
+        idTipoGestion: this.idTipo()!,
+        comentario: this.comentario() || null,
+        idTelefono: tel.idTelefono,
+        telefonoMarcado: tel.numero,
+        inbound: this.entrante(),
+        tiempoLlamadaSegundos: this.tLlamada(),
+        tiempoEscrituraSegundos: this.tEscritura(),
+        tiempoMuertoSegundos: this.tMuerto(),
+      });
+      if (this.esPromesa()) {
+        await this.servicio.registrarPromesa({
+          idCuenta: cuenta.idCuenta,
+          idGestion: r.id,
+          monto: this.monto()!,
+          fechaPromesa: this.fechaPromesa(),
+          lugarPago: this.lugar() || null,
+          razonMora: this.razonMora() || null,
+          fuenteIngreso: this.fuenteIngreso() || null,
+        });
+      }
+      if (this.proxFecha()) {
+        await this.herramientas.registrarAgenda({
+          idCuenta: cuenta.idCuenta,
+          fechaHora: `${this.proxFecha()}T${this.proxHora()}:00`,
+          telefono: tel.numero,
+          asunto: 'Siguiente gestión',
+        });
+      }
+      void this.cargarProductividad();
+      this.avisos.exito('Gestión guardada.', 2500);
+      await this.abrir(cuenta.idCuenta);
+    } catch (e) {
+      this.avisos.error(this.mensaje(e, 'No se pudo guardar la gestión.'));
     } finally {
       this.guardando.set(false);
     }
   }
 
-  private crearSolicitudCuenta(): SolicitudCuenta {
-    return {
-      idControlLegacy: 0,
-      numeroCuenta: '',
-      nombreCliente: '',
-      situacionCuenta: '',
-      razonMora: '',
-      saldo: null,
-    };
-  }
-
-  private crearSolicitudGestion(idCuenta = 0): SolicitudGestion {
-    return {
-      idCuenta,
-      idTipoGestion: 0,
-      comentario: '',
-      idTelefono: null,
-      telefonoMarcado: '',
-      inbound: false,
-      tiempoLlamadaSegundos: null,
-      tiempoEscrituraSegundos: null,
-    };
-  }
-
-  private crearSolicitudPromesa(idCuenta = 0): SolicitudPromesa {
-    return {
-      idCuenta,
-      idGestion: null,
-      monto: 0,
-      fechaPromesa: new Date().toISOString().slice(0, 10),
-      lugarPago: '',
-      fuenteIngreso: '',
-      razonMora: '',
-      notas: '',
-    };
-  }
-
-  private mensajeDeError(e: unknown, alterno: string): string {
-    if (e instanceof HttpErrorResponse) return e.error?.title ?? alterno;
-    return alterno;
+  private mensaje(e: unknown, defecto: string): string {
+    return e instanceof HttpErrorResponse ? (e.error?.title ?? defecto) : defecto;
   }
 }

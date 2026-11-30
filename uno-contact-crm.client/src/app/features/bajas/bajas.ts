@@ -1,3 +1,4 @@
+import { AvisosService } from '../../shared/avisos/avisos.service';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
@@ -14,7 +15,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { BajasService, CausaBaja, EmpleadoBaja, EstatusBaja } from '../../core/bajas/bajas.service';
 import { SesionService } from '../../core/sesion/sesion.service';
@@ -72,7 +72,7 @@ function hoy(): string {
 export class Bajas {
   private readonly servicio = inject(BajasService);
   private readonly sesion = inject(SesionService);
-  private readonly avisos = inject(MatSnackBar);
+  private readonly avisos = inject(AvisosService);
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly cartera = this.sesion.cartera;
@@ -224,10 +224,10 @@ export class Bajas {
         const cuentas = r.cuentasAsignadas > 0
           ? ` Tenía ${r.cuentasAsignadas.toLocaleString('es-MX')} cuentas asignadas: se reasignan en la siguiente "Carga de asignaciones".`
           : '';
-        this.aviso(`${e.nombreCompleto} quedó dado de baja y su usuario desactivado.${cuentas}`, 8000);
+        this.avisos.exito(`${e.nombreCompleto} quedó dado de baja y su usuario desactivado.${cuentas}`, 8000);
       } else {
         await this.servicio.reactivar(e.idEmpleado, comentario.trim());
-        this.aviso(`${e.nombreCompleto} reactivado. Deberá cambiar su contraseña al entrar.`, 5000);
+        this.avisos.exito(`${e.nombreCompleto} reactivado. Deberá cambiar su contraseña al entrar.`, 5000);
       }
       this.cerrar();
       // Refresca sin regresar a la página 1.
@@ -291,7 +291,8 @@ export class Bajas {
     }
   }
 
-  private aviso(mensaje: string, duracion = 4000): void {
-    this.avisos.open(mensaje, 'Cerrar', { duration: duracion });
+  /** Errores de carga de la pantalla (los éxitos van con avisos.exito). */
+  private aviso(mensaje: string, duracion = 5000): void {
+    this.avisos.error(mensaje, duracion);
   }
 }
