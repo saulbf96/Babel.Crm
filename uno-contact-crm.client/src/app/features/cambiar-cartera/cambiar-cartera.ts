@@ -1,10 +1,10 @@
+import { AvisosService } from '../../shared/avisos/avisos.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { Cartera } from '../../core/catalogos/catalogos.models';
 import { CarterasService } from '../../core/carteras/carteras.service';
@@ -25,7 +25,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 })
 export class CambiarCartera {
   private readonly carterasService = inject(CarterasService);
-  private readonly avisos = inject(MatSnackBar);
+  private readonly avisos = inject(AvisosService);
   protected readonly sesion = inject(SesionService);
 
   protected readonly carteras = signal<Cartera[]>([]);
@@ -44,7 +44,7 @@ export class CambiarCartera {
     try {
       this.carteras.set(await this.carterasService.consultar());
     } catch {
-      this.avisos.open('No se pudieron cargar las carteras.', 'Cerrar');
+      this.avisos.error('No se pudieron cargar las carteras.');
     } finally {
       this.cargando.set(false);
     }
@@ -56,9 +56,9 @@ export class CambiarCartera {
     this.cambiando.set(cartera.idCartera);
     try {
       await this.sesion.cambiarCartera(cartera.idCartera);
-      this.avisos.open(`Ahora estás en la cartera ${cartera.nombre}.`, 'Cerrar', { duration: 4000 });
+      this.avisos.exito(`Ahora estás en la cartera ${cartera.nombre}.`, 4000);
     } catch (e) {
-      this.avisos.open(this.mensajeDeError(e), 'Cerrar', { duration: 6000 });
+      this.avisos.error(this.mensajeDeError(e), 6000);
     } finally {
       this.cambiando.set(null);
     }

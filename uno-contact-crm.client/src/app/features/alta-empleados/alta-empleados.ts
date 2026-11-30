@@ -7,7 +7,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { CarterasService } from '../../core/carteras/carteras.service';
@@ -84,7 +83,7 @@ export class AltaEmpleados {
   private readonly empleadosService = inject(EmpleadosService);
   private readonly sesion = inject(SesionService);
   private readonly carterasService = inject(CarterasService);
-  private readonly avisos = inject(MatSnackBar);
+  private readonly avisos = inject(AvisosService);
   private readonly avisosMarca = inject(AvisosService);
   private readonly dialogo = inject(MatDialog);
 
@@ -208,7 +207,7 @@ export class AltaEmpleados {
         ],
       });
     } catch {
-      this.avisos.open('No se pudo generar el archivo de Excel.', undefined, { duration: 5000 });
+      this.avisos.error('No se pudo generar el archivo de Excel.', 5000);
     } finally {
       this.exportando.set(false);
     }
@@ -307,7 +306,7 @@ export class AltaEmpleados {
     try {
       this.catalogos.set(await this.catalogosService.consultar());
     } catch {
-      this.avisos.open('No se pudieron cargar los catálogos.', 'Cerrar');
+      this.avisos.error('No se pudieron cargar los catálogos.');
     } finally {
       this.cargando.set(false);
     }
@@ -358,7 +357,7 @@ export class AltaEmpleados {
       this.limpiar();
       void this.cargarAltas(); // la nueva alta aparece en el historial
     } catch (e) {
-      this.avisos.open(this.mensajeDeError(e), 'Cerrar', { duration: 6000 });
+      this.avisos.error(this.mensajeDeError(e), 6000);
     } finally {
       this.enviando.set(false);
     }
@@ -387,10 +386,10 @@ export class AltaEmpleados {
     this.enviando.set(true);
     try {
       await fn();
-      this.avisos.open(exito, 'Cerrar', { duration: 6000 });
+      this.avisos.exito(exito, 6000);
       this.limpiar();
     } catch (e) {
-      this.avisos.open(this.mensajeDeError(e), 'Cerrar', { duration: 6000 });
+      this.avisos.error(this.mensajeDeError(e), 6000);
     } finally {
       this.enviando.set(false);
     }

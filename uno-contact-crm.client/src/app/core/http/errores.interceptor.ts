@@ -1,6 +1,6 @@
+import { AvisosService } from '../../shared/avisos/avisos.service';
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { SesionService } from '../sesion/sesion.service';
@@ -19,7 +19,7 @@ const MENSAJES: Record<number, string> = {
  * - Muestra un aviso entendible; el detalle técnico se queda en la bitácora del servidor.
  */
 export const erroresInterceptor: HttpInterceptorFn = (req, next) => {
-  const avisos = inject(MatSnackBar);
+  const avisos = inject(AvisosService);
   const router = inject(Router);
   const sesion = inject(SesionService);
 
@@ -31,11 +31,13 @@ export const erroresInterceptor: HttpInterceptorFn = (req, next) => {
         const esAcceso = req.url.startsWith('/api/acceso') || req.url === '/api/sesion';
         if (error.status === 401 && !esAcceso) {
           sesion.limpiar();
-          avisos.open('Tu sesión terminó. Vuelve a iniciar sesión.', 'Cerrar', { duration: 6000 });
+          avisos.aviso('Tu sesión terminó. Vuelve a iniciar sesión.', 6000, 'Sesión terminada');
           void router.navigateByUrl('/acceso');
-        } else if (!esAcceso) {
+        } else if (!esAcceso && error.status !== 400) {
+          // 400 = regla de negocio con mensaje propio (title): cada pantalla lo muestra en su ventana;
+          // aquí solo los errores generales, para no encimar dos ventanas.
           const mensaje = MENSAJES[error.status] ?? 'Ocurrió un error. Intenta de nuevo o repórtalo a sistemas.';
-          avisos.open(mensaje, 'Cerrar', { duration: 6000 });
+          avisos.error(mensaje, 6000);
         }
       }
       return throwError(() => error);

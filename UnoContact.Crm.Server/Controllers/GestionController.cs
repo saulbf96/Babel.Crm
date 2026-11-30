@@ -21,6 +21,16 @@ public sealed class GestionController(IServicioGestion servicio) : ControllerBas
         return Ok(tipos);
     }
 
+    /// <summary>Catálogos de la captura: lugar de pago, razón de mora y fuente de ingreso.</summary>
+    [HttpGet("opciones")]
+    public async Task<ActionResult<IReadOnlyList<OpcionGestion>>> Opciones(CancellationToken cancelacion) =>
+        Ok(await servicio.ConsultarOpcionesAsync(cancelacion));
+
+    /// <summary>Productividad de hoy del gestor de la sesión.</summary>
+    [HttpGet("productividad")]
+    public async Task<ActionResult<ProductividadDia>> Productividad(CancellationToken cancelacion) =>
+        Ok(await servicio.ConsultarProductividadAsync(cancelacion));
+
     [HttpGet("cuentas")]
     public async Task<ActionResult<IReadOnlyList<CuentaResumen>>> ConsultarCuentas(
         [FromQuery] string? texto, CancellationToken cancelacion)
@@ -52,6 +62,12 @@ public sealed class GestionController(IServicioGestion servicio) : ControllerBas
         var telefonos = await servicio.ConsultarTelefonosAsync(idCuenta, cancelacion);
         return Ok(telefonos);
     }
+
+    /// <summary>Carátula: datos de la campaña que el layout marca "Gestor", en su orden.</summary>
+    [HttpGet("cuentas/{idCuenta:long}/datos-campana")]
+    public async Task<ActionResult<IReadOnlyList<DatoCampana>>> DatosCampana(
+        long idCuenta, CancellationToken cancelacion) =>
+        Ok(await servicio.ConsultarDatosCampanaAsync(idCuenta, cancelacion));
 
     [HttpPost("cuentas/{idCuenta:long}/telefonos")]
     public async Task<ActionResult<ResultadoOperacion>> RegistrarTelefono(

@@ -18,7 +18,11 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
             [],
             r => new TipoGestionDto(
                 Convert.ToByte(r["IdTipoGestion"]),
-                Convert.ToString(r["Nombre"]) ?? string.Empty),
+                Convert.ToString(r["Nombre"]) ?? string.Empty,
+                LeerTextoNulo(r, "Contacto"),
+                r["Orden"] is DBNull ? null : Convert.ToInt16(r["Orden"]),
+                LeerByteNulo(r, "IdCalificacion"),
+                LeerTextoNulo(r, "Calificacion")),
             cancelacion);
 
     public Task<IReadOnlyList<CuentaResumen>> ConsultarCuentasAsync(
@@ -112,7 +116,24 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 Calificacion: LeerByteNulo(r, "Calificacion"),
                 Origen: LeerTextoNulo(r, "Origen"),
                 Activo: Convert.ToBoolean(r["Activo"]),
-                FechaRegistro: Convert.ToDateTime(r["FechaRegistro"])),
+                FechaRegistro: Convert.ToDateTime(r["FechaRegistro"]),
+                Intentos: Convert.ToInt32(r["Intentos"]),
+                Fallidos: Convert.ToInt32(r["Fallidos"]),
+                UltimaGestion: LeerFechaNulo(r, "UltimaGestion"),
+                CalificacionNombre: LeerTextoNulo(r, "CalificacionNombre"),
+                CalificacionTipo: LeerTextoNulo(r, "CalificacionTipo")),
+            cancelacion);
+
+    public Task<IReadOnlyList<DatoCampana>> ConsultarDatosCampanaAsync(
+        byte idCartera, long idCuenta, CancellationToken cancelacion = default) =>
+        ejecutor.ConsultarAsync(
+            Base + "USP_CONSULTA_DATOS_CAMPANA",
+            ParametrosCuenta(idCartera, idCuenta),
+            r => new DatoCampana(
+                Orden: Convert.ToInt32(r["Orden"]),
+                Etiqueta: Convert.ToString(r["Etiqueta"]) ?? string.Empty,
+                TipoDato: Convert.ToString(r["TipoDato"]) ?? string.Empty,
+                Valor: LeerTextoNulo(r, "Valor")),
             cancelacion);
 
     public async Task<ResultadoOperacion> RegistrarTelefonoAsync(
@@ -171,6 +192,7 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 new ParametroSp("Inbound", solicitud.Inbound, DbType.Boolean),
                 new ParametroSp("TiempoLlamadaSegundos", solicitud.TiempoLlamadaSegundos, DbType.Int32),
                 new ParametroSp("TiempoEscrituraSegundos", solicitud.TiempoEscrituraSegundos, DbType.Int32),
+                new ParametroSp("TiempoMuertoSegundos", solicitud.TiempoMuertoSegundos, DbType.Int32),
                 new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
             ],
             MapearResultado,
@@ -238,14 +260,41 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 FechaRegistro: Convert.ToDateTime(r["FechaRegistro"])),
             cancelacion);
 
+    public Task<IReadOnlyList<OpcionGestion>> ConsultarOpcionesAsync(byte idCartera, CancellationToken cancelacion = default) =>
+        ejecutor.ConsultarAsync(
+            Base + "USP_CONSULTA_OPCIONES_GESTION",
+            [new ParametroSp("IdCartera", idCartera, DbType.Byte)],
+            r => new OpcionGestion(Convert.ToString(r["Tipo"]) ?? string.Empty, Convert.ToString(r["Nombre"]) ?? string.Empty),
+            cancelacion);
+
+    public async Task<ProductividadDia> ConsultarProductividadAsync(byte idCartera, int idEmpleado, CancellationToken cancelacion = default)
+    {
+        var filas = await ejecutor.ConsultarAsync(
+            Base + "USP_PRODUCTIVIDAD_DIA",
+            [new ParametroSp("IdCartera", idCartera, DbType.Byte), new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32)],
+            r => new ProductividadDia(
+                Gestiones: Convert.ToInt32(r["Gestiones"]),
+                Contactos: r["Contactos"] is DBNull ? 0 : Convert.ToInt32(r["Contactos"]),
+                ContactosTitular: r["ContactosTitular"] is DBNull ? 0 : Convert.ToInt32(r["ContactosTitular"]),
+                Promesas: Convert.ToInt32(r["Promesas"]),
+                MontoPromesas: Convert.ToDecimal(r["MontoPromesas"]),
+                SegundosLlamada: Convert.ToInt32(r["SegundosLlamada"])),
+            cancelacion);
+        return filas.Count > 0 ? filas[0] : new ProductividadDia(0, 0, 0, 0, 0, 0);
+    }
+
     private static ParametroSp[] ParametrosCuenta(byte idCartera, long idCuenta) =>
     [
         new ParametroSp("IdCartera", idCartera, DbType.Byte),
         new ParametroSp("IdCuenta", idCuenta, DbType.Int64),
     ];
 
+    /// <summary>
+    /// Resultado de un alta: la PRIMERA columna es el id (los SP la llaman IdGestion, IdPromesa, IdTelefono, Id…)
+    /// y "Mensaje" el texto. Antes se buscaba una columna "Id" fija y el guardado fallaba (IndexOutOfRange).
+    /// </summary>
     private static ResultadoOperacion MapearResultado(IDataRecord r) => new(
-        Convert.ToInt64(r["Id"]),
+        Convert.ToInt64(r.GetValue(0)),
         Convert.ToString(r["Mensaje"]) ?? string.Empty);
 
     private static ResultadoOperacion Unico(IReadOnlyList<ResultadoOperacion> filas, string mensajeError) =>

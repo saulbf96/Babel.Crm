@@ -84,6 +84,44 @@ public sealed class ServicioGestionTests
         public IReadOnlyCollection<Perfil> Perfiles => [Perfil.Asesor];
     }
 
+    [Fact]
+    public async Task Caratula_usa_la_campana_de_la_sesion_y_valida_la_cuenta()
+    {
+        var repositorio = new RepositorioFalso();
+        var servicio = new ServicioGestion(repositorio, Usuario(42, 5));
+
+        var datos = await servicio.ConsultarDatosCampanaAsync(10);
+
+        Assert.Equal("Producto", datos[0].Etiqueta);
+        Assert.Equal((byte)5, repositorio.CarteraDatos);
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => servicio.ConsultarDatosCampanaAsync(0));
+    }
+
+    [Theory]
+    [InlineData(0.49, 1)]   // monto menor al mínimo
+    [InlineData(100, -1)]   // fecha en el pasado
+    [InlineData(100, 31)]   // más de 30 días
+    public async Task Promesa_aplica_las_reglas_de_babel(double monto, int dias)
+    {
+        var servicio = new ServicioGestion(new RepositorioFalso(), Usuario(42, 5));
+        var fecha = DateOnly.FromDateTime(DateTime.Today).AddDays(dias);
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(() =>
+            servicio.RegistrarPromesaAsync(new SolicitudPromesa(10, null, (decimal)monto, fecha, null, null, null, null)));
+    }
+
+    [Fact]
+    public async Task Productividad_es_del_empleado_de_la_sesion_y_ceros_sin_empleado()
+    {
+        var repo = new RepositorioFalso();
+        var conEmpleado = await new ServicioGestion(repo, Usuario(42, 5)).ConsultarProductividadAsync();
+        var sinEmpleado = await new ServicioGestion(new RepositorioFalso(), Usuario(0, 5)).ConsultarProductividadAsync();
+
+        Assert.Equal(42, repo.EmpleadoProductividad);
+        Assert.Equal(5, conEmpleado.Gestiones);
+        Assert.Equal(0, sinEmpleado.Gestiones);
+    }
+
     private sealed class RepositorioFalso : IRepositorioGestion
     {
         public byte IdCartera { get; private set; }
@@ -118,6 +156,15 @@ public sealed class ServicioGestionTests
         public Task<IReadOnlyList<TelefonoResumen>> ConsultarTelefonosAsync(
             byte idCartera, long idCuenta, CancellationToken cancelacion = default) =>
             Task.FromResult<IReadOnlyList<TelefonoResumen>>([]);
+
+        public byte? CarteraDatos { get; private set; }
+
+        public Task<IReadOnlyList<DatoCampana>> ConsultarDatosCampanaAsync(
+            byte idCartera, long idCuenta, CancellationToken cancelacion = default)
+        {
+            CarteraDatos = idCartera;
+            return Task.FromResult<IReadOnlyList<DatoCampana>>([new DatoCampana(1, "Producto", "TEXTO", "CREDIMAX")]);
+        }
 
         public Task<ResultadoOperacion> RegistrarTelefonoAsync(
             SolicitudTelefono solicitud, byte idCartera, long idCuenta, string usuario,
@@ -154,5 +201,16 @@ public sealed class ServicioGestionTests
         public Task<IReadOnlyList<DemograficoResumen>> ConsultarDemograficosAsync(
             byte idCartera, long idCuenta, CancellationToken cancelacion = default) =>
             Task.FromResult<IReadOnlyList<DemograficoResumen>>([]);
+
+        public Task<IReadOnlyList<OpcionGestion>> ConsultarOpcionesAsync(byte idCartera, CancellationToken cancelacion = default) =>
+            Task.FromResult<IReadOnlyList<OpcionGestion>>([new OpcionGestion("LUGAR_PAGO", "Sucursal")]);
+
+        public int? EmpleadoProductividad { get; private set; }
+
+        public Task<ProductividadDia> ConsultarProductividadAsync(byte idCartera, int idEmpleado, CancellationToken cancelacion = default)
+        {
+            EmpleadoProductividad = idEmpleado;
+            return Task.FromResult(new ProductividadDia(5, 3, 2, 1, 1500, 120));
+        }
     }
 }

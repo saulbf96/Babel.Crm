@@ -14,6 +14,9 @@ import {
   SolicitudTelefono,
   TelefonoResumen,
   TipoGestion,
+  DatoCampana,
+  OpcionGestion,
+  ProductividadDia,
 } from './gestion.models';
 
 /** Gestión de cartera contra /api/gestion. La cartera la impone la sesión. */
@@ -41,6 +44,21 @@ export class GestionService {
 
   telefonos(idCuenta: number): Promise<TelefonoResumen[]> {
     return firstValueFrom(this.http.get<TelefonoResumen[]>(`/api/gestion/cuentas/${idCuenta}/telefonos`));
+  }
+
+  /** Catálogos de la captura (lugar de pago, razón de mora, fuente de ingreso) de la campaña. */
+  opciones(): Promise<OpcionGestion[]> {
+    return firstValueFrom(this.http.get<OpcionGestion[]>('/api/gestion/opciones'));
+  }
+
+  /** Productividad de hoy del gestor de la sesión. */
+  productividad(): Promise<ProductividadDia> {
+    return firstValueFrom(this.http.get<ProductividadDia>('/api/gestion/productividad'));
+  }
+
+  /** Carátula: datos de la campaña que el layout marca para el gestor. */
+  datosCampana(idCuenta: number): Promise<DatoCampana[]> {
+    return firstValueFrom(this.http.get<DatoCampana[]>(`/api/gestion/cuentas/${idCuenta}/datos-campana`));
   }
 
   registrarTelefono(idCuenta: number, solicitud: SolicitudTelefono): Promise<ResultadoOperacion> {

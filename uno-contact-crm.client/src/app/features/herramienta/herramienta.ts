@@ -1,3 +1,4 @@
+import { AvisosService } from '../../shared/avisos/avisos.service';
 import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
@@ -9,7 +10,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { GestionService } from '../../core/gestion/gestion.service';
 import {
@@ -71,7 +71,7 @@ const TITULOS: Record<string, string> = {
 export class Herramienta {
   private readonly gestion = inject(GestionService);
   private readonly herramientas = inject(HerramientasService);
-  private readonly avisos = inject(MatSnackBar);
+  private readonly avisos = inject(AvisosService);
   private readonly router = inject(Router);
 
   readonly modo = input('');
@@ -124,7 +124,7 @@ export class Herramienta {
       if (this.modo() === 'bloquear') await this.cargarRecesos();
       if (this.modo() === 'agendar-llamada') await this.cargarAgenda();
     } catch (e) {
-      this.avisos.open(this.mensaje(e, 'No se pudo cargar la herramienta.'), 'Cerrar', { duration: 6000 });
+      this.avisos.error(this.mensaje(e, 'No se pudo cargar la herramienta.'), 6000);
     } finally {
       this.cargando.set(false);
     }
@@ -134,7 +134,7 @@ export class Herramienta {
     try {
       this.cuentas.set(await this.gestion.consultarCuentas(this.filtro.trim() || undefined));
     } catch (e) {
-      this.avisos.open(this.mensaje(e, 'No se pudieron consultar las cuentas.'), 'Cerrar');
+      this.avisos.error(this.mensaje(e, 'No se pudieron consultar las cuentas.'));
     }
   }
 
@@ -191,7 +191,7 @@ export class Herramienta {
       this.negociacion = this.nuevaNegociacion(id, this.cuenta()?.saldo ?? 0);
       this.calculo.set(null);
     } catch (e) {
-      this.avisos.open(this.mensaje(e, 'No se pudo cargar el detalle de la cuenta.'), 'Cerrar');
+      this.avisos.error(this.mensaje(e, 'No se pudo cargar el detalle de la cuenta.'));
     }
   }
 
@@ -208,7 +208,7 @@ export class Herramienta {
   protected async guardarNota(): Promise<void> {
     const id = this.idCuenta();
     if (!id || !this.nota.texto?.trim()) {
-      this.avisos.open('Selecciona una cuenta y captura la nota.', 'Cerrar');
+      this.avisos.aviso('Selecciona una cuenta y captura la nota.');
       return;
     }
     await this.ejecutar(
@@ -244,10 +244,10 @@ export class Herramienta {
       const activo = await this.herramientas.iniciarReceso(this.tipoSReceso);
       this.recesoActivo.set(activo);
       this.minutosReceso.set(0);
-      this.avisos.open(activo.mensaje || 'Receso iniciado.', 'Cerrar', { duration: 4000 });
+      this.avisos.exito(activo.mensaje || 'Receso iniciado.', 4000);
       await this.cargarRecesos();
     } catch (e) {
-      this.avisos.open(this.mensaje(e, 'No se pudo iniciar el receso.'), 'Cerrar', { duration: 6000 });
+      this.avisos.error(this.mensaje(e, 'No se pudo iniciar el receso.'), 6000);
     } finally {
       this.guardando.set(false);
     }
@@ -282,7 +282,7 @@ export class Herramienta {
   protected async guardarAgenda(): Promise<void> {
     const id = this.idCuenta();
     if (!id || !this.agendaForm.fechaHora) {
-      this.avisos.open('Selecciona una cuenta y captura la fecha.', 'Cerrar');
+      this.avisos.aviso('Selecciona una cuenta y captura la fecha.');
       return;
     }
     const solicitud: SolicitudAgenda = {
@@ -326,7 +326,7 @@ export class Herramienta {
     const simulacion = this.calculo();
     const id = this.idCuenta();
     if (!id || !simulacion) {
-      this.avisos.open('Simula primero la negociación.', 'Cerrar');
+      this.avisos.aviso('Simula primero la negociación.');
       return;
     }
     const solicitud: SolicitudNegociacion = {
@@ -348,7 +348,7 @@ export class Herramienta {
   protected async guardarDemografico(): Promise<void> {
     const id = this.idCuenta();
     if (!id) {
-      this.avisos.open('Selecciona una cuenta.', 'Cerrar');
+      this.avisos.aviso('Selecciona una cuenta.');
       return;
     }
     await this.ejecutar(
@@ -363,11 +363,11 @@ export class Herramienta {
   protected async registrarTelefono(): Promise<void> {
     const id = this.idCuenta();
     if (!id || !this.nuevoTelefono.numero.trim()) {
-      this.avisos.open('Captura un teléfono de 10 dígitos.', 'Cerrar');
+      this.avisos.aviso('Captura un teléfono de 10 dígitos.');
       return;
     }
     if (this.nuevoTelefono.numero.replace(/\D/g, '').length !== 10) {
-      this.avisos.open('EL TELEFONO DEBE SER DE 10 DIGITOS', 'Cerrar');
+      this.avisos.aviso('EL TELEFONO DEBE SER DE 10 DIGITOS');
       return;
     }
     await this.ejecutar(
@@ -385,7 +385,7 @@ export class Herramienta {
     const id = this.idCuenta();
     const numero = this.softphoneNumero.trim();
     if (!id || !numero) {
-      this.avisos.open('Selecciona una cuenta y un teléfono.', 'Cerrar');
+      this.avisos.aviso('Selecciona una cuenta y un teléfono.');
       return;
     }
     const gestion: SolicitudGestion = {
@@ -411,7 +411,7 @@ export class Herramienta {
 
   protected colgar(): void {
     this.enLlamada = false;
-    this.avisos.open('Llamada finalizada.', 'Cerrar', { duration: 3000 });
+    this.avisos.exito('Llamada finalizada.', 3000);
   }
 
   protected remarcar(): void {
@@ -446,11 +446,11 @@ export class Herramienta {
     this.guardando.set(true);
     try {
       const r = await accion();
-      this.avisos.open(r.mensaje || mensaje, 'Cerrar', { duration: 4000 });
+      this.avisos.exito(r.mensaje || mensaje, 4000);
       await despues();
       if (recalcularCuentas) await this.buscar();
     } catch (e) {
-      this.avisos.open(this.mensaje(e, 'No se pudo guardar.'), 'Cerrar', { duration: 6000 });
+      this.avisos.error(this.mensaje(e, 'No se pudo guardar.'), 6000);
     } finally {
       this.guardando.set(false);
     }

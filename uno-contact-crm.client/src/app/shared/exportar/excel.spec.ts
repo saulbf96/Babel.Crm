@@ -44,5 +44,5 @@ describe('Exportar a Excel', () => {
     expect(hoja.getCell('A6').value).toBe(2);
     const todo = JSON.stringify(hoja.getSheetValues());
     expect(todo).not.toContain('304'); // no se exportan IDs internos
-  });
+  }, 30_000); // carga exceljs (pesada): con la compilación corriendo a la vez tardaba más de 5 s
 });
