@@ -1,3 +1,4 @@
+import { AvisosService } from '../../shared/avisos/avisos.service';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -6,7 +7,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatPaginatorModule } from '@angular/material/paginator';
 import { PAGINADOR_EN_ESPANOL, Paginacion, TAMANOS_PAGINA } from '../../shared/paginacion/paginacion';
@@ -42,7 +42,7 @@ function normalizar(texto: string): string {
 export class Usuarios {
   private readonly servicio = inject(UsuariosService);
   private readonly sesion = inject(SesionService);
-  private readonly avisos = inject(MatSnackBar);
+  private readonly avisos = inject(AvisosService);
   private readonly dialogo = inject(MatDialog);
   /** Nadie se restablece a sí mismo. */
   protected readonly usuarioSesion = this.sesion.usuario;
@@ -80,7 +80,7 @@ export class Usuarios {
     try {
       this.usuarios.set(await this.servicio.consultar(this.soloBloqueados()));
     } catch {
-      this.avisos.open('No se pudieron cargar los usuarios.', 'Cerrar', { duration: 4000 });
+      this.avisos.error('No se pudieron cargar los usuarios.', 4000);
     } finally {
       this.cargando.set(false);
     }
@@ -133,10 +133,10 @@ export class Usuarios {
   private async accion(fn: () => Promise<void>, exito: string): Promise<void> {
     try {
       await fn();
-      this.avisos.open(exito, 'Cerrar', { duration: 3000 });
+      this.avisos.exito(exito, 3000);
       await this.cargar();
     } catch {
-      this.avisos.open('No se pudo completar la acción.', 'Cerrar', { duration: 4000 });
+      this.avisos.error('No se pudo completar la acción.', 4000);
     }
   }
 }

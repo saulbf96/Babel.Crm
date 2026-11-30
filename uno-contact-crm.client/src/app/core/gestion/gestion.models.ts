@@ -39,11 +39,31 @@ export interface TelefonoResumen {
   origen: string | null;
   activo: boolean;
   fechaRegistro: string;
+  /** Veces que se marcó (gestiones con ese número) y cuántas sin contacto. */
+  intentos: number;
+  fallidos: number;
+  ultimaGestion: string | null;
+  /** Calificación del número (la pone sola cada gestión, como BABEL). */
+  calificacionNombre: string | null;
+  calificacionTipo: 'POSITIVA' | 'NEUTRA' | 'NEGATIVA' | null;
 }
 
+/** Dato de la campaña para la carátula (layout vigente, casilla "Gestor"). valor null = vino vacío. */
+export interface DatoCampana {
+  orden: number;
+  etiqueta: string;
+  tipoDato: 'TEXTO' | 'ENTERO' | 'DECIMAL' | 'FECHA' | 'TELEFONO';
+  valor: string | null;
+}
+
+/** Resultado de una gestión ("¿Qué pasó?"). contacto = grupo de "¿Tuviste contacto?"; calificacion = cómo queda el teléfono. */
 export interface TipoGestion {
   idTipoGestion: number;
   nombre: string;
+  contacto?: 'TITULAR' | 'TERCERO' | 'NO' | null;
+  orden?: number | null;
+  idCalificacion?: number | null;
+  calificacion?: string | null;
 }
 
 export interface GestionResumen {
@@ -110,6 +130,24 @@ export interface SolicitudGestion {
   inbound: boolean;
   tiempoLlamadaSegundos?: number | null;
   tiempoEscrituraSegundos?: number | null;
+  /** Tiempo sin gestionar antes de esta gestión (como BABEL). */
+  tiempoMuertoSegundos?: number | null;
+}
+
+/** Opción de catálogo de la captura. */
+export interface OpcionGestion {
+  tipo: 'LUGAR_PAGO' | 'RAZON_MORA' | 'FUENTE_INGRESO';
+  nombre: string;
+}
+
+/** Productividad de HOY del gestor de la sesión (desde el servidor). */
+export interface ProductividadDia {
+  gestiones: number;
+  contactos: number;
+  contactosTitular: number;
+  promesas: number;
+  montoPromesas: number;
+  segundosLlamada: number;
 }
 
 export interface SolicitudPromesa {

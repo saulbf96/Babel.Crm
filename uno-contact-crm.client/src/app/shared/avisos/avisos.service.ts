@@ -14,6 +14,11 @@ export class AvisosService {
     this.mostrar({ tipo: 'exito', titulo, mensaje, duracionMs });
   }
 
+  /** Falta un dato o información para el usuario (no es un error del sistema). */
+  aviso(mensaje: string, duracionMs = 4500, titulo = 'Atención'): void {
+    this.mostrar({ tipo: 'aviso', titulo, mensaje, duracionMs });
+  }
+
   error(mensaje: string, duracionMs = 6000, titulo = 'No se pudo completar'): void {
     this.mostrar({ tipo: 'error', titulo, mensaje, duracionMs });
   }

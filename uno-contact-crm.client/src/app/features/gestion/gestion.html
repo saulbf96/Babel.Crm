@@ -1,226 +1,383 @@
-<section class="encabezado">
-  <h1>Gestión de cartera</h1>
-  <p class="subtitulo">
-    Localiza una cuenta de la cartera activa, consulta su información y registra gestiones o promesas.
-  </p>
-  <span class="cartera">Cartera activa: <strong>{{ carteraActiva }}</strong></span>
-</section>
-
-@if (cargando()) {
-  <mat-progress-bar mode="indeterminate" />
-}
-
-<div class="columnas">
-  <mat-card class="panel">
-    <h2>Cuentas</h2>
-    <div class="filtro">
-      <mat-form-field appearance="outline">
-        <mat-label>Cuenta, control o cliente</mat-label>
-        <input matInput [(ngModel)]="filtro" (keyup.enter)="buscar()" name="filtro" />
-      </mat-form-field>
-      <button mat-flat-button color="primary" type="button" (click)="buscar()">
-        <mat-icon>search</mat-icon> Buscar
-      </button>
-    </div>
-
-    <div class="tabla">
-      @if (cuentas().length === 0) {
-        <p class="vacio">No hay cuentas capturadas en esta cartera.</p>
-      } @else {
-        <table>
-          <thead>
-            <tr><th>Cuenta</th><th>Cliente</th><th class="importe">Saldo</th></tr>
-          </thead>
-          <tbody>
-            @for (fila of cuentas(); track fila.idCuenta) {
-              <tr
-                (click)="seleccionar(fila)"
-                [class.seleccionada]="cuenta()?.idCuenta === fila.idCuenta"
-              >
-                <td>{{ fila.numeroCuenta }}</td>
-                <td>{{ fila.nombreCliente || '—' }}</td>
-                <td class="importe">{{ (fila.saldo ?? 0) | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+<div class="gestor">
+  <!-- ============ Barra: búsqueda, cronómetros y productividad ============ -->
+  <section class="barra">
+    <div class="buscador">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      <label class="oculto" for="buscar-cuenta">Buscar cuenta</label>
+      <input
+        id="buscar-cuenta"
+        type="search"
+        autocomplete="off"
+        placeholder="Buscar por cuenta, nombre o teléfono"
+        [ngModel]="texto()"
+        (ngModelChange)="escribir($event)"
+        (keydown.enter)="buscar()"
+        (focus)="mostrarResultados.set(resultados().length > 0)"
+      />
+      @if (buscando()) {
+        <span class="tenue">Buscando…</span>
+      }
+      @if (mostrarResultados()) {
+        <div class="resultados" role="listbox" aria-label="Cuentas encontradas">
+          @for (r of resultados(); track r.idCuenta) {
+            <button type="button" role="option" class="resultado" (click)="elegir(r)">
+              <span class="r-cuenta">{{ r.numeroCuenta }}</span>
+              <span class="r-nombre">{{ r.nombreCliente || '—' }}</span>
+              <span class="r-saldo">{{ r.saldo !== null ? dinero(r.saldo) : '—' }}</span>
+            </button>
+          } @empty {
+            <p class="tenue sin-resultados">No hay cuentas que coincidan en {{ campana() }}.</p>
+          }
+        </div>
       }
     </div>
 
-    <h3>Capturar cuenta</h3>
-    <div class="formulario">
-      <mat-form-field appearance="outline">
-        <mat-label>ID de control</mat-label>
-        <input matInput type="number" [(ngModel)]="nuevaCuenta.idControlLegacy" name="idControl" />
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>Número de cuenta</mat-label>
-        <input matInput [(ngModel)]="nuevaCuenta.numeroCuenta" name="numeroCuenta" />
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>Cliente</mat-label>
-        <input matInput [(ngModel)]="nuevaCuenta.nombreCliente" name="nombreCliente" />
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>Situación</mat-label>
-        <input matInput [(ngModel)]="nuevaCuenta.situacionCuenta" name="situacion" />
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>Razón de mora</mat-label>
-        <input matInput [(ngModel)]="nuevaCuenta.razonMora" name="razonMora" />
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>Saldo</mat-label>
-        <input matInput type="number" [(ngModel)]="nuevaCuenta.saldo" name="saldo" />
-      </mat-form-field>
-      <button mat-flat-button color="primary" type="button" [disabled]="guardando()" (click)="crearCuenta()">
-        <mat-icon>add</mat-icon> Capturar
-      </button>
+    <div class="relojes" aria-label="Tiempos">
+      <span class="reloj" [class.activo]="fase() === 'llamada'">Llamada <strong>{{ mmss(tLlamada()) }}</strong></span>
+      <span class="reloj" [class.activo]="fase() === 'escritura'">Escritura <strong>{{ mmss(tEscritura()) }}</strong></span>
+      <span class="reloj" [class.alerta]="fase() === 'muerto' && tMuerto() >= 60">Sin gestionar <strong>{{ mmss(tMuerto()) }}</strong></span>
     </div>
-  </mat-card>
-
-  <mat-card class="panel">
-    @if (cuenta(); as c) {
-      <h2>{{ c.numeroCuenta }} · {{ c.nombreCliente || 'Sin cliente' }}</h2>
-      <p class="datos">
-        Cartera {{ c.cartera }} · Situación
-        {{ c.situacionCuenta || '—' }} · Saldo {{ (c.saldo ?? 0) | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}
-      </p>
-
-      <h3>Teléfonos</h3>
-      <div class="formulario compacto">
-        <mat-form-field appearance="outline">
-          <mat-label>Teléfono</mat-label>
-          <input matInput [(ngModel)]="nuevoTelefono.numero" name="telefono" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Tipo</mat-label>
-          <input matInput [(ngModel)]="nuevoTelefono.tipo" name="tipoTel" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Calificación</mat-label>
-          <input matInput type="number" [(ngModel)]="nuevoTelefono.calificacion" name="calificacion" />
-        </mat-form-field>
-        <button mat-stroked-button type="button" [disabled]="guardando()" (click)="registrarTelefono()">
-          Agregar
-        </button>
-      </div>
-      <div class="tabla">
-        @if (telefonos().length === 0) {
-          <p class="vacio">Sin teléfonos.</p>
-        } @else {
-          <table>
-            <thead><tr><th>Número</th><th>Tipo</th><th>Calif.</th><th>Origen</th></tr></thead>
-            <tbody>
-              @for (t of telefonos(); track t.idTelefono) {
-                <tr><td>{{ t.numero }}</td><td>{{ t.tipo || '—' }}</td><td>{{ t.calificacion ?? '—' }}</td><td>{{ t.origen || '—' }}</td></tr>
-              }
-            </tbody>
-          </table>
-        }
-      </div>
-
-      <h3>Registrar gestión</h3>
-      <div class="formulario compacto">
-        <mat-form-field appearance="outline">
-          <mat-label>Tipo de gestión</mat-label>
-          <mat-select [(ngModel)]="nuevaGestion.idTipoGestion" name="tipoGestion">
-            <mat-option [value]="0">Selecciona</mat-option>
-            @for (tipo of tipos(); track tipo.idTipoGestion) {
-              <mat-option [value]="tipo.idTipoGestion">{{ tipo.nombre }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Teléfono marcado</mat-label>
-          <input matInput [(ngModel)]="nuevaGestion.telefonoMarcado" name="telefonoMarcado" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="ancho">
-          <mat-label>Comentario</mat-label>
-          <textarea matInput rows="2" [(ngModel)]="nuevaGestion.comentario" name="comentario"></textarea>
-        </mat-form-field>
-        <button mat-flat-button color="primary" type="button" [disabled]="guardando()" (click)="registrarGestion()">
-          Guardar gestión
-        </button>
-      </div>
-      <div class="tabla">
-        @if (gestiones().length === 0) {
-          <p class="vacio">Sin gestiones registradas.</p>
-        } @else {
-          <table>
-            <thead><tr><th>Fecha</th><th>Tipo</th><th>Teléfono</th><th>Comentario</th><th>Empleado</th></tr></thead>
-            <tbody>
-              @for (g of gestiones(); track g.idGestion) {
-                <tr>
-                  <td>{{ g.fechaInicio }}</td>
-                  <td>{{ g.tipoGestion }}</td>
-                  <td>{{ g.telefonoMarcado || '—' }}</td>
-                  <td>{{ g.comentario || '—' }}</td>
-                  <td>{{ g.empleado || '—' }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        }
-      </div>
-
-      <h3>Promesas de pago</h3>
-      <div class="formulario compacto">
-        <mat-form-field appearance="outline">
-          <mat-label>Monto</mat-label>
-          <input matInput type="number" [(ngModel)]="nuevaPromesa.monto" name="monto" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Fecha promesa</mat-label>
-          <input matInput type="date" [(ngModel)]="nuevaPromesa.fechaPromesa" name="fechaPromesa" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Lugar de pago</mat-label>
-          <input matInput [(ngModel)]="nuevaPromesa.lugarPago" name="lugarPago" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Fuente de ingreso</mat-label>
-          <input matInput [(ngModel)]="nuevaPromesa.fuenteIngreso" name="fuenteIngreso" />
-        </mat-form-field>
-        <button mat-stroked-button type="button" [disabled]="guardando()" (click)="registrarPromesa()">
-          Guardar promesa
-        </button>
-      </div>
-      <div class="tabla">
-        @if (promesas().length === 0) {
-          <p class="vacio">Sin promesas registradas.</p>
-        } @else {
-          <table>
-            <thead><tr><th>Monto</th><th>Fecha</th><th>Lugar</th><th>Estatus</th></tr></thead>
-            <tbody>
-              @for (p of promesas(); track p.idPromesa) {
-                <tr><td>{{ p.monto }}</td><td>{{ p.fechaPromesa }}</td><td>{{ p.lugarPago || '—' }}</td><td>{{ p.estatus }}</td></tr>
-              }
-            </tbody>
-          </table>
-        }
-      </div>
-
-      <h3>Demográficos</h3>
-      <div class="tabla">
-        @if (demograficos().length === 0) {
-          <p class="vacio">Sin datos demográficos capturados.</p>
-        } @else {
-          <table>
-            <thead><tr><th>Calle</th><th>Colonia</th><th>C.P.</th><th>Delegación</th><th>Estado</th></tr></thead>
-            <tbody>
-              @for (d of demograficos(); track d.idDemografico) {
-                <tr><td>{{ d.calle || '—' }}</td><td>{{ d.colonia || '—' }}</td><td>{{ d.codigoPostal || '—' }}</td><td>{{ d.delegacion || '—' }}</td><td>{{ d.estado || '—' }}</td></tr>
-              }
-            </tbody>
-          </table>
-        }
-      </div>
-    } @else {
-      <div class="sin-seleccion">
-        <mat-icon>search</mat-icon>
-        <p>Selecciona una cuenta para ver su detalle.</p>
+    @if (productividad(); as p) {
+      <div class="productividad" aria-label="Tu productividad de hoy">
+        Hoy: <strong>{{ p.gestiones }}</strong> gestiones · <strong>{{ p.contactos }}</strong> contactos ·
+        <strong>{{ p.promesas }}</strong> promesas por <strong>{{ dinero(p.montoPromesas) }}</strong>
       </div>
     }
-  </mat-card>
+  </section>
+
+  @if (cargandoCuenta()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (cuenta(); as c) {
+    <div class="cuerpo">
+      <!-- ============ Izquierda: cuenta y teléfonos ============ -->
+      <div class="columna">
+        <section class="tarjeta" aria-label="Datos de la cuenta">
+          <div class="cuenta-encabezado">
+            <div>
+              <span class="etiqueta-mayus">Cuenta {{ c.numeroCuenta }}</span>
+              <h1>{{ c.nombreCliente || 'Sin nombre' }}</h1>
+            </div>
+            <div class="saldo">
+              <span class="tenue">Saldo total</span>
+              <strong>{{ c.saldo !== null ? dinero(c.saldo) : '—' }}</strong>
+            </div>
+          </div>
+          <div class="chips">
+            <span class="chip destacado">Status cuenta: {{ c.situacionCuenta || 'Sin status' }}</span>
+            <span class="chip">Razón de mora: {{ c.razonMora || 'Sin dato' }}</span>
+            @if (promesaActiva(); as pa) {
+              <span class="chip promesa-activa">Promesa activa: {{ dinero(pa.monto) }} para el {{ fechaCorta(pa.fechaPromesa) }}</span>
+            }
+            @if (ultimaGestion(); as u) {
+              <span class="chip">Última gestión: {{ fechaCorta(u.fechaInicio) }} · {{ nombreBonito(u.tipoGestion) }}</span>
+            } @else {
+              <span class="chip">Sin gestiones</span>
+            }
+          </div>
+          @if (datosCampana().length) {
+            <div class="datos-campana">
+              <span class="etiqueta-mayus">Datos de la campaña</span>
+              <div class="rejilla">
+                @for (d of datosCampana(); track d.orden) {
+                  <div class="dato">
+                    <span class="tenue">{{ d.etiqueta }}</span>
+                    <span class="valor" [class.vacio]="!d.valor">{{ valorDato(d.valor, d.tipoDato) }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </section>
+
+        <section class="tarjeta" aria-label="Teléfonos">
+          <div class="titulo-seccion">
+            <h2>Teléfonos</h2>
+            <span class="tenue">Clic en el que vas a marcar</span>
+          </div>
+          <div class="tabla-caja">
+            <table class="tabla">
+              <thead>
+                <tr><th>Teléfono</th><th>Tipo</th><th>Calificación</th><th class="num">Intentos</th><th class="num">Fallidos</th><th>Origen</th></tr>
+              </thead>
+              <tbody>
+                @for (t of telefonos(); track t.idTelefono) {
+                  <tr [class.elegido]="t.idTelefono === idTelefono()" [class.inactivo]="!t.activo">
+                    <td>
+                      <button
+                        type="button"
+                        class="boton-telefono"
+                        [class.elegido]="t.idTelefono === idTelefono()"
+                        [attr.aria-pressed]="t.idTelefono === idTelefono()"
+                        [disabled]="!t.activo"
+                        (click)="elegirTelefono(t)"
+                      >
+                        {{ telefonoBonito(t.numero) }}
+                      </button>
+                    </td>
+                    <td>{{ t.tipo || '—' }}</td>
+                    <td>
+                      <span
+                        class="calif"
+                        [class.buena]="t.calificacionTipo === 'POSITIVA'"
+                        [class.mala]="t.calificacionTipo === 'NEGATIVA'"
+                        [class.sin]="!t.calificacionTipo"
+                      >
+                        {{ t.calificacionNombre ? nombreBonito(t.calificacionNombre) : 'Sin calificar' }}
+                      </span>
+                    </td>
+                    <td class="num">{{ t.intentos }}</td>
+                    <td class="num">{{ t.fallidos }}</td>
+                    <td class="tenue">{{ t.origen || '—' }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="6" class="tenue">La cuenta no tiene teléfonos. Agrega uno.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (agregandoTelefono()) {
+            <div class="agregar-telefono">
+              <label class="campo">Teléfono nuevo (10 dígitos)
+                <input type="tel" inputmode="numeric" maxlength="14" [ngModel]="telefonoNuevo()" (ngModelChange)="telefonoNuevo.set($event)" (keydown.enter)="guardarTelefono()" />
+              </label>
+              <button mat-flat-button color="primary" type="button" (click)="guardarTelefono()">Agregar</button>
+              <button mat-button type="button" (click)="agregandoTelefono.set(false)">Cancelar</button>
+            </div>
+          } @else {
+            <button mat-button type="button" class="enlace" (click)="agregandoTelefono.set(true)">
+              <mat-icon>add</mat-icon> Agregar teléfono
+            </button>
+          }
+        </section>
+      </div>
+
+      <!-- ============ Derecha: registrar gestión ============ -->
+      <section class="tarjeta captura" aria-label="Registrar gestión" (keydown)="teclas($event)">
+        <div class="titulo-seccion">
+          <h2>Registrar gestión</h2>
+          <span class="tenue">Teléfono: <strong class="oscuro">{{ telefonoElegido() ? telefonoBonito(telefonoElegido()!.numero) : 'elige uno' }}</strong></span>
+        </div>
+
+        <div class="fila-opciones">
+          <span class="paso">La llamada fue</span>
+          <mat-button-toggle-group
+            [value]="entrante() ? 'entrante' : 'saliente'"
+            (change)="entrante.set($event.value === 'entrante')"
+            aria-label="Tipo de llamada"
+            hideSingleSelectionIndicator
+          >
+            <mat-button-toggle value="saliente">Saliente (yo llamé)</mat-button-toggle>
+            <mat-button-toggle value="entrante">Entrante (me llamaron)</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+
+        <div class="paso-bloque">
+          <span class="paso">1. ¿Tuviste contacto?</span>
+          <div class="botones">
+            <button type="button" class="opcion" [class.activa]="contacto() === 'titular'" [attr.aria-pressed]="contacto() === 'titular'" (click)="elegirContacto('titular')">Sí, con el titular</button>
+            <button type="button" class="opcion" [class.activa]="contacto() === 'tercero'" [attr.aria-pressed]="contacto() === 'tercero'" (click)="elegirContacto('tercero')">Sí, con otra persona</button>
+            <button type="button" class="opcion gris" [class.activa]="contacto() === 'no'" [attr.aria-pressed]="contacto() === 'no'" (click)="elegirContacto('no')">No</button>
+          </div>
+        </div>
+
+        @if (contacto()) {
+          <div class="paso-bloque">
+            <span class="paso">2. ¿Qué pasó?</span>
+            <div class="botones">
+              @for (o of opciones(); track o.idTipoGestion) {
+                <button type="button" class="opcion cielo" [class.activa]="idTipo() === o.idTipoGestion" [attr.aria-pressed]="idTipo() === o.idTipoGestion" (click)="elegirResultado(o)">{{ nombreBonito(o.nombre) }}</button>
+              }
+            </div>
+            @if (calificacionResultado() && telefonoElegido()) {
+              <span class="nota-calif">
+                <mat-icon aria-hidden="true">sell</mat-icon>
+                El teléfono {{ telefonoBonito(telefonoElegido()!.numero) }} quedará como: <strong>{{ nombreBonito(calificacionResultado()) }}</strong>
+              </span>
+            }
+          </div>
+        }
+
+        @if (esPromesa() && promesaActiva()) {
+          <p class="error" role="alert">
+            Esta cuenta ya tiene una promesa activa por {{ dinero(promesaActiva()!.monto) }} para el
+            {{ fechaCorta(promesaActiva()!.fechaPromesa) }}. Solo puede haber una a la vez; elige otro resultado.
+          </p>
+        } @else if (esPromesa()) {
+          <div class="promesa">
+            <span class="paso">Promesa de pago</span>
+            <div class="rejilla-2">
+              <label class="campo">Monto
+                <input type="number" min="0.5" step="0.01" placeholder="$0.00" [ngModel]="monto()" (ngModelChange)="monto.set($event)" />
+              </label>
+              <label class="campo">Fecha de pago
+                <input type="date" [min]="hoy" [max]="maxPromesa" [ngModel]="fechaPromesa()" (ngModelChange)="fechaPromesa.set($event)" />
+              </label>
+              <label class="campo">Dónde va a pagar
+                <select [ngModel]="lugar()" (ngModelChange)="lugar.set($event)">
+                  <option value="">Elige…</option>
+                  @for (o of lugaresPago(); track o.nombre) {
+                    <option [value]="o.nombre">{{ o.nombre }}</option>
+                  }
+                </select>
+              </label>
+              <label class="campo">Razón de mora
+                <select [ngModel]="razonMora()" (ngModelChange)="razonMora.set($event)">
+                  <option value="">Elige…</option>
+                  @for (o of razonesMora(); track o.nombre) {
+                    <option [value]="o.nombre">{{ o.nombre }}</option>
+                  }
+                </select>
+              </label>
+              <label class="campo">Fuente de ingreso <span class="tenue">(opcional)</span>
+                <select [ngModel]="fuenteIngreso()" (ngModelChange)="fuenteIngreso.set($event)">
+                  <option value="">Elige…</option>
+                  @for (o of fuentesIngreso(); track o.nombre) {
+                    <option [value]="o.nombre">{{ o.nombre }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+          </div>
+        }
+
+        @if (idTipo()) {
+          <label class="campo">3. Comentario
+            <textarea rows="3" [ngModel]="comentario()" (ngModelChange)="escribirComentario($event)"></textarea>
+          </label>
+          <div class="fila-opciones">
+            <label class="campo">Siguiente llamada (opcional)
+              <input type="date" [min]="hoy" [ngModel]="proxFecha()" (ngModelChange)="proxFecha.set($event)" />
+            </label>
+            <label class="campo">Hora
+              <input type="time" [ngModel]="proxHora()" (ngModelChange)="proxHora.set($event)" />
+            </label>
+          </div>
+        }
+
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
+
+        <div class="acciones">
+          <button mat-stroked-button type="button" (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
+          <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando()">
+            <mat-icon>save</mat-icon> {{ guardando() ? 'Guardando…' : 'Guardar gestión · Ctrl+Enter' }}
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ============ Historial abajo ============ -->
+    <section class="tarjeta historial" aria-label="Historial de la cuenta">
+      <div class="pestanas" role="tablist">
+        <button type="button" role="tab" [class.activa]="pestana() === 'gestiones'" [attr.aria-selected]="pestana() === 'gestiones'" (click)="pestana.set('gestiones')">Gestiones ({{ gestiones().length }})</button>
+        <button type="button" role="tab" [class.activa]="pestana() === 'promesas'" [attr.aria-selected]="pestana() === 'promesas'" (click)="pestana.set('promesas')">Promesas ({{ promesas().length }})</button>
+        <button type="button" role="tab" [class.activa]="pestana() === 'agenda'" [attr.aria-selected]="pestana() === 'agenda'" (click)="pestana.set('agenda')">Próximas llamadas ({{ agenda().length }})</button>
+        <button type="button" role="tab" [class.activa]="pestana() === 'domicilios'" [attr.aria-selected]="pestana() === 'domicilios'" (click)="pestana.set('domicilios')">Domicilios y correo</button>
+        <button type="button" role="tab" [class.activa]="pestana() === 'notas'" [attr.aria-selected]="pestana() === 'notas'" (click)="pestana.set('notas')">Notas ({{ notas().length }})</button>
+      </div>
+      <div class="tabla-caja">
+        @switch (pestana()) {
+          @case ('gestiones') {
+            <table class="tabla">
+              <thead><tr><th>Fecha</th><th>Resultado</th><th>Teléfono</th><th>Llamada</th><th>Gestor</th><th>Comentario</th></tr></thead>
+              <tbody>
+                @for (g of gestiones(); track g.idGestion) {
+                  <tr>
+                    <td class="nowrap">{{ fechaCorta(g.fechaInicio) }} {{ g.fechaInicio.slice(11, 16) }}</td>
+                    <td>{{ nombreBonito(g.tipoGestion) }}</td>
+                    <td class="nowrap">{{ g.telefonoMarcado ? telefonoBonito(g.telefonoMarcado) : '—' }}</td>
+                    <td>{{ g.inbound ? 'Entrante' : 'Saliente' }}</td>
+                    <td>{{ g.empleado || '—' }}</td>
+                    <td class="tenue">{{ g.comentario || '' }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="6" class="tenue">Sin gestiones.</td></tr>
+                }
+              </tbody>
+            </table>
+          }
+          @case ('promesas') {
+            <table class="tabla">
+              <thead><tr><th>Fecha de pago</th><th class="num">Monto</th><th>Lugar</th><th>Razón de mora</th><th>Estatus</th></tr></thead>
+              <tbody>
+                @for (p of promesas(); track p.idPromesa) {
+                  <tr>
+                    <td>{{ fechaCorta(p.fechaPromesa) }}</td>
+                    <td class="num">{{ dinero(p.monto) }}</td>
+                    <td>{{ p.lugarPago || '—' }}</td>
+                    <td>{{ p.razonMora || '—' }}</td>
+                    <td>{{ p.estatus }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="5" class="tenue">Sin promesas.</td></tr>
+                }
+              </tbody>
+            </table>
+          }
+          @case ('agenda') {
+            <table class="tabla">
+              <thead><tr><th>Fecha y hora</th><th>Teléfono</th><th>Asunto</th><th>Estatus</th><th>Gestor</th></tr></thead>
+              <tbody>
+                @for (a of agenda(); track a.idAgenda) {
+                  <tr>
+                    <td class="nowrap">{{ fechaCorta(a.fechaHora) }} {{ a.fechaHora.slice(11, 16) }}</td>
+                    <td>{{ a.telefono ? telefonoBonito(a.telefono) : '—' }}</td>
+                    <td>{{ a.asunto || '—' }}</td>
+                    <td>{{ a.estatus }}</td>
+                    <td>{{ a.empleado || '—' }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="5" class="tenue">Sin llamadas agendadas.</td></tr>
+                }
+              </tbody>
+            </table>
+          }
+          @case ('domicilios') {
+            <table class="tabla">
+              <thead><tr><th>Calle</th><th>Colonia</th><th>C.P.</th><th>Delegación / Estado</th><th>Correo</th></tr></thead>
+              <tbody>
+                @for (d of domicilios(); track d.idDemografico) {
+                  <tr>
+                    <td>{{ d.calle || '—' }}</td>
+                    <td>{{ d.colonia || '—' }}</td>
+                    <td>{{ d.codigoPostal || '—' }}</td>
+                    <td>{{ d.delegacion || '—' }} {{ d.estado || '' }}</td>
+                    <td>{{ d.email || '—' }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="5" class="tenue">Sin domicilios registrados.</td></tr>
+                }
+              </tbody>
+            </table>
+          }
+          @case ('notas') {
+            <table class="tabla">
+              <thead><tr><th>Fecha</th><th>Tipo</th><th>Nota</th><th>Gestor</th></tr></thead>
+              <tbody>
+                @for (n of notas(); track n.idNota) {
+                  <tr>
+                    <td class="nowrap">{{ fechaCorta(n.fechaSeguimiento) }}</td>
+                    <td>{{ n.tipoSeguimiento }}</td>
+                    <td>{{ n.texto || '—' }}</td>
+                    <td>{{ n.empleado || '—' }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="tenue">Sin notas.</td></tr>
+                }
+              </tbody>
+            </table>
+          }
+        }
+      </div>
+    </section>
+  } @else if (!cargandoCuenta()) {
+    <div class="vacio-inicial">
+      <mat-icon aria-hidden="true">manage_search</mat-icon>
+      <h1>Busca una cuenta para empezar</h1>
+      <p class="tenue">Escribe arriba el número de cuenta, el nombre del cliente o un teléfono. Campaña: <strong>{{ campana() }}</strong>.</p>
+    </div>
+  }
 </div>

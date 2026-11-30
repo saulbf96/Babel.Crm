@@ -3,7 +3,8 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
 export interface DatosAviso {
-  tipo: 'exito' | 'error';
+  /** exito = palomita; aviso = falta un dato o información (azul); error = algo falló (rojo). */
+  tipo: 'exito' | 'aviso' | 'error';
   titulo: string;
   mensaje: string;
   duracionMs: number;
@@ -16,7 +17,7 @@ export interface DatosAviso {
   template: `
     <div class="aviso" [class.error]="datos.tipo === 'error'" (click)="cerrar()" role="status">
       <div class="icono">
-        <mat-icon>{{ datos.tipo === 'error' ? 'error' : 'check_circle' }}</mat-icon>
+        <mat-icon>{{ datos.tipo === 'error' ? 'error' : datos.tipo === 'aviso' ? 'info' : 'check_circle' }}</mat-icon>
       </div>
       <div class="texto">
         <h2>{{ datos.titulo }}</h2>

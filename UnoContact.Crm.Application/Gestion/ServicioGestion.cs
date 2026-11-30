@@ -10,6 +10,9 @@ public sealed class ServicioGestion(
     IRepositorioGestion repositorio,
     IUsuarioActual usuario) : IServicioGestion
 {
+    public const decimal MontoMinimoPromesa = 0.5m;
+    public const int DiasMaximosPromesa = 30;
+
     public Task<IReadOnlyList<TipoGestionDto>> ConsultarTiposAsync(CancellationToken cancelacion = default) =>
         repositorio.ConsultarTiposAsync(cancelacion);
 
@@ -51,6 +54,13 @@ public sealed class ServicioGestion(
     {
         ValidarId(idCuenta);
         return repositorio.ConsultarTelefonosAsync(Cartera(), idCuenta, cancelacion);
+    }
+
+    public Task<IReadOnlyList<DatoCampana>> ConsultarDatosCampanaAsync(
+        long idCuenta, CancellationToken cancelacion = default)
+    {
+        ValidarId(idCuenta);
+        return repositorio.ConsultarDatosCampanaAsync(Cartera(), idCuenta, cancelacion);
     }
 
     public Task<ResultadoOperacion> RegistrarTelefonoAsync(
@@ -109,10 +119,14 @@ public sealed class ServicioGestion(
         SolicitudPromesa solicitud, CancellationToken cancelacion = default)
     {
         ValidarId(solicitud.IdCuenta);
-        if (solicitud.Monto <= 0)
-            throw new ArgumentException("El monto de la promesa debe ser mayor a cero.", nameof(solicitud));
-        if (solicitud.FechaPromesa < DateOnly.FromDateTime(DateTime.Today))
+        // Reglas de BABEL (FRM_PROMESAS): monto mínimo 0.50; fecha de hoy a 30 días.
+        if (solicitud.Monto < MontoMinimoPromesa)
+            throw new ArgumentException("El monto de la promesa debe ser de al menos $0.50.", nameof(solicitud));
+        var hoy = DateOnly.FromDateTime(DateTime.Today);
+        if (solicitud.FechaPromesa < hoy)
             throw new ArgumentException("La fecha de promesa no puede ser anterior a hoy.", nameof(solicitud));
+        if (solicitud.FechaPromesa > hoy.AddDays(DiasMaximosPromesa))
+            throw new ArgumentException($"La fecha de promesa no puede pasar de {DiasMaximosPromesa} días.", nameof(solicitud));
 
         var normalizada = solicitud with
         {
@@ -130,6 +144,14 @@ public sealed class ServicioGestion(
         ValidarId(idCuenta);
         return repositorio.ConsultarDemograficosAsync(Cartera(), idCuenta, cancelacion);
     }
+
+    public Task<IReadOnlyList<OpcionGestion>> ConsultarOpcionesAsync(CancellationToken cancelacion = default) =>
+        repositorio.ConsultarOpcionesAsync(Cartera(), cancelacion);
+
+    public Task<ProductividadDia> ConsultarProductividadAsync(CancellationToken cancelacion = default) =>
+        usuario.IdEmpleado > 0
+            ? repositorio.ConsultarProductividadAsync(Cartera(), usuario.IdEmpleado, cancelacion)
+            : Task.FromResult(new ProductividadDia(0, 0, 0, 0, 0, 0));
 
     private byte Cartera()
     {
