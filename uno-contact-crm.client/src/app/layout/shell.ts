@@ -1,5 +1,5 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { Component, DestroyRef, inject } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { InactividadService, MINUTOS_INACTIVIDAD } from '../core/sesion/inactividad';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -37,8 +37,18 @@ export class Shell {
   protected readonly inactividad = inject(InactividadService);
   protected readonly minutosInactividad = MINUTOS_INACTIVIDAD;
 
+  /** Hora actual (reloj normal), se refresca cada segundo. */
+  private readonly ahora = signal(new Date());
+  private static readonly FORMATO_HORA = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit', hour12: true });
+  private static readonly FORMATO_FECHA = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  protected readonly horaActual = () => Shell.FORMATO_HORA.format(this.ahora());
+  protected readonly fechaHoy = () => Shell.FORMATO_FECHA.format(this.ahora());
+
   constructor() {
-    this.inactividad.iniciar(inject(DestroyRef));
+    const destroyRef = inject(DestroyRef);
+    this.inactividad.iniciar(destroyRef);
+    const id = setInterval(() => this.ahora.set(new Date()), 1000);
+    destroyRef.onDestroy(() => clearInterval(id));
   }
 
   protected readonly esMovil = toSignal(

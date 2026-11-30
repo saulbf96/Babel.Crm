@@ -130,6 +130,11 @@ a.submenu {
   background: rgba(255, 255, 255, 0.14);
 }
 
+/* Reloj con la hora actual (a la izquierda del de inactividad) */
+.reloj.hora {
+  margin-right: 8px;
+}
+
 .reloj mat-icon {
   font-size: 18px;
   width: 18px;
