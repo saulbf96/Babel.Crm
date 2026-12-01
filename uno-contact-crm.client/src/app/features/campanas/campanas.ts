@@ -57,7 +57,7 @@ export class Campanas {
   protected readonly campanas = signal<CampanaAdmin[]>([]);
   protected readonly texto = signal('');
   protected readonly estatus = signal<'activas' | 'inactivas' | 'todas'>('activas');
-  protected readonly columnas = ['num', 'nombre', 'layout', 'cuentas', 'personal', 'estatus', 'acciones'];
+  protected readonly columnas = ['num', 'nombre', 'layout', 'resultados', 'cuentas', 'personal', 'estatus', 'acciones'];
 
   protected readonly visibles = computed(() => {
     const palabras = normalizar(this.texto()).split(/\s+/).filter(Boolean);

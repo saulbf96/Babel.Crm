@@ -13,6 +13,7 @@ import {
   SolicitudAgenda,
   SolicitudNegociacion,
   SolicitudNota,
+  TipoReceso,
 } from './herramientas.models';
 
 /** Herramientas de gestión contra /api/herramientas. Cartera y empleado los impone la sesión. */
@@ -38,6 +39,10 @@ export class HerramientasService {
     return firstValueFrom(
       this.http.put<ResultadoOperacion>('/api/herramientas/bloc-nota', { texto }),
     );
+  }
+
+  tiposReceso(): Promise<TipoReceso[]> {
+    return firstValueFrom(this.http.get<TipoReceso[]>('/api/herramientas/tipos-receso'));
   }
 
   recesos(): Promise<RecesoResumen[]> {

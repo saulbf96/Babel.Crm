@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -16,16 +17,19 @@ import {
   ProductividadDia,
   PromesaResumen,
   TelefonoResumen,
+  ReglasCampana,
   TipoGestion,
 } from '../../core/gestion/gestion.models';
 import { GestionService } from '../../core/gestion/gestion.service';
-import { AgendaResumen, NotaResumen } from '../../core/herramientas/herramientas.models';
+import { AgendaResumen, NotaResumen, TipoReceso } from '../../core/herramientas/herramientas.models';
 import { HerramientasService } from '../../core/herramientas/herramientas.service';
+import { RecesoService } from '../../core/herramientas/receso.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { AvisosService } from '../../shared/avisos/avisos.service';
 import {
   Contacto,
-  TIPO_PROMESA,
+  errorPromesa,
+  pidePromesa,
   comentarioAutomatico,
   dinero,
   fechaCorta,
@@ -47,7 +51,7 @@ type Pestana = 'gestiones' | 'promesas' | 'agenda' | 'domicilios' | 'notas';
  */
 @Component({
   selector: 'app-gestion',
-  imports: [FormsModule, MatButtonModule, MatButtonToggleModule, MatIconModule, MatProgressBarModule],
+  imports: [FormsModule, MatButtonModule, MatButtonToggleModule, MatIconModule, MatMenuModule, MatProgressBarModule],
   templateUrl: './gestion.html',
   styleUrl: './gestion.css',
 })
@@ -56,11 +60,16 @@ export class Gestion {
   private readonly herramientas = inject(HerramientasService);
   private readonly sesion = inject(SesionService);
   private readonly avisos = inject(AvisosService);
+  protected readonly recesos = inject(RecesoService);
   private readonly ruta = inject(ActivatedRoute);
 
   protected readonly campana = computed(() => this.sesion.sesion()?.cartera ?? '');
   protected readonly hoy = fechaLocal(new Date());
-  protected readonly maxPromesa = fechaLocal(new Date(Date.now() + 30 * 86_400_000));
+  /** Reglas de la promesa de la campaña (#7); por defecto las de BABEL hasta que carguen. */
+  protected readonly reglas = signal<ReglasCampana>({ promesaDiasMaximo: 30, promesaTopeSaldo: false, montoMinimo: 0.5 });
+  protected readonly maxPromesa = computed(() =>
+    fechaLocal(new Date(Date.now() + this.reglas().promesaDiasMaximo * 86_400_000)),
+  );
   protected readonly dinero = dinero;
   protected readonly fechaCorta = fechaCorta;
   protected readonly telefonoBonito = telefonoBonito;
@@ -116,7 +125,7 @@ export class Gestion {
   protected readonly error = signal('');
 
   protected readonly opciones = computed(() => resultadosPara(this.contacto(), this.tipos()));
-  protected readonly esPromesa = computed(() => this.idTipo() === TIPO_PROMESA);
+  protected readonly esPromesa = computed(() => pidePromesa(this.tipos().find((t) => t.idTipoGestion === this.idTipo())));
   /** Cómo quedará calificado el teléfono al guardar (lo decide el resultado, como BABEL). */
   protected readonly calificacionResultado = computed(
     () => this.tipos().find((t) => t.idTipoGestion === this.idTipo())?.calificacion ?? null,
@@ -152,8 +161,10 @@ export class Gestion {
   protected readonly fuentesIngreso = computed(() => this.opcionesGestion().filter((o) => o.tipo === 'FUENTE_INGRESO'));
   protected readonly productividad = signal<ProductividadDia | null>(null);
 
+
   constructor() {
     const reloj = setInterval(() => {
+      if (this.recesos.activo()) return; // en receso no corren los cronómetros de gestión
       const f = this.fase();
       if (f === 'llamada') this.tLlamada.update((n) => n + 1);
       else if (f === 'escritura') this.tEscritura.update((n) => n + 1);
@@ -168,7 +179,12 @@ export class Gestion {
 
   private async inicializar(): Promise<void> {
     try {
-      const [tipos, opciones] = await Promise.all([this.servicio.tipos(), this.servicio.opciones()]);
+      const [tipos, opciones, reglas] = await Promise.all([
+        this.servicio.tipos(),
+        this.servicio.opciones(),
+        this.servicio.reglas().catch(() => null),
+      ]);
+      if (reglas) this.reglas.set(reglas);
       this.tipos.set(tipos);
       this.opcionesGestion.set(opciones);
       void this.cargarProductividad();
@@ -185,6 +201,15 @@ export class Gestion {
     } catch {
       /* no detiene la pantalla */
     }
+  }
+
+  // ================= Receso (la pantalla de receso la muestra el marco de la app) =================
+  protected iniciarReceso(tipo: TipoReceso): void {
+    if (this.contacto()) {
+      this.avisos.aviso('Guarda o cancela la gestión que estás capturando antes de irte a receso.');
+      return;
+    }
+    this.recesos.pedir(tipo); // pide confirmación: un clic por error no lo inicia
   }
 
   // ================= Búsqueda =================
@@ -343,10 +368,15 @@ export class Gestion {
         return this.error.set(
           `La cuenta ya tiene una promesa activa por ${dinero(activa.monto)} para el ${fechaCorta(activa.fechaPromesa)}. Elige otro resultado (por ejemplo, Sin acuerdo).`,
         );
-      const monto = this.monto() ?? 0;
-      if (monto < 0.5) return this.error.set('Captura el monto de la promesa (mínimo $0.50).');
-      if (!this.fechaPromesa() || this.fechaPromesa() < this.hoy || this.fechaPromesa() > this.maxPromesa)
-        return this.error.set('La fecha de pago debe ser de hoy a 30 días.');
+      const errorP = errorPromesa(
+        this.monto(),
+        this.fechaPromesa(),
+        this.hoy,
+        this.maxPromesa(),
+        this.reglas(),
+        cuenta.saldo ?? null,
+      );
+      if (errorP) return this.error.set(errorP);
       if (!this.razonMora()) return this.error.set('Elige la razón de mora.');
     }
     if (this.proxFecha() && !this.proxHora()) return this.error.set('Captura la hora de la siguiente llamada.');

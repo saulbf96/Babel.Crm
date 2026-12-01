@@ -21,6 +21,11 @@ public sealed class GestionController(IServicioGestion servicio) : ControllerBas
         return Ok(tipos);
     }
 
+    /// <summary>Reglas de la promesa de la campaña activa (días máximos, tope = saldo, monto mínimo).</summary>
+    [HttpGet("reglas")]
+    public async Task<ActionResult<ReglasCampana>> Reglas(CancellationToken cancelacion) =>
+        Ok(await servicio.ConsultarReglasAsync(cancelacion));
+
     /// <summary>Catálogos de la captura: lugar de pago, razón de mora y fuente de ingreso.</summary>
     [HttpGet("opciones")]
     public async Task<ActionResult<IReadOnlyList<OpcionGestion>>> Opciones(CancellationToken cancelacion) =>

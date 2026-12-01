@@ -1,0 +1,256 @@
+.pagina {
+  padding: 24px;
+  max-width: 1000px;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 26px;
+  font-weight: 700;
+  color: #012169;
+}
+
+.subtitulo {
+  margin: 0 0 18px;
+  color: #64748b;
+}
+
+.explicacion {
+  margin: 16px 0 12px;
+  font-size: 14px;
+  color: #475569;
+  max-width: 760px;
+}
+
+.tabla {
+  width: 100%;
+  max-width: 820px;
+  border-collapse: collapse;
+}
+
+.tabla th {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+  padding: 10px 8px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.tabla td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.tabla tr.inactivo .celda {
+  color: #94a3b8;
+}
+
+.tabla tr.nuevo td {
+  border-bottom: none;
+  padding-top: 12px;
+}
+
+.col-num {
+  width: 40px;
+  color: #64748b;
+}
+
+.col-num mat-icon {
+  color: #94a3b8;
+}
+
+.col-min {
+  width: 170px;
+}
+
+.col-activo {
+  width: 70px;
+  text-align: center;
+}
+
+.col-acciones {
+  width: 200px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.celda {
+  width: 100%;
+  max-width: 320px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+  color: #1f2937;
+  background: #ffffff;
+}
+
+.celda:focus {
+  outline: 2px solid rgba(0, 48, 135, 0.35);
+  border-color: transparent;
+}
+
+.celda.numero {
+  width: 80px;
+  margin-right: 6px;
+  text-align: right;
+}
+
+.tenue {
+  color: #64748b;
+  font-size: 13px;
+}
+
+/* Casilla en el azul de la marca (no el azul claro del tema). */
+mat-checkbox {
+  --mat-checkbox-selected-icon-color: #003087;
+  --mat-checkbox-selected-hover-icon-color: #003087;
+  --mat-checkbox-selected-focus-icon-color: #003087;
+  --mat-checkbox-selected-pressed-icon-color: #003087;
+  --mat-checkbox-selected-focus-state-layer-color: #003087;
+  --mat-checkbox-selected-hover-state-layer-color: #003087;
+  --mat-checkbox-selected-pressed-state-layer-color: #003087;
+}
+
+/* Listas de un solo campo: más angostas para que "Activo" quede junto al nombre. */
+.tabla.angosta {
+  max-width: 680px;
+}
+
+.tabla.angosta .celda {
+  max-width: 400px;
+}
+
+/* Eliminar: discreto (gris) hasta que se pasa el mouse; confirmar en rojo suave. */
+.eliminar {
+  color: #94a3b8;
+}
+
+.eliminar:not([disabled]):hover {
+  color: #b42318;
+}
+
+.boton-suave.peligro {
+  --mat-button-filled-container-color: #fdecec;
+  --mat-button-filled-label-text-color: #b42318;
+  --mat-button-filled-state-layer-color: #b42318;
+}
+
+.col-acciones .tenue {
+  margin-right: 4px;
+}
+
+/* "✓ Guardado" discreto junto a la fila recién guardada (se quita solo). */
+.guardado {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 6px;
+  font-size: 13px;
+  color: #1f7a3d;
+}
+
+.guardado mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- Resultados de llamada ---------- */
+.titulo-grupo {
+  margin: 18px 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.tabla.resultados {
+  max-width: 1000px;
+}
+
+.tabla.resultados .celda {
+  max-width: 300px;
+}
+
+.col-sel {
+  width: 210px;
+}
+
+.col-sel select.celda {
+  width: 200px;
+}
+
+.flecha {
+  color: #64748b;
+}
+
+/* Selector "Lista de" y panel de una campaña */
+.selector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #1f2937;
+}
+
+.selector select.celda {
+  width: 460px;
+  max-width: 100%;
+}
+
+.modo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-size: 14px;
+  color: #334155;
+}
+
+.modo .espacio {
+  flex: 1;
+}
+
+.chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  background: #eceff3;
+  color: #475569;
+}
+
+.chip.propia {
+  background: rgba(0, 48, 135, 0.1);
+  color: #012169;
+}
+
+.modo .chip {
+  margin-left: 0;
+}
+
+.col-check {
+  width: 40px;
+}
+
+.reglas {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  color: #1f2937;
+}
+

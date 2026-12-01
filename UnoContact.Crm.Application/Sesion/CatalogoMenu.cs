@@ -52,6 +52,9 @@ public static class CatalogoMenu
         // Campañas y su layout de carga (30/11/2026): sustituye el alta de campañas que hacía el programador en la base.
         // Sin perfil base: solo ROOT y a quien se le dé el permiso (crear campañas es delicado).
         new("campanas", "Campañas", "campaign", "/administracion/campanas", [], "Administración"),
+        // Configuración general en pestañas (01/12/2026): tipos de receso y, después, otros catálogos.
+        // Sin perfil base: solo ROOT y a quien se le dé el permiso.
+        new("configuracion", "Configuración", "settings", "/administracion/configuracion", [], "Administración"),
         new("carga-asignaciones", "Carga de asignaciones", "upload_file", "/administracion/carga-asignaciones", [Perfil.Administrador], "Administración"),
         new("usuarios", "Usuarios", "manage_accounts", "/administracion/usuarios", [Perfil.Administrador], "Administración"),
     ];

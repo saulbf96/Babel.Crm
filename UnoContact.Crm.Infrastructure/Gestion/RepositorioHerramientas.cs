@@ -121,7 +121,18 @@ public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : 
                 LeerTextoNulo(r, "TipoReceso"),
                 Convert.ToDateTime(r["Inicio"]),
                 LeerFechaNulo(r, "Fin"),
-                LeerEnteroNulo(r, "Minutos")),
+                LeerEnteroNulo(r, "Minutos"),
+                LeerEnteroNulo(r, "MinutosMaximo")),
+            cancelacion);
+
+    public Task<IReadOnlyList<TipoRecesoDto>> ConsultarTiposRecesoAsync(CancellationToken cancelacion = default) =>
+        ejecutor.ConsultarAsync(
+            Base + "USP_CONSULTA_TIPOS_RECESO",
+            [],
+            r => new TipoRecesoDto(
+                Convert.ToByte(r["IdTipoReceso"]),
+                Convert.ToString(r["Nombre"]) ?? string.Empty,
+                Convert.ToInt32(r["MinutosMaximo"])),
             cancelacion);
 
     // --------------------------- Agendar llamada ----------------------------

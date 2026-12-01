@@ -137,3 +137,10 @@ h1 {
   gap: 8px;
   margin-top: 14px;
 }
+
+/* #7: columna Resultados (lista propia resaltada en azul suave; general en gris como "Sin layout"). */
+.chip.propia {
+  background: rgba(0, 48, 135, 0.1);
+  color: #012169;
+}
+

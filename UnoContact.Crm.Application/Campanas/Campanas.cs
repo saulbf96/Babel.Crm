@@ -39,7 +39,10 @@ public sealed record CampanaAdmin(
     DateTime? FechaLayout,
     int Campos,
     int Cuentas,
-    int Empleados);
+    int Empleados,
+    bool ResultadosPropios = false,
+    int ResultadosEnLista = 0,
+    int PromesaDiasMaximo = 30);
 
 /// <summary>
 /// Alta o edición de campaña: solo el nombre (decisión del usuario 30/11/2026). Su cliente y su

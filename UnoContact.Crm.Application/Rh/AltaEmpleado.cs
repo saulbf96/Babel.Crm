@@ -57,7 +57,7 @@ public sealed record AltaRegistrada(
     bool AplicaHorario,
     bool Activo);
 
-/// <summary>Edición de empleado (NUEVO: BABEL nunca tuvo pantalla para editar).</summary>
+/// <summary>Edición de empleado NUEVO: BABEL nunca tuvo pantalla para editar.</summary>
 public sealed record SolicitudEdicionEmpleado(
     [Required(ErrorMessage = "Ingresa el nombre del empleado.")]
     [StringLength(100, ErrorMessage = "El nombre no puede pasar de 100 caracteres.")]

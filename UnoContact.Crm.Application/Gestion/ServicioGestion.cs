@@ -14,7 +14,12 @@ public sealed class ServicioGestion(
     public const int DiasMaximosPromesa = 30;
 
     public Task<IReadOnlyList<TipoGestionDto>> ConsultarTiposAsync(CancellationToken cancelacion = default) =>
-        repositorio.ConsultarTiposAsync(cancelacion);
+        repositorio.ConsultarTiposAsync(Cartera(), cancelacion);
+
+    /// <summary>Reglas de la promesa de la campaña activa (por defecto las de BABEL: 0.50 y 30 días).</summary>
+    public async Task<ReglasCampana> ConsultarReglasAsync(CancellationToken cancelacion = default) =>
+        await repositorio.ConsultarReglasAsync(Cartera(), cancelacion)
+        ?? new ReglasCampana(DiasMaximosPromesa, false, MontoMinimoPromesa);
 
     public Task<IReadOnlyList<CuentaResumen>> ConsultarCuentasAsync(
         string? texto, CancellationToken cancelacion = default) =>
@@ -115,18 +120,20 @@ public sealed class ServicioGestion(
         return repositorio.ConsultarPromesasAsync(Cartera(), idCuenta, cancelacion);
     }
 
-    public Task<ResultadoOperacion> RegistrarPromesaAsync(
+    public async Task<ResultadoOperacion> RegistrarPromesaAsync(
         SolicitudPromesa solicitud, CancellationToken cancelacion = default)
     {
         ValidarId(solicitud.IdCuenta);
+        var reglas = await ConsultarReglasAsync(cancelacion);
         // Reglas de BABEL (FRM_PROMESAS): monto mínimo 0.50; fecha de hoy a 30 días.
         if (solicitud.Monto < MontoMinimoPromesa)
             throw new ArgumentException("El monto de la promesa debe ser de al menos $0.50.", nameof(solicitud));
         var hoy = DateOnly.FromDateTime(DateTime.Today);
         if (solicitud.FechaPromesa < hoy)
             throw new ArgumentException("La fecha de promesa no puede ser anterior a hoy.", nameof(solicitud));
-        if (solicitud.FechaPromesa > hoy.AddDays(DiasMaximosPromesa))
-            throw new ArgumentException($"La fecha de promesa no puede pasar de {DiasMaximosPromesa} días.", nameof(solicitud));
+        // Días máximos de la campaña (#7); el tope = saldo lo valida la base, que tiene el saldo.
+        if (solicitud.FechaPromesa > hoy.AddDays(reglas.PromesaDiasMaximo))
+            throw new ArgumentException($"La fecha de promesa no puede pasar de {reglas.PromesaDiasMaximo} días.", nameof(solicitud));
 
         var normalizada = solicitud with
         {
@@ -135,7 +142,7 @@ public sealed class ServicioGestion(
             RazonMora = Normalizar(solicitud.RazonMora),
             Notas = Normalizar(solicitud.Notas),
         };
-        return repositorio.RegistrarPromesaAsync(normalizada, Cartera(), usuario.Usuario, cancelacion);
+        return await repositorio.RegistrarPromesaAsync(normalizada, Cartera(), usuario.Usuario, cancelacion);
     }
 
     public Task<IReadOnlyList<DemograficoResumen>> ConsultarDemograficosAsync(

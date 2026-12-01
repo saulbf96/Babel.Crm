@@ -37,6 +37,22 @@
       <span class="reloj" [class.activo]="fase() === 'escritura'">Escritura <strong>{{ mmss(tEscritura()) }}</strong></span>
       <span class="reloj" [class.alerta]="fase() === 'muerto' && tMuerto() >= 60">Sin gestionar <strong>{{ mmss(tMuerto()) }}</strong></span>
     </div>
+    <button
+      mat-stroked-button
+      type="button"
+      class="boton-receso"
+      [matMenuTriggerFor]="menuReceso"
+      [disabled]="!recesos.tipos().length"
+    >
+      <mat-icon>free_breakfast</mat-icon> Receso
+    </button>
+    <mat-menu #menuReceso="matMenu">
+      @for (t of recesos.tipos(); track t.idTipoReceso) {
+        <button mat-menu-item type="button" (click)="iniciarReceso(t)">
+          {{ t.nombre }} <span class="tenue">· {{ t.minutosMaximo }} min</span>
+        </button>
+      }
+    </mat-menu>
     @if (productividad(); as p) {
       <div class="productividad" aria-label="Tu productividad de hoy">
         Hoy: <strong>{{ p.gestiones }}</strong> gestiones · <strong>{{ p.contactos }}</strong> contactos ·
@@ -212,7 +228,7 @@
                 <input type="number" min="0.5" step="0.01" placeholder="$0.00" [ngModel]="monto()" (ngModelChange)="monto.set($event)" />
               </label>
               <label class="campo">Fecha de pago
-                <input type="date" [min]="hoy" [max]="maxPromesa" [ngModel]="fechaPromesa()" (ngModelChange)="fechaPromesa.set($event)" />
+                <input type="date" [min]="hoy" [max]="maxPromesa()" [ngModel]="fechaPromesa()" (ngModelChange)="fechaPromesa.set($event)" />
               </label>
               <label class="campo">Dónde va a pagar
                 <select [ngModel]="lugar()" (ngModelChange)="lugar.set($event)">

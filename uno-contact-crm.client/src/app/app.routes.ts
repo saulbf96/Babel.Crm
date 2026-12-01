@@ -146,6 +146,13 @@ export const routes: Routes = [
         title: 'Campañas · UNO Contact',
       },
       {
+        path: 'administracion/configuracion',
+        canMatch: [permisoGuard('configuracion')],
+        loadComponent: () =>
+          import('./features/configuracion/configuracion').then((m) => m.Configuracion),
+        title: 'Configuración · UNO Contact',
+      },
+      {
         path: 'administracion/carga-asignaciones',
         canMatch: [permisoGuard('carga-asignaciones')],
         loadComponent: () =>
