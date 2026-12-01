@@ -62,6 +62,8 @@ public static class DependencyInjection
         services.AddScoped<IRepositorioCarteras, RepositorioCarteras>();
         services.AddScoped<IRepositorioCargas, RepositorioCargas>();
         services.AddScoped<IRepositorioCampanas, RepositorioCampanas>();
+        services.AddScoped<IRepositorioResultadosCampana, RepositorioResultadosCampana>();
+        services.AddScoped<UnoContact.Crm.Application.Configuracion.IRepositorioConfiguracion, Configuracion.RepositorioConfiguracion>();
         services.AddSingleton<ILectorArchivoTabular, LectorArchivoTabular>();
         services.AddScoped<IRepositorioGestion, RepositorioGestion>();
         services.AddScoped<IRepositorioHerramientas, RepositorioHerramientas>();

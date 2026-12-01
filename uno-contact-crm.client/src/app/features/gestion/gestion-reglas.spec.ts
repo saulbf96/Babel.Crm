@@ -1,4 +1,4 @@
-import { comentarioAutomatico, nombreBonito, resultadosPara, telefonoBonito, valorDato } from './gestion-reglas';
+import { errorPromesa, pidePromesa, comentarioAutomatico, nombreBonito, resultadosPara, telefonoBonito, valorDato } from './gestion-reglas';
 
 const tipos = [
   { idTipoGestion: 1, nombre: 'CONTACTO CON TITULAR', contacto: 'TITULAR' as const, orden: 4 },
@@ -33,3 +33,25 @@ describe('Gestión: reglas de la pantalla única', () => {
     expect(nombreBonito('NÚMERO EQUIVOCADO')).toBe('Número equivocado');
   });
 });
+
+describe('reglas de la promesa por campaña (#7)', () => {
+  const reglas = { promesaDiasMaximo: 5, promesaTopeSaldo: true, montoMinimo: 0.5 };
+
+  it('lo que pide promesa lo decide la configuración, no el número del resultado', () => {
+    expect(pidePromesa({ accion: 'PROMESA' })).toBe(true);
+    expect(pidePromesa({ accion: 'COMENTARIO' })).toBe(false);
+    expect(pidePromesa(undefined)).toBe(false);
+  });
+
+  it('respeta días máximos y tope de saldo de la campaña', () => {
+    expect(errorPromesa(100, '2026-12-03', '2026-12-01', '2026-12-06', reglas, 500)).toBeNull();
+    expect(errorPromesa(100, '2026-12-10', '2026-12-01', '2026-12-06', reglas, 500)).toBe('La fecha de pago debe ser de hoy a 5 días.');
+    expect(errorPromesa(900, '2026-12-03', '2026-12-01', '2026-12-06', reglas, 500)).toContain('no puede ser mayor al saldo');
+    expect(errorPromesa(0.1, '2026-12-03', '2026-12-01', '2026-12-06', reglas, 500)).toContain('mínimo $0.50');
+  });
+
+  it('sin tope de saldo deja prometer más del saldo', () => {
+    expect(errorPromesa(900, '2026-12-03', '2026-12-01', '2026-12-06', { ...reglas, promesaTopeSaldo: false }, 500)).toBeNull();
+  });
+});
+

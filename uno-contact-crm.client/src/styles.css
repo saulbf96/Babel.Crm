@@ -59,3 +59,11 @@ input.mayusculas::placeholder {
 .mat-drawer.menu .mat-drawer-inner-container::-webkit-scrollbar-thumb:hover {
   background-color: rgba(1, 33, 105, 0.4);
 }
+
+/* Botón de acción en tono suave (azul de la marca claro), para acciones dentro de tablas y formularios.
+   El azul lleno del tema se reserva para la acción principal de la pantalla. */
+.mat-mdc-unelevated-button.boton-suave {
+  --mat-button-filled-container-color: rgba(0, 48, 135, 0.1);
+  --mat-button-filled-label-text-color: #012169;
+  --mat-button-filled-state-layer-color: #003087;
+}

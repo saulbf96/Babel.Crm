@@ -6,7 +6,28 @@ export type Contacto = 'titular' | 'tercero' | 'no';
 const GRUPO: Record<Contacto, 'TITULAR' | 'TERCERO' | 'NO'> = { titular: 'TITULAR', tercero: 'TERCERO', no: 'NO' };
 
 /** Tipo que abre los campos de promesa. */
-export const TIPO_PROMESA = 2;
+/** ¿El resultado pide capturar la promesa? (#7: lo decide la configuración, ya no el número 2). */
+export function pidePromesa(tipo: { accion?: string } | null | undefined): boolean {
+  return tipo?.accion === 'PROMESA';
+}
+
+/** Error de la promesa según las reglas de la campaña (null = está bien). */
+export function errorPromesa(
+  monto: number | null,
+  fecha: string,
+  hoy: string,
+  maxFecha: string,
+  reglas: { promesaDiasMaximo: number; promesaTopeSaldo: boolean; montoMinimo: number },
+  saldo: number | null,
+): string | null {
+  const m = monto ?? 0;
+  if (m < reglas.montoMinimo) return `Captura el monto de la promesa (mínimo $${reglas.montoMinimo.toFixed(2)}).`;
+  if (reglas.promesaTopeSaldo && saldo !== null && m > saldo)
+    return `En esta campaña la promesa no puede ser mayor al saldo (${dinero(saldo)}).`;
+  if (!fecha || fecha < hoy || fecha > maxFecha)
+    return `La fecha de pago debe ser de hoy a ${reglas.promesaDiasMaximo} día${reglas.promesaDiasMaximo === 1 ? '' : 's'}.`;
+  return null;
+}
 
 /**
  * Resultados ("¿Qué pasó?") del grupo elegido, en su orden. Vienen de la base (cat.TipoGestion.Contacto/Orden,

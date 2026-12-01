@@ -1,7 +1,7 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { InactividadService, MINUTOS_INACTIVIDAD } from '../core/sesion/inactividad';
+import { InactividadService, MINUTOS_INACTIVIDAD, formatoReloj } from '../core/sesion/inactividad';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,6 +12,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter, map } from 'rxjs';
 import { agruparMenu, grupoDeRuta, guardarAbiertos, leerAbiertos } from './menu-grupos';
 import { SesionService } from '../core/sesion/sesion.service';
+import { RecesoService } from '../core/herramientas/receso.service';
 
 /** Estructura principal: barra superior y menú lateral según los perfiles del usuario. */
 @Component({
@@ -36,6 +37,8 @@ export class Shell {
 
   /** Reloj de inactividad: corre de 30:00 hacia abajo y se reinicia con cualquier actividad. */
   protected readonly inactividad = inject(InactividadService);
+  protected readonly receso = inject(RecesoService);
+  protected readonly formatoReloj = formatoReloj;
   protected readonly minutosInactividad = MINUTOS_INACTIVIDAD;
 
   /** Hora actual (reloj normal), se refresca cada segundo. */
@@ -50,6 +53,8 @@ export class Shell {
     this.inactividad.iniciar(destroyRef);
     const id = setInterval(() => this.ahora.set(new Date()), 1000);
     destroyRef.onDestroy(() => clearInterval(id));
+    // Solo quien gestiona tiene recesos (ROOT no es empleado). Si quedó uno abierto, se vuelve a mostrar.
+    if (!this.sesion.esRoot() && this.sesion.menu().some((o) => o.clave === 'gestion-nueva')) void this.receso.cargar();
   }
 
   // ---------- Menú con grupos que se abren y cierran (30/11/2026) ----------
@@ -100,6 +105,9 @@ export class Shell {
   );
 
   protected async salir(): Promise<void> {
+    // Cerrar sesión NO termina el receso: sigue contando en el servidor y al volver a entrar
+    // reaparece con el tiempo completo (si no, salir y entrar borraba el tiempo fuera).
+    this.receso.olvidar();
     this.inactividad.detener();
     await this.sesion.cerrarSesion();
     await this.router.navigateByUrl('/acceso');

@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
+  ReglasCampana,
   CuentaDetalle,
   CuentaResumen,
   DemograficoResumen,
@@ -26,6 +27,11 @@ export class GestionService {
 
   tipos(): Promise<TipoGestion[]> {
     return firstValueFrom(this.http.get<TipoGestion[]>('/api/gestion/tipos'));
+  }
+
+  /** Reglas de la promesa de la campaña activa (días máximos, tope = saldo, monto mínimo). */
+  reglas(): Promise<ReglasCampana> {
+    return firstValueFrom(this.http.get<ReglasCampana>('/api/gestion/reglas'));
   }
 
   consultarCuentas(texto?: string): Promise<CuentaResumen[]> {

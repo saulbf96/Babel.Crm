@@ -80,6 +80,11 @@ export class InactividadService {
     }
   }
 
+  /** Cuenta como actividad (p. ej. durante un receso, para que la comida no cierre la sesión). */
+  mantenerViva(): void {
+    this.registrarActividad();
+  }
+
   private registrarActividad(): void {
     const ahora = Date.now();
     if (ahora - this.ultimoGuardado < 1000) return; // como mucho una escritura por segundo

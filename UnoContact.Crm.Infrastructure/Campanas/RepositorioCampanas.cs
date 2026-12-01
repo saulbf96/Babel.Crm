@@ -25,7 +25,10 @@ public sealed class RepositorioCampanas(IEjecutorProcedimientos ejecutor) : IRep
                 FechaLayout: r["FechaLayout"] is DBNull ? null : Convert.ToDateTime(r["FechaLayout"]),
                 Campos: Convert.ToInt32(r["Campos"]),
                 Cuentas: Convert.ToInt32(r["Cuentas"]),
-                Empleados: Convert.ToInt32(r["Empleados"])),
+                Empleados: Convert.ToInt32(r["Empleados"]),
+                ResultadosPropios: Convert.ToBoolean(r["ResultadosPropios"]),
+                ResultadosEnLista: Convert.ToInt32(r["ResultadosEnLista"]),
+                PromesaDiasMaximo: Convert.ToInt32(r["PromesaDiasMaximo"])),
             cancelacion);
 
     public async Task<ResultadoCampana> GuardarAsync(

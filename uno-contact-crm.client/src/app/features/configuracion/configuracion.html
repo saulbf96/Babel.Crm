@@ -1,0 +1,141 @@
+<section class="pagina">
+  <header>
+    <h1>Configuración</h1>
+    <p class="subtitulo">Ajusta las opciones que ven los gestores en la pantalla de Nueva gestión: los resultados de la llamada, los recesos que pueden tomar y las listas que llenan al registrar una promesa de pago.</p>
+  </header>
+
+  <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false" mat-align-tabs="start">
+    <!-- ============ Resultados de llamada (lista general, #7) ============ -->
+    <mat-tab label="Resultados de llamada">
+      <ng-template matTabContent>
+        <app-resultados-generales />
+      </ng-template>
+    </mat-tab>
+
+    <!-- ============ Recesos ============ -->
+    <mat-tab label="Recesos">
+      <p class="explicacion">Los recesos que puede tomar el gestor y cuántos minutos tiene cada uno.</p>
+
+      @if (cargando()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th class="col-num">#</th>
+            <th>Receso</th>
+            <th class="col-min">Minutos permitidos</th>
+            <th class="col-activo">Activo</th>
+            <th class="col-acciones"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (f of recesos(); track f.id; let i = $index) {
+            <tr [class.inactivo]="!f.activo">
+              <td class="col-num">{{ i + 1 }}</td>
+              <td>
+                <input
+                  class="celda"
+                  [(ngModel)]="f.nombre"
+                  maxlength="50"
+                  aria-label="Nombre del receso"
+                  (blur)="guardarSiCambio(f)"
+                  (keyup.enter)="$any($event.target).blur()"
+                  (keyup.escape)="deshacer(f)"
+                />
+              </td>
+              <td class="col-min">
+                <input
+                  class="celda numero"
+                  type="number"
+                  min="1"
+                  max="240"
+                  [(ngModel)]="f.minutos"
+                  aria-label="Minutos permitidos"
+                  (blur)="guardarSiCambio(f)"
+                  (keyup.enter)="$any($event.target).blur()"
+                  (keyup.escape)="deshacer(f)"
+                />
+                <span class="tenue">min</span>
+              </td>
+              <td class="col-activo">
+                <mat-checkbox [ngModel]="f.activo" (ngModelChange)="cambiarActivo(f, $event)" [aria-label]="'Activo ' + f.nombre" />
+              </td>
+              <td class="col-acciones">
+                @if (confirmarEliminar() === f.id) {
+                  <span class="tenue">¿Eliminar?</span>
+                  <button mat-button type="button" (click)="confirmarEliminar.set(null)">No</button>
+                  <button mat-flat-button class="boton-suave peligro" type="button" (click)="eliminar(f)">Sí, eliminar</button>
+                } @else {
+                  @if (guardadoReciente() === f.id) {
+                    <span class="guardado"><mat-icon>check</mat-icon> Guardado</span>
+                  }
+                  <button
+                    mat-icon-button
+                    class="eliminar"
+                    type="button"
+                    matTooltip="Eliminar"
+                    (click)="confirmarEliminar.set(f.id)"
+                    [attr.aria-label]="'Eliminar ' + f.nombre"
+                  >
+                    <mat-icon>delete_outline</mat-icon>
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+          <!-- Agregar -->
+          <tr class="nuevo">
+            <td class="col-num"><mat-icon>add</mat-icon></td>
+            <td>
+              <input class="celda" [(ngModel)]="nuevoNombre" maxlength="50" placeholder="Nuevo receso, p. ej. Junta" aria-label="Nombre del nuevo receso" (keyup.enter)="agregar()" />
+            </td>
+            <td class="col-min">
+              <input class="celda numero" type="number" min="1" max="240" [(ngModel)]="nuevoMinutos" placeholder="15" aria-label="Minutos del nuevo receso" (keyup.enter)="agregar()" />
+              <span class="tenue">min</span>
+            </td>
+            <td></td>
+            <td class="col-acciones">
+              <button mat-stroked-button type="button" (click)="agregar()" [disabled]="guardando() || !nuevoNombre.trim() || !nuevoMinutos">
+                Agregar
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </mat-tab>
+
+    <!-- ============ Listas de la promesa de pago (en BABEL eran texto libre) ============ -->
+    <mat-tab label="Lugares de pago">
+      <ng-template matTabContent>
+        <app-lista-opciones
+          tipo="LUGAR_PAGO"
+          titulo="Lugar de pago"
+          ejemplo="Pago en OXXO"
+          explicacion="Dónde va a pagar el cliente."
+        />
+      </ng-template>
+    </mat-tab>
+    <mat-tab label="Razones de mora">
+      <ng-template matTabContent>
+        <app-lista-opciones
+          tipo="RAZON_MORA"
+          titulo="Razón de mora"
+          ejemplo="Cambio de trabajo"
+          explicacion="Por qué se atrasó el cliente."
+        />
+      </ng-template>
+    </mat-tab>
+    <mat-tab label="Fuentes de ingreso">
+      <ng-template matTabContent>
+        <app-lista-opciones
+          tipo="FUENTE_INGRESO"
+          titulo="Fuente de ingreso"
+          ejemplo="Remesas"
+          explicacion="De qué vive el cliente."
+        />
+      </ng-template>
+    </mat-tab>
+  </mat-tab-group>
+</section>

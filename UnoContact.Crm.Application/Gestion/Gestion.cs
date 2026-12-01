@@ -67,7 +67,11 @@ public sealed record TipoGestionDto(
     string? Contacto = null,
     short? Orden = null,
     byte? IdCalificacion = null,
-    string? Calificacion = null);
+    string? Calificacion = null,
+    string Accion = "COMENTARIO");
+
+/// <summary>Reglas de la promesa de la campaña (#7). DiasMaximo 30 si no se configuró.</summary>
+public sealed record ReglasCampana(int PromesaDiasMaximo, bool PromesaTopeSaldo, decimal MontoMinimo);
 
 public sealed record GestionResumen(
     long IdGestion,
@@ -153,7 +157,10 @@ public sealed record ResultadoOperacion(long Id, string Mensaje);
 
 public interface IRepositorioGestion
 {
-    Task<IReadOnlyList<TipoGestionDto>> ConsultarTiposAsync(CancellationToken cancelacion = default);
+    /// <summary>Resultados que ve la campaña (su lista propia o la general).</summary>
+    Task<IReadOnlyList<TipoGestionDto>> ConsultarTiposAsync(byte idCartera, CancellationToken cancelacion = default);
+
+    Task<ReglasCampana?> ConsultarReglasAsync(byte idCartera, CancellationToken cancelacion = default);
 
     Task<IReadOnlyList<CuentaResumen>> ConsultarCuentasAsync(
         byte idCartera, string? texto, CancellationToken cancelacion = default);
@@ -200,6 +207,8 @@ public interface IRepositorioGestion
 public interface IServicioGestion
 {
     Task<IReadOnlyList<TipoGestionDto>> ConsultarTiposAsync(CancellationToken cancelacion = default);
+
+    Task<ReglasCampana> ConsultarReglasAsync(CancellationToken cancelacion = default);
 
     Task<IReadOnlyList<CuentaResumen>> ConsultarCuentasAsync(
         string? texto, CancellationToken cancelacion = default);
