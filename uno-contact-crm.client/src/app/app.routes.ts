@@ -24,8 +24,10 @@ export const routes: Routes = [
       { path: 'inicio', component: Inicio, title: 'Inicio · UNO Contact' },
 
       // --- Menú Gestión (4 submenús del legacy) ---
+      // La dirección vieja /asesor manda a la nueva (con su ?id= si traía cuenta).
+      { path: 'asesor', redirectTo: 'gestion/nueva' },
       {
-        path: 'asesor',
+        path: 'gestion/nueva',
         canMatch: [permisoGuard('gestion-nueva')],
         loadComponent: () =>
           import('./features/gestion/gestion').then((m) => m.Gestion),

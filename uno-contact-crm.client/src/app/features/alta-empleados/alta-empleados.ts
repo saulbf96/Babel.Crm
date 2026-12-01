@@ -25,8 +25,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { AvisosService } from '../../shared/avisos/avisos.service';
 import { CredencialesDialogo } from '../../shared/credenciales/credenciales-dialogo';
 import { MatDialog } from '@angular/material/dialog';
-import { PermisosEditor } from '../../shared/permisos-editor/permisos-editor';
-import { OpcionPermiso, PermisosService } from '../../core/permisos/permisos.service';
+import { PerfilOpcion, PermisosService } from '../../core/permisos/permisos.service';
 import { EJEMPLOS_NOMBRE, normalizarNombre, soloLetras } from '../../core/empleados/nombre';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatTableModule } from '@angular/material/table';
@@ -64,7 +63,6 @@ function aTexto(iso: string): string {
     ReactiveFormsModule,
     MatButtonModule,
     MatCheckboxModule,
-    PermisosEditor,
     MatTableModule,
     MatPaginatorModule,
     MatTooltipModule,
@@ -104,6 +102,8 @@ export class AltaEmpleados {
     carteras: [[] as number[], [Validators.required]],
     carteraPrincipal: [0],
     idPuesto: [0, [Validators.min(1)]],
+    // Perfil de acceso (qué puede hacer en el sistema). -1 = sin elegir; 0 = sin acceso.
+    idPerfil: [-1, [Validators.min(0)]],
     idSexo: [0, [Validators.min(1)]],
     // Horario por defecto (como la contraseña temporal): 08:00 a 14:30; el admin lo ajusta si hace falta.
     // Vacías las dos = no aplica horario.
@@ -213,26 +213,9 @@ export class AltaEmpleados {
     }
   }
 
-  // ---------- Permisos (solo administradores / ROOT) ----------
+  // ---------- Perfil de acceso: sus permisos son los del perfil (Configuración → Perfiles) ----------
   private readonly permisosService = inject(PermisosService);
-  protected readonly puedeDarPermisos = this.sesion.puedeAdministrarPermisos();
-  protected readonly esRoot = this.sesion.esRoot();
-  protected readonly permisosQuePuedoDar = this.sesion.permisosQuePuedeDar();
-  protected readonly opcionesPermiso = signal<OpcionPermiso[]>([]);
-  protected readonly permisos = signal<string[]>([]);
-
-  /** Al elegir el puesto, las casillas se marcan con lo que le toca. */
-  private async permisosDelPuesto(idPuesto: number): Promise<void> {
-    if (!this.puedeDarPermisos || !idPuesto) {
-      this.permisos.set([]);
-      return;
-    }
-    try {
-      this.permisos.set(await this.permisosService.delPuesto(idPuesto));
-    } catch {
-      this.permisos.set([]);
-    }
-  }
+  protected readonly perfiles = signal<PerfilOpcion[]>([]);
 
 
   /**
@@ -292,10 +275,7 @@ export class AltaEmpleados {
       if (!ids?.includes(principal.value)) principal.setValue(ids?.[0] ?? 0);
     });
     this.formulario.controls.noAplicaHorario.valueChanges.subscribe((sin) => this.alternarHoras(!!sin));
-    if (this.puedeDarPermisos) {
-      void this.permisosService.catalogo().then((o) => this.opcionesPermiso.set(o)).catch(() => undefined);
-    }
-    this.formulario.controls.idPuesto.valueChanges.subscribe((id) => void this.permisosDelPuesto(id));
+    void this.permisosService.perfiles().then((p) => this.perfiles.set(p)).catch(() => undefined);
     this.formulario.valueChanges.subscribe((v) =>
       this.horario.set({ entrada: v.horaEntrada ?? '', salida: v.horaSalida ?? '', noAplica: !!v.noAplicaHorario }),
     );
@@ -328,7 +308,7 @@ export class AltaEmpleados {
         horaEntrada: aServidor(valores.horaEntrada),
         horaSalida: aServidor(valores.horaSalida),
         aplicaHorario: this.estadoHorario().aplica,
-        permisos: this.puedeDarPermisos && valores.idPuesto ? this.permisos() : undefined,
+        idPerfil: valores.idPerfil > 0 ? valores.idPerfil : null,
         carteras: valores.carteras,
         carteraPrincipal: valores.carteraPrincipal || null,
         nombre: normalizarNombre(valores.nombre),
@@ -402,6 +382,7 @@ export class AltaEmpleados {
     this.alternarHoras(false);
     this.formulario.reset({
       idPuesto: 0,
+      idPerfil: -1,
       idSexo: 0,
       horaEntrada: HORA_ENTRADA_DEFECTO,
       horaSalida: HORA_SALIDA_DEFECTO,

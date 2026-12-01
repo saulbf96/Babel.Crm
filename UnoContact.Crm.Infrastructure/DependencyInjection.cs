@@ -31,7 +31,6 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuracion)
     {
         services.Configure<OpcionesBaseDatos>(configuracion.GetSection(OpcionesBaseDatos.Seccion));
-        services.Configure<MapeoPerfiles>(configuracion.GetSection(MapeoPerfiles.Seccion));
 
         // La cadena de conexión NO va en appsettings: user-secrets en desarrollo y
         // variables de entorno del servidor en IIS.
@@ -62,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<IRepositorioCarteras, RepositorioCarteras>();
         services.AddScoped<IRepositorioCargas, RepositorioCargas>();
         services.AddScoped<IRepositorioCampanas, RepositorioCampanas>();
+        services.AddScoped<UnoContact.Crm.Application.Acceso.IRepositorioPerfiles, Seguridad.RepositorioPerfiles>();
         services.AddScoped<IRepositorioResultadosCampana, RepositorioResultadosCampana>();
         services.AddScoped<UnoContact.Crm.Application.Configuracion.IRepositorioConfiguracion, Configuracion.RepositorioConfiguracion>();
         services.AddSingleton<ILectorArchivoTabular, LectorArchivoTabular>();

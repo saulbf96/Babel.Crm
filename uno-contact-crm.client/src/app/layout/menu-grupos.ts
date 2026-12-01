@@ -49,3 +49,86 @@ export function guardarAbiertos(almacen: Pick<Storage, 'setItem'> | null, abiert
     /* modo privado o sin espacio: no pasa nada, solo no se recuerda */
   }
 }
+
+// ---------------- Opciones que se juntan en una sola (01/12/2026) ----------------
+// Menos opciones en el menú: cada grupo es UNA opción y dentro hay pestañas. Los permisos no cambian
+// (siguen siendo uno por pantalla); solo salen las pestañas que el perfil permite.
+export interface PestanaFusion {
+  clave: string;
+  titulo: string;
+}
+
+export interface Fusion {
+  titulo: string;
+  icono: string;
+  pestanas: PestanaFusion[];
+}
+
+export const FUSIONES: Fusion[] = [
+  {
+    titulo: 'Empleados',
+    icono: 'badge',
+    pestanas: [
+      { clave: 'empleados', titulo: 'Consulta' },
+      { clave: 'alta-empleados', titulo: 'Alta' },
+      { clave: 'bajas', titulo: 'Bajas' },
+    ],
+  },
+  {
+    titulo: 'Carteras',
+    icono: 'assignment_ind',
+    pestanas: [
+      { clave: 'asignar-personal', titulo: 'Asignación de cartera' },
+      { clave: 'cambiar-cartera', titulo: 'Cambio de cartera' },
+    ],
+  },
+  {
+    titulo: 'Campañas',
+    icono: 'campaign',
+    pestanas: [
+      { clave: 'campanas', titulo: 'Campañas' },
+      { clave: 'carga-asignaciones', titulo: 'Carga de asignaciones' },
+    ],
+  },
+];
+
+/** Junta en una sola opción las pantallas de cada fusión que el usuario tenga (en el lugar de la primera). */
+export function fusionarMenu(opciones: OpcionMenu[], fusiones: Fusion[] = FUSIONES): OpcionMenu[] {
+  const resultado = [...opciones];
+  for (const f of fusiones) {
+    const claves = f.pestanas.map((p) => p.clave);
+    const presentes = claves.map((c) => resultado.find((o) => o.clave === c)).filter((o): o is OpcionMenu => !!o);
+    if (presentes.length === 0) continue;
+    const i = resultado.indexOf(presentes[0]);
+    const junta: OpcionMenu = {
+      clave: `grupo:${f.titulo}`,
+      titulo: f.titulo,
+      icono: f.icono,
+      ruta: presentes[0].ruta,
+      grupo: presentes[0].grupo,
+      rutas: presentes.map((o) => o.ruta),
+    };
+    resultado.splice(i, 1, junta);
+    for (const o of presentes.slice(1)) resultado.splice(resultado.indexOf(o), 1);
+  }
+  return resultado;
+}
+
+/** Pestañas a mostrar arriba de la pantalla actual (null si no es parte de una fusión o solo tiene una). */
+export function pestanasDeRuta(
+  opciones: OpcionMenu[],
+  url: string,
+  fusiones: Fusion[] = FUSIONES,
+): { titulo: string; ruta: string }[] | null {
+  const ruta = url.split(/[?#]/)[0];
+  for (const f of fusiones) {
+    const disponibles = f.pestanas
+      .map((p) => ({ p, o: opciones.find((o) => o.clave === p.clave) }))
+      .filter((x): x is { p: PestanaFusion; o: OpcionMenu } => !!x.o);
+    if (disponibles.some((x) => ruta === x.o.ruta || ruta.startsWith(x.o.ruta + '/'))) {
+      return disponibles.length > 1 ? disponibles.map((x) => ({ titulo: x.p.titulo, ruta: x.o.ruta })) : null;
+    }
+  }
+  return null;
+}
+

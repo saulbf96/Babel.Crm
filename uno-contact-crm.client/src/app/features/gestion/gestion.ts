@@ -17,8 +17,10 @@ import {
   ProductividadDia,
   PromesaResumen,
   TelefonoResumen,
+  GestionAjena,
   ReglasCampana,
   TipoGestion,
+  UsoCuenta,
 } from '../../core/gestion/gestion.models';
 import { GestionService } from '../../core/gestion/gestion.service';
 import { AgendaResumen, NotaResumen, TipoReceso } from '../../core/herramientas/herramientas.models';
@@ -29,6 +31,9 @@ import { AvisosService } from '../../shared/avisos/avisos.service';
 import {
   Contacto,
   errorPromesa,
+  textoConflicto,
+  textoGestionadaHoy,
+  textoEnUso,
   pidePromesa,
   comentarioAutomatico,
   dinero,
@@ -170,9 +175,13 @@ export class Gestion {
       else if (f === 'escritura') this.tEscritura.update((n) => n + 1);
       else this.tMuerto.update((n) => n + 1);
     }, 1000);
+    // Latido cada minuto: "la sigo teniendo abierta" y quién más la tiene (01/12/2026).
+    const latido = setInterval(() => void this.latir(), 60_000);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(reloj);
+      clearInterval(latido);
       clearTimeout(this.busquedaPendiente);
+      if (this.idAbierta) void this.servicio.liberar(this.idAbierta).catch(() => undefined);
     });
     void this.inicializar();
   }
@@ -247,8 +256,78 @@ export class Gestion {
     await this.abrir(c.idCuenta);
   }
 
+  // ================= Cuenta en uso / gestiones de otros (01/12/2026) =================
+  /** Otros gestores con esta cuenta abierta ahora mismo. */
+  protected readonly enUsoPor = signal<UsoCuenta[]>([]);
+  protected readonly textoEnUso = computed(() => textoEnUso(this.enUsoPor()));
+  /** "Ya se gestionó hoy…" (se permite otra gestión; solo se avisa). '' = no. */
+  protected readonly textoGestionadaHoy = computed(() => textoGestionadaHoy(this.gestiones(), this.hoy));
+  /** Gestiones de otros mientras yo la tenía abierta (se muestra antes de guardar). */
+  protected readonly conflicto = signal<GestionAjena[] | null>(null);
+  protected readonly textoConflicto = computed(() => textoConflicto(this.conflicto() ?? []));
+  /** Cuenta abierta y desde cuándo (hora del SERVIDOR, para comparar con las gestiones de otros). */
+  private idAbierta: number | null = null;
+  /** Tras guardar se vuelve a abrir la cuenta: ahí no se repite el aviso de "ya se gestionó hoy". */
+  private reabriendoTrasGuardar = false;
+  private abiertaDesde: string | null = null;
+
+  /** Marca "la tengo abierta", guarda desde cuándo y avisa si alguien más la tiene. */
+  private async marcarPresencia(idCuenta: number, avisar: boolean): Promise<void> {
+    try {
+      const p = await this.servicio.presencia(idCuenta, null);
+      this.idAbierta = idCuenta;
+      this.abiertaDesde = p.ahora;
+      this.enUsoPor.set(p.abierta);
+      if (avisar && p.abierta.length) this.avisos.aviso(textoEnUso(p.abierta), 7000, 'Cuenta en uso');
+    } catch {
+      /* si falla, la pantalla sigue funcionando; solo no hay aviso */
+    }
+  }
+
+  private async latir(): Promise<void> {
+    if (!this.idAbierta) return;
+    try {
+      this.enUsoPor.set((await this.servicio.presencia(this.idAbierta, null)).abierta);
+    } catch {
+      /* sin red: el siguiente latido lo intenta otra vez */
+    }
+  }
+
+  /** "Ver lo nuevo": recarga la cuenta SIN borrar lo que estás capturando. */
+  protected async verLoNuevo(): Promise<void> {
+    const cuenta = this.cuenta();
+    if (!cuenta) return;
+    this.conflicto.set(null);
+    await this.cargarDatos(cuenta.idCuenta);
+    await this.marcarPresencia(cuenta.idCuenta, false);
+  }
+
+  protected guardarDeTodosModos(): void {
+    this.conflicto.set(null);
+    void this.guardar(true);
+  }
+
   // ================= Cuenta =================
   private async abrir(idCuenta: number): Promise<void> {
+    if (this.idAbierta && this.idAbierta !== idCuenta) {
+      void this.servicio.liberar(this.idAbierta).catch(() => undefined);
+      this.idAbierta = null;
+      this.enUsoPor.set([]);
+    }
+    this.conflicto.set(null);
+    if (await this.cargarDatos(idCuenta)) {
+      this.limpiarCaptura();
+      this.tMuerto.set(0);
+      // Si ya se gestionó hoy, se avisa al abrir (se permite gestionarla otra vez).
+      const hoy = this.textoGestionadaHoy();
+      if (hoy && !this.reabriendoTrasGuardar) this.avisos.aviso(hoy, 7000, 'Ya se gestionó hoy');
+      this.reabriendoTrasGuardar = false;
+      await this.marcarPresencia(idCuenta, true);
+    }
+  }
+
+  /** Carga los datos de la cuenta (sin tocar la captura). true = se pudo. */
+  private async cargarDatos(idCuenta: number): Promise<boolean> {
     this.cargandoCuenta.set(true);
     try {
       const [cuenta, datos, telefonos, gestiones, promesas, domicilios] = await Promise.all([
@@ -265,13 +344,13 @@ export class Gestion {
       this.gestiones.set(gestiones);
       this.promesas.set(promesas);
       this.domicilios.set(domicilios);
-      this.limpiarCaptura();
-      this.tMuerto.set(0);
       // Agenda y notas no detienen la pantalla si fallan (son de Herramientas).
       this.herramientas.agenda(idCuenta).then((a) => this.agenda.set(a)).catch(() => this.agenda.set([]));
       this.herramientas.notas(idCuenta).then((n) => this.notas.set(n)).catch(() => this.notas.set([]));
+      return true;
     } catch (e) {
       this.avisos.error(this.mensaje(e, 'No se pudo abrir la cuenta.'));
+      return false;
     } finally {
       this.cargandoCuenta.set(false);
     }
@@ -355,7 +434,8 @@ export class Gestion {
     this.tEscritura.set(0);
   }
 
-  protected async guardar(): Promise<void> {
+  /** @param confirmado true = ya vio que otros la gestionaron y decidió guardar de todos modos. */
+  protected async guardar(confirmado = false): Promise<void> {
     const cuenta = this.cuenta();
     if (!cuenta || this.guardando()) return;
     const tel = this.telefonoElegido();
@@ -380,6 +460,21 @@ export class Gestion {
       if (!this.razonMora()) return this.error.set('Elige la razón de mora.');
     }
     if (this.proxFecha() && !this.proxHora()) return this.error.set('Captura la hora de la siguiente llamada.');
+
+    // Justo antes de guardar: ¿alguien más la gestionó mientras yo la tenía abierta?
+    if (!confirmado && this.idAbierta === cuenta.idCuenta && this.abiertaDesde) {
+      try {
+        const p = await this.servicio.presencia(cuenta.idCuenta, this.abiertaDesde);
+        this.enUsoPor.set(p.abierta);
+        if (p.gestionesDesde.length) {
+          this.conflicto.set(p.gestionesDesde);
+          return;
+        }
+      } catch {
+        /* si no se pudo revisar, se guarda normal (la promesa duplicada la sigue bloqueando el servidor) */
+      }
+    }
+    this.conflicto.set(null);
 
     this.guardando.set(true);
     this.error.set('');
@@ -416,6 +511,7 @@ export class Gestion {
       }
       void this.cargarProductividad();
       this.avisos.exito('Gestión guardada.', 2500);
+      this.reabriendoTrasGuardar = true;
       await this.abrir(cuenta.idCuenta);
     } catch (e) {
       this.avisos.error(this.mensaje(e, 'No se pudo guardar la gestión.'));

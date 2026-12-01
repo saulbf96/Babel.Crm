@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
+  PresenciaCuenta,
   ReglasCampana,
   CuentaDetalle,
   CuentaResumen,
@@ -58,6 +59,16 @@ export class GestionService {
   }
 
   /** Productividad de hoy del gestor de la sesión. */
+  /** "La tengo abierta" (latido) + quién más la tiene + qué gestionaron otros desde `desde` (hora del servidor). */
+  presencia(idCuenta: number, desde: string | null): Promise<PresenciaCuenta> {
+    return firstValueFrom(this.http.post<PresenciaCuenta>(`/api/gestion/cuentas/${idCuenta}/presencia`, { desde }));
+  }
+
+  /** Al cambiar de cuenta o salir de la pantalla. */
+  liberar(idCuenta: number): Promise<unknown> {
+    return firstValueFrom(this.http.delete(`/api/gestion/cuentas/${idCuenta}/presencia`));
+  }
+
   productividad(): Promise<ProductividadDia> {
     return firstValueFrom(this.http.get<ProductividadDia>('/api/gestion/productividad'));
   }

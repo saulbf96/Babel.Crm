@@ -67,3 +67,42 @@ input.mayusculas::placeholder {
   --mat-button-filled-label-text-color: #012169;
   --mat-button-filled-state-layer-color: #003087;
 }
+
+/* Título de cada pantalla: UNO solo estilo en todo el sistema (01/12/2026).
+   Azul marino de la marca, como "Bajas de personal" (decisión del usuario). */
+.encabezado > h1,
+.pagina > header > h1,
+.pagina > h1 {
+  margin: 0 0 4px;
+  font-size: 26px;
+  font-weight: 700;
+  color: #012169;
+}
+
+/* Espacio entre el menú/pestañas y el título: IGUAL en todas las pantallas (como "Bajas de personal").
+   Todas empiezan en el mismo borde izquierdo que las pestañas de arriba. */
+main.contenido .pagina {
+  padding: 24px 0 0;
+}
+
+main.contenido .encabezado {
+  padding-top: 24px;
+}
+
+/* Tablas sobre el contenido blanco (01/12/2026): borde 1px #E3E7ED, esquinas de 8px y encabezado #F6F8FB.
+   Aplica a las tablas de Material (mat-table) y a las propias (.tabla) dentro del área de contenido. */
+main.contenido table.mat-mdc-table,
+main.contenido table.tabla {
+  border: 1px solid #e3e7ed;
+  border-radius: 8px;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  background-color: #ffffff;
+}
+
+main.contenido table.mat-mdc-table .mat-mdc-header-row,
+main.contenido table.mat-mdc-table .mat-mdc-header-cell,
+main.contenido table.tabla thead th {
+  background-color: #f6f8fb;
+}

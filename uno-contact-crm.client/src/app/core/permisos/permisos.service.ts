@@ -18,6 +18,15 @@ export interface PermisosEmpleado {
   puedeEditar: boolean;
   motivo: string | null;
   permisos: string[];
+  /** Perfil de acceso actual (null = sin perfil). */
+  idPerfil: number | null;
+}
+
+/** Perfil de acceso que se puede elegir en el alta/edición. */
+export interface PerfilOpcion {
+  idPerfil: number;
+  nombre: string;
+  descripcion: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -29,9 +38,14 @@ export class PermisosService {
     return (this.catalogoCache ??= firstValueFrom(this.http.get<OpcionPermiso[]>('/api/permisos/catalogo')));
   }
 
-  /** Permisos que le tocan a un puesto (para marcar las casillas al elegirlo). */
-  delPuesto(idPuesto: number): Promise<string[]> {
-    return firstValueFrom(this.http.get<string[]>(`/api/permisos/puesto/${idPuesto}`));
+  /** Perfiles activos (qué puede hacer cada persona en el sistema). */
+  perfiles(): Promise<PerfilOpcion[]> {
+    return firstValueFrom(this.http.get<PerfilOpcion[]>('/api/permisos/perfiles'));
+  }
+
+  /** Permisos que trae un perfil (para marcar las casillas al elegirlo). */
+  delPerfil(idPerfil: number): Promise<string[]> {
+    return firstValueFrom(this.http.get<string[]>(`/api/permisos/perfil/${idPerfil}`));
   }
 
   deEmpleado(idEmpleado: number): Promise<PermisosEmpleado> {

@@ -1,6 +1,4 @@
 using UnoContact.Crm.Application.Acceso;
-using UnoContact.Crm.Domain.Seguridad;
-using Microsoft.Extensions.Options;
 
 namespace UnoContact.Crm.UnitTests;
 
@@ -14,11 +12,12 @@ public sealed class ServicioAccesoTests
     private readonly IntentosFalsos _intentos = new();
 
     private readonly RelojFijo _reloj = new(new TimeOnly(10, 0));
+    private readonly PerfilesFalsos _perfiles = new();
 
     private ServicioAcceso CrearServicio() => new(
         _repositorio,
         _intentos,
-        Options.Create(new MapeoPerfiles { Asesor = [14], Supervisor = [17], Administrador = [1] }),
+        _perfiles,
         _reloj);
 
     // ---------- Horario de acceso (08:00 a 14:30, 10 min de tolerancia) ----------
@@ -98,7 +97,8 @@ public sealed class ServicioAccesoTests
         var resultado = await CrearServicio().IniciarSesionAsync(Solicitud());
 
         Assert.True(resultado.Exitoso);
-        Assert.Equal([Perfil.Asesor], resultado.Perfiles);
+        Assert.Equal(["Gestor"], resultado.Perfiles);
+        Assert.Contains("gestion-nueva", resultado.Permisos!);
         Assert.Equal("PRUEBA", _repositorio.UltimoUsuario); // se envía en mayúsculas, como BABEL
     }
 
@@ -169,9 +169,10 @@ public sealed class ServicioAccesoTests
     }
 
     [Fact]
-    public async Task Puesto_sin_perfil_no_entra()
+    public async Task Usuario_sin_perfil_no_entra()
     {
-        _repositorio.Usuario = UsuarioPrueba with { IdPuesto = 99 };
+        _repositorio.Usuario = UsuarioPrueba;
+        _perfiles.Base = new PermisosBase(null, new HashSet<string>());
 
         var resultado = await CrearServicio().IniciarSesionAsync(Solicitud());
 
@@ -256,5 +257,18 @@ public sealed class ServicioAccesoTests
         public int RegistrarFallo(string usuario) => _fallos[usuario] = _fallos.GetValueOrDefault(usuario) + 1;
 
         public void Reiniciar(string usuario) => _fallos.Remove(usuario);
+    }
+
+    /// <summary>Perfil del usuario en la base: por defecto "Gestor" con Nueva gestión.</summary>
+    private sealed class PerfilesFalsos : IRepositorioPerfiles
+    {
+        public PermisosBase Base { get; set; } = new("Gestor", new HashSet<string> { "inicio", "gestion-nueva" });
+
+        public Task<PermisosBase> DeUsuarioAsync(int idUsuario, CancellationToken cancelacion = default) => Task.FromResult(Base);
+        public Task<IReadOnlySet<string>> DePerfilAsync(byte idPerfil, CancellationToken cancelacion = default) => Task.FromResult(Base.Permisos);
+        public Task<IReadOnlyList<PerfilAdmin>> ConsultarAsync(CancellationToken cancelacion = default) => Task.FromResult<IReadOnlyList<PerfilAdmin>>([]);
+        public Task<byte> GuardarAsync(byte? idPerfil, string nombre, string? descripcion, bool activo, string usuario, CancellationToken cancelacion = default) => Task.FromResult((byte)1);
+        public Task GuardarPermisosAsync(byte idPerfil, string claves, string usuario, CancellationToken cancelacion = default) => Task.CompletedTask;
+        public Task EliminarAsync(byte idPerfil, string usuario, CancellationToken cancelacion = default) => Task.CompletedTask;
     }
 }

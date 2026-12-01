@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -8,28 +9,22 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ConfiguracionService, OpcionGestionAdmin, TipoLista } from '../../core/configuracion/configuracion.service';
 import { AvisosService } from '../../shared/avisos/avisos.service';
-import { errorAntesDeGuardar, fusionarFilas } from './configuracion-reglas';
+import { errorAntesDeGuardar } from './configuracion-reglas';
 
-interface FilaOpcion {
-  id: number;
+interface Edicion {
+  id: number | null; // null = nueva
   nombre: string;
   activo: boolean;
-  usos: number;
-  guardado: OpcionGestionAdmin;
-}
-
-function aFila(o: OpcionGestionAdmin): FilaOpcion {
-  return { id: o.idOpcion, nombre: o.nombre, activo: o.activo, usos: o.usos, guardado: o };
 }
 
 /**
- * Una pestaña de Configuración para una lista de la captura de promesa (lugares de pago,
- * razones de mora, fuentes de ingreso). Se guarda sola: la casilla Activo al marcarla, y el
- * nombre al salir del campo o con Enter (Esc regresa a como estaba). Sin botones Guardar/Deshacer.
+ * Una pestaña de Configuración para una lista de la promesa de pago (lugares de pago, razones de mora,
+ * fuentes de ingreso). Patrón de Configuración: lista de solo lectura + Nuevo / Editar con Guardar +
+ * Eliminar con confirmación + avisos (nada se guarda solo).
  */
 @Component({
   selector: 'app-lista-opciones',
-  imports: [FormsModule, MatButtonModule, MatIconModule, MatCheckboxModule, MatProgressBarModule, MatTooltipModule],
+  imports: [FormsModule, MatButtonModule, MatIconModule, MatCheckboxModule, MatProgressBarModule, MatTooltipModule, NgTemplateOutlet],
   templateUrl: './lista-opciones.html',
   styleUrl: './configuracion.css',
 })
@@ -44,15 +39,9 @@ export class ListaOpciones implements OnInit {
 
   protected readonly cargando = signal(true);
   protected readonly guardando = signal(false);
-  protected readonly filas = signal<FilaOpcion[]>([]);
+  protected readonly lista = signal<OpcionGestionAdmin[]>([]);
+  protected readonly edicion = signal<Edicion | null>(null);
   protected readonly confirmarEliminar = signal<number | null>(null);
-  /** Fila que se acaba de guardar (muestra "✓ Guardado" un momento). */
-  protected readonly guardadoReciente = signal<number | null>(null);
-  protected nuevoNombre = '';
-
-  /** Los guardados van en fila, uno tras otro (clic rápido en varias casillas no se pisa). */
-  private cola: Promise<unknown> = Promise.resolve();
-  private temporizador?: ReturnType<typeof setTimeout>;
 
   ngOnInit(): void {
     void this.cargar();
@@ -61,7 +50,7 @@ export class ListaOpciones implements OnInit {
   private async cargar(): Promise<void> {
     this.cargando.set(true);
     try {
-      this.filas.set((await this.servicio.opciones(this.tipo())).map(aFila));
+      this.lista.set(await this.servicio.opciones(this.tipo()));
     } catch (e) {
       this.avisos.error(this.mensaje(e, 'No se pudo cargar la lista.'));
     } finally {
@@ -69,104 +58,51 @@ export class ListaOpciones implements OnInit {
     }
   }
 
-  protected cambiado(f: FilaOpcion): boolean {
-    return f.nombre.trim() !== f.guardado.nombre || f.activo !== f.guardado.activo;
+  protected nuevo(): void {
+    this.confirmarEliminar.set(null);
+    this.edicion.set({ id: null, nombre: '', activo: true });
   }
 
-  /** Esc: regresa la fila a lo guardado. */
-  protected deshacer(f: FilaOpcion): void {
-    this.filas.update((l) => l.map((x) => (x.id === f.id ? aFila(x.guardado) : x)));
+  protected editar(o: OpcionGestionAdmin): void {
+    this.confirmarEliminar.set(null);
+    this.edicion.set({ id: o.idOpcion, nombre: o.nombre, activo: o.activo });
   }
 
-  protected cambiarActivo(f: FilaOpcion, activo: boolean): void {
-    f.activo = activo;
-    this.guardarSiCambio(f);
+  protected cancelar(): void {
+    this.edicion.set(null);
   }
 
-  /** Se llama al salir del campo, con Enter o al marcar la casilla. */
-  protected guardarSiCambio(f: FilaOpcion): void {
-    const id = f.id;
-    this.encolar(async () => {
-      const fila = this.filas().find((x) => x.id === id);
-      if (!fila || !this.cambiado(fila)) return;
-      const error = errorAntesDeGuardar(
-        fila.nombre,
-        id,
-        this.filas().map((x) => ({ id: x.id, nombreGuardado: x.guardado.nombre })),
-        'de la opción',
-      );
-      if (error) {
-        this.avisos.aviso(error);
-        this.deshacer(fila);
-        return;
-      }
-      try {
-        this.aplicar(await this.servicio.guardarOpcion({ idOpcion: id, tipo: this.tipo(), nombre: fila.nombre, activo: fila.activo }), id);
-        this.marcarGuardado(id);
-      } catch (e) {
-        this.avisos.error(this.mensaje(e, 'No se pudo guardar.'));
-        this.deshacer(fila);
-      }
-    });
-  }
-
-  protected eliminar(f: FilaOpcion): void {
-    const id = f.id;
-    this.encolar(async () => {
-      try {
-        this.aplicar(await this.servicio.eliminarOpcion(this.tipo(), id), id);
-        this.avisos.exito('Opción eliminada.');
-      } catch (e) {
-        this.avisos.error(this.mensaje(e, 'No se pudo eliminar.'));
-      } finally {
-        this.confirmarEliminar.set(null);
-      }
-    });
-  }
-
-  protected agregar(): void {
-    const nombre = this.nuevoNombre;
-    const error = errorAntesDeGuardar(
-      nombre,
-      null,
-      this.filas().map((x) => ({ id: x.id, nombreGuardado: x.guardado.nombre })),
-      'de la opción',
-    );
-    if (error) {
-      this.avisos.aviso(error);
-      return;
+  protected async guardar(): Promise<void> {
+    const e = this.edicion();
+    if (!e || this.guardando()) return;
+    const error = errorAntesDeGuardar(e.nombre, e.id, this.lista().map((o) => ({ id: o.idOpcion, nombreGuardado: o.nombre })), 'de la opción');
+    if (error) return this.avisos.aviso(error);
+    const nombre = e.nombre.trim();
+    this.guardando.set(true);
+    try {
+      this.lista.set(await this.servicio.guardarOpcion({ idOpcion: e.id, tipo: this.tipo(), nombre, activo: e.activo }));
+      this.edicion.set(null);
+      this.avisos.exito(e.id === null ? `"${nombre}" agregado a ${this.titulo().toLowerCase()}.` : `"${nombre}" actualizado.`);
+    } catch (err) {
+      this.avisos.error(this.mensaje(err, 'No se pudo guardar.'));
+    } finally {
+      this.guardando.set(false);
     }
-    this.encolar(async () => {
-      try {
-        this.aplicar(await this.servicio.guardarOpcion({ idOpcion: null, tipo: this.tipo(), nombre, activo: true }), null);
-        this.nuevoNombre = '';
-        this.avisos.exito('Opción agregada.');
-      } catch (e) {
-        this.avisos.error(this.mensaje(e, 'No se pudo agregar.'));
-      }
-    });
   }
 
-  /** Solo la fila guardada/eliminada toma lo del servidor; las demás conservan lo que se está editando. */
-  private aplicar(lista: OpcionGestionAdmin[], idGuardado: number | null): void {
-    this.filas.update((actuales) => fusionarFilas(actuales, lista.map(aFila), (x) => this.cambiado(x), idGuardado));
-  }
-
-  private encolar(trabajo: () => Promise<void>): void {
-    this.cola = this.cola.then(async () => {
-      this.guardando.set(true);
-      try {
-        await trabajo();
-      } finally {
-        this.guardando.set(false);
-      }
-    });
-  }
-
-  private marcarGuardado(id: number): void {
-    this.guardadoReciente.set(id);
-    clearTimeout(this.temporizador);
-    this.temporizador = setTimeout(() => this.guardadoReciente.set(null), 2000);
+  protected async eliminar(o: OpcionGestionAdmin): Promise<void> {
+    if (this.guardando()) return;
+    this.guardando.set(true);
+    try {
+      this.lista.set(await this.servicio.eliminarOpcion(this.tipo(), o.idOpcion));
+      if (this.edicion()?.id === o.idOpcion) this.edicion.set(null);
+      this.avisos.exito(`"${o.nombre}" eliminado.`);
+    } catch (e) {
+      this.avisos.error(this.mensaje(e, 'No se pudo eliminar.'));
+    } finally {
+      this.confirmarEliminar.set(null);
+      this.guardando.set(false);
+    }
   }
 
   private mensaje(e: unknown, porDefecto: string): string {

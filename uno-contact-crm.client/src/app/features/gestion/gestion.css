@@ -664,3 +664,102 @@
 .boton-receso mat-icon {
   margin-right: 4px;
 }
+
+/* ---------- Cuenta en uso / gestionada por otro (01/12/2026) ---------- */
+.en-uso {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #fff7e6;
+  color: #7a4b00;
+  font-size: 13px;
+}
+
+.en-uso mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.conflicto {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 12px 14px;
+  border: 1px solid #f5c26b;
+  border-radius: 8px;
+  background: #fff7e6;
+  color: #5c3a00;
+  font-size: 14px;
+}
+
+.conflicto > mat-icon {
+  color: #b45309;
+  flex: none;
+}
+
+.conflicto-botones {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* Ya se gestionó hoy: informativo (azul suave), se permite gestionar otra vez. */
+.en-uso.gestionada-hoy {
+  background: rgba(0, 48, 135, 0.06);
+  color: #012169;
+}
+
+/* ---------- Franjas de aviso entre el buscador y la cuenta, a todo lo ancho ---------- */
+.aviso-franja {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.aviso-franja mat-icon {
+  flex: none;
+}
+
+/* Ya se gestionó hoy: azul que parpadea suave para llamar la atención. */
+.aviso-franja.gestionada-hoy {
+  border: 1px solid rgba(0, 48, 135, 0.25);
+  color: #012169;
+  animation: parpadeo-azul 1.6s ease-in-out infinite;
+}
+
+@keyframes parpadeo-azul {
+  0%,
+  100% {
+    background-color: rgba(0, 48, 135, 0.06);
+  }
+  50% {
+    background-color: rgba(0, 48, 135, 0.22);
+  }
+}
+
+/* Cuenta en uso por otro: ámbar, fijo. */
+.aviso-franja.en-uso {
+  border: 1px solid #f5c26b;
+  background: #fff7e6;
+  color: #7a4b00;
+}
+
+/* Quien tiene "reducir movimiento" en su equipo: sin parpadeo, solo el azul. */
+@media (prefers-reduced-motion: reduce) {
+  .aviso-franja.gestionada-hoy {
+    animation: none;
+    background-color: rgba(0, 48, 135, 0.12);
+  }
+}
+

@@ -1,6 +1,7 @@
 import { AvisosService } from '../../shared/avisos/avisos.service';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { CerrarVentana } from '../../shared/cerrar-ventana/cerrar-ventana';
 import { Component, DestroyRef, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatPaginatorModule } from '@angular/material/paginator';
@@ -50,6 +51,7 @@ function hoy(): string {
 @Component({
   selector: 'app-bajas',
   imports: [
+    CerrarVentana,
     DatePipe,
     DecimalPipe,
     ReactiveFormsModule,

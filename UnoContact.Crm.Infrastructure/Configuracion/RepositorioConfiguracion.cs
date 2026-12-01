@@ -113,6 +113,37 @@ public sealed class RepositorioConfiguracion(IEjecutorProcedimientos ejecutor) :
                 Convert.ToString(r["Tipo"]) ?? string.Empty),
             cancelacion);
 
+    // ---------------- Puestos ----------------
+    public Task<IReadOnlyList<PuestoAdmin>> ConsultarPuestosAsync(CancellationToken cancelacion = default) =>
+        ejecutor.ConsultarAsync(
+            "BABEL_UNIFICADA.rh.USP_CONSULTA_PUESTOS_ADMIN",
+            [],
+            r => new PuestoAdmin(
+                Convert.ToByte(r["IdPuesto"]),
+                Convert.ToString(r["Nombre"]) ?? string.Empty,
+                Convert.ToBoolean(r["Activo"]),
+                Convert.ToInt32(r["Empleados"])),
+            cancelacion);
+
+    public Task GuardarPuestoAsync(byte? idPuesto, string nombre, bool activo, string usuario, CancellationToken cancelacion = default) =>
+        ejecutor.ConsultarAsync(
+            "BABEL_UNIFICADA.rh.USP_GUARDA_PUESTO",
+            [
+                new ParametroSp("IdPuesto", idPuesto, DbType.Byte),
+                new ParametroSp("Nombre", nombre, DbType.AnsiString, 100),
+                new ParametroSp("Activo", activo, DbType.Boolean),
+                new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
+            ],
+            r => Convert.ToInt64(r.GetValue(0)),
+            cancelacion);
+
+    public Task EliminarPuestoAsync(byte idPuesto, string usuario, CancellationToken cancelacion = default) =>
+        ejecutor.ConsultarAsync(
+            "BABEL_UNIFICADA.rh.USP_ELIMINA_PUESTO",
+            [new ParametroSp("IdPuesto", idPuesto, DbType.Byte), new ParametroSp("Usuario", usuario, DbType.AnsiString, 50)],
+            r => Convert.ToInt64(r.GetValue(0)),
+            cancelacion);
+
     public async Task<long> GuardarTipoRecesoAsync(
         byte? idTipoReceso, string nombre, int minutosMaximo, bool activo, CancellationToken cancelacion = default)
     {

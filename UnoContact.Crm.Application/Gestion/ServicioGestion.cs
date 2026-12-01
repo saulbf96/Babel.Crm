@@ -155,6 +155,20 @@ public sealed class ServicioGestion(
     public Task<IReadOnlyList<OpcionGestion>> ConsultarOpcionesAsync(CancellationToken cancelacion = default) =>
         repositorio.ConsultarOpcionesAsync(Cartera(), cancelacion);
 
+    public Task<PresenciaCuenta> PresenciaAsync(long idCuenta, DateTime? desde, CancellationToken cancelacion = default)
+    {
+        ValidarId(idCuenta);
+        // Sin empleado (p. ej. ROOT) solo consulta: no aparece como "tiene abierta la cuenta".
+        var idEmpleado = usuario.IdEmpleado > 0 ? usuario.IdEmpleado : (int?)null;
+        return repositorio.PresenciaAsync(Cartera(), idCuenta, idEmpleado, usuario.Usuario, desde, cancelacion);
+    }
+
+    public Task LiberarAsync(long idCuenta, CancellationToken cancelacion = default)
+    {
+        ValidarId(idCuenta);
+        return usuario.IdEmpleado > 0 ? repositorio.LiberarAsync(idCuenta, usuario.IdEmpleado, cancelacion) : Task.CompletedTask;
+    }
+
     public Task<ProductividadDia> ConsultarProductividadAsync(CancellationToken cancelacion = default) =>
         usuario.IdEmpleado > 0
             ? repositorio.ConsultarProductividadAsync(Cartera(), usuario.IdEmpleado, cancelacion)

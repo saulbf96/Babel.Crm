@@ -1,4 +1,4 @@
-import { errorPromesa, pidePromesa, comentarioAutomatico, nombreBonito, resultadosPara, telefonoBonito, valorDato } from './gestion-reglas';
+import { textoGestionadaHoy, horaDe, textoConflicto, textoEnUso, errorPromesa, pidePromesa, comentarioAutomatico, nombreBonito, resultadosPara, telefonoBonito, valorDato } from './gestion-reglas';
 
 const tipos = [
   { idTipoGestion: 1, nombre: 'CONTACTO CON TITULAR', contacto: 'TITULAR' as const, orden: 4 },
@@ -52,6 +52,59 @@ describe('reglas de la promesa por campaña (#7)', () => {
 
   it('sin tope de saldo deja prometer más del saldo', () => {
     expect(errorPromesa(900, '2026-12-03', '2026-12-01', '2026-12-06', { ...reglas, promesaTopeSaldo: false }, 500)).toBeNull();
+  });
+});
+
+describe('cuenta en uso y gestiones de otros (01/12/2026)', () => {
+  it('toma la hora tal cual la manda el servidor', () => {
+    expect(horaDe('2026-12-01T10:05:33.1234567')).toBe('10:05');
+    expect(horaDe('2026-12-01 09:07:00')).toBe('09:07');
+    expect(horaDe(null)).toBe('');
+  });
+
+  it('avisa quién más tiene abierta la cuenta', () => {
+    expect(textoEnUso([])).toBe('');
+    expect(textoEnUso([{ usuario: 'JPEREZ', desde: '2026-12-01T10:02:00' }])).toBe(
+      'JPEREZ (desde las 10:02) tiene abierta esta cuenta. Pónganse de acuerdo para no gestionarla dos veces.',
+    );
+    expect(textoEnUso([
+      { usuario: 'JPEREZ', desde: '2026-12-01T10:02:00' },
+      { usuario: 'MLOPEZ', desde: '2026-12-01T10:04:00' },
+    ])).toContain('tienen abierta');
+  });
+
+  it('dice quién la gestionó, a qué hora y qué resultado', () => {
+    expect(textoConflicto([])).toBe('');
+    expect(textoConflicto([{ usuario: 'JPEREZ', fecha: '2026-12-01T10:05:00', resultado: 'PROMESA DE PAGO' }])).toBe(
+      'Mientras tenías abierta esta cuenta la gestionaron: JPEREZ a las 10:05 (Promesa de pago).',
+    );
+  });
+});
+
+describe('ya se gestionó hoy (se permite otra gestión, con aviso)', () => {
+  const g = (fechaInicio: string, tipoGestion: string, empleado: string | null) => ({ fechaInicio, tipoGestion, empleado });
+
+  it('sin gestiones de hoy no hay aviso (las de ayer no cuentan)', () => {
+    expect(textoGestionadaHoy([], '2026-12-01')).toBe('');
+    expect(textoGestionadaHoy([g('2026-11-30T18:00:00', 'NO CONTESTA', 'JPEREZ')], '2026-12-01')).toBe('');
+  });
+
+  it('dice cuántas veces y cuál fue la última, con hora y quién', () => {
+    const t = textoGestionadaHoy(
+      [
+        g('2026-12-01T09:10:00', 'NO CONTESTA', 'MLOPEZ'),
+        g('2026-12-01T10:05:00', 'PROMESA DE PAGO', 'JPEREZ'),
+        g('2026-11-30T18:00:00', 'SIN ACUERDO', 'JPEREZ'),
+      ],
+      '2026-12-01',
+    );
+    expect(t).toBe(
+      'Esta cuenta ya se gestionó hoy 2 veces. La última a las 10:05 por JPEREZ: Promesa de pago. Puedes gestionarla otra vez si el cliente cambió de opinión.',
+    );
+  });
+
+  it('una sola vez y sin nombre de quién', () => {
+    expect(textoGestionadaHoy([g('2026-12-01T08:00:00', 'NO CONTESTA', null)], '2026-12-01')).toContain('hoy 1 vez. La última a las 08:00: No contesta.');
   });
 });
 

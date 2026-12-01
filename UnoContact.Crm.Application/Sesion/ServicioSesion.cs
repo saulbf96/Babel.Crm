@@ -27,11 +27,9 @@ public sealed class ServicioSesion(IUsuarioActual usuario) : IServicioSesion
 {
     public SesionDto ObtenerSesion()
     {
-        // El menú sale de los permisos (puesto + ajustes); sin permisos en la cookie, del perfil.
+        // El menú sale de los permisos (perfil + ajustes) que van en la cookie.
         var permisos = usuario.Permisos;
-        var opciones = permisos.Count > 0
-            ? CatalogoMenu.Opciones.Where(o => permisos.Contains(o.Clave))
-            : CatalogoMenu.ParaPerfiles(usuario.Perfiles);
+        var opciones = CatalogoMenu.Opciones.Where(o => usuario.EsRoot || permisos.Contains(o.Clave));
         var menu = opciones
             .Where(o => o.EsMenu) // los permisos especiales no son pantallas
             .Select(o => new OpcionMenuDto(o.Clave, o.Titulo, o.Icono, o.Ruta, o.Grupo))
@@ -43,7 +41,7 @@ public sealed class ServicioSesion(IUsuarioActual usuario) : IServicioSesion
             usuario.IdCartera,
             usuario.Cartera,
             usuario.DebeCambiarContrasena,
-            usuario.Perfiles.Order().Select(p => p.ToString()).ToList(),
+            usuario.Perfiles.Order().ToList(),
             menu,
             usuario.MotivoCambioContrasena,
             menu.Select(m => m.Clave).ToList(),
