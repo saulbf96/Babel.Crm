@@ -28,12 +28,14 @@ public sealed record SolicitudAltaEmpleado(
     bool ConfirmarHomonimo = false,
     // false = "No aplica horario": puede entrar a cualquier hora.
     bool AplicaHorario = true,
-    // Permisos que tendrá (claves de menú). null = solo lo de su puesto.
+    // Permisos que tendrá (claves de menú). null = solo los de su perfil.
     IReadOnlyList<string>? Permisos = null,
     // Multi-campaña: campañas a las que pertenece (1 o más). null = la cartera de la sesión.
     IReadOnlyList<byte>? Carteras = null,
     // Con la que entra al iniciar sesión; debe estar en Carteras. null = la de la sesión o la primera.
-    byte? CarteraPrincipal = null);
+    byte? CarteraPrincipal = null,
+    // Perfil de acceso (qué puede hacer en el sistema). null = sin acceso.
+    byte? IdPerfil = null);
 
 /// <summary>Permisos actuales de un empleado (sección Permisos de Editar).</summary>
 public sealed record PermisosEmpleado(
@@ -43,7 +45,9 @@ public sealed record PermisosEmpleado(
     bool EsUstedMismo,
     bool PuedeEditar,
     string? Motivo,
-    IReadOnlyList<string> Permisos);
+    IReadOnlyList<string> Permisos,
+    // Perfil de acceso actual (null = sin perfil).
+    byte? IdPerfil = null);
 
 /// <summary>Renglón del historial de altas (rh.USP_CONSULTA_ALTAS, fuente: bitácora).</summary>
 public sealed record AltaRegistrada(
@@ -79,7 +83,10 @@ public sealed record SolicitudEdicionEmpleado(
     IReadOnlyList<string>? Permisos = null,
     // Campañas adicionales que quedarán (sin la principal). null = no se cambian.
     // La principal NO se cambia en Editar: solo en Asignación de cartera (decisión 28/11/2026).
-    IReadOnlyList<byte>? CampanasAdicionales = null);
+    IReadOnlyList<byte>? CampanasAdicionales = null,
+    // true = cambiar su perfil de acceso a IdPerfil (null = sin acceso). false = no se toca.
+    bool AsignaPerfil = false,
+    byte? IdPerfil = null);
 
 /// <summary>
 /// Campaña a la que tiene acceso el empleado (la principal es con la que entra).

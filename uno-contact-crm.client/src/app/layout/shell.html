@@ -21,9 +21,7 @@
             <a
               mat-list-item
               [routerLink]="opcion.ruta"
-              routerLinkActive
-              #activo="routerLinkActive"
-              [activated]="activo.isActive"
+              [activated]="opcionActiva(opcion)"
               (click)="esMovil() && menu.close()"
               [class.submenu]="!!opcion.grupo"
             >
@@ -68,6 +66,14 @@
     </mat-toolbar>
 
     <main class="contenido">
+      @if (pestanas(); as p) {
+        <nav mat-tab-nav-bar [tabPanel]="panelPestanas" class="pestanas-grupo" mat-stretch-tabs="false" mat-align-tabs="start">
+          @for (t of p; track t.ruta) {
+            <a mat-tab-link [routerLink]="t.ruta" [active]="rutaActiva(t.ruta)">{{ t.titulo }}</a>
+          }
+        </nav>
+        <mat-tab-nav-panel #panelPestanas />
+      }
       <router-outlet />
     </main>
   </mat-sidenav-content>

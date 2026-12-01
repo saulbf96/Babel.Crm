@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<IServicioCarteras, ServicioCarteras>();
         services.AddScoped<IServicioCargas, ServicioCargas>();
         services.AddScoped<IServicioCampanas, ServicioCampanas>();
+        services.AddScoped<IServicioPerfiles, ServicioPerfiles>();
         services.AddScoped<IServicioResultadosCampana, ServicioResultadosCampana>();
         services.AddScoped<UnoContact.Crm.Application.Configuracion.IServicioConfiguracion, UnoContact.Crm.Application.Configuracion.ServicioConfiguracion>();
         services.AddScoped<IServicioGestion, ServicioGestion>();

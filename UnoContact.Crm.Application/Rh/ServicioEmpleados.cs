@@ -1,6 +1,5 @@
 using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Acceso;
-using Microsoft.Extensions.Options;
 
 namespace UnoContact.Crm.Application.Rh;
 
@@ -12,7 +11,7 @@ namespace UnoContact.Crm.Application.Rh;
 public sealed class ServicioEmpleados(
     IRepositorioEmpleados repositorio,
     IUsuarioActual usuario,
-    IOptions<MapeoPerfiles>? mapeo = null,
+    IRepositorioPerfiles? perfiles = null,
     Carteras.IServicioCarteras? carteras = null) : IServicioEmpleados
 {
     public Task<IReadOnlyList<EmpleadoResumen>> ConsultarAsync(FiltroEmpleados filtro, CancellationToken cancelacion = default)
@@ -71,12 +70,21 @@ public sealed class ServicioEmpleados(
         string? ajustes = null;
         if (normalizada.Permisos is { } deseados)
         {
-            var baseDelPuesto = ReglasPermisos.Base(PerfilesDe(normalizada.IdPuesto), esRoot: false);
-            baseDelPuesto.Add(ReglasPermisos.Inicio);
+            var baseDelPerfil = ReglasPermisos.Base(await PermisosDePerfilAsync(normalizada.IdPerfil, cancelacion), esRoot: false);
+            baseDelPerfil.Add(ReglasPermisos.Inicio);
+            // Persona nueva: todo lo que va a tener (perfil + ajustes) debe estar dentro de lo que tiene quien la da de alta.
             var error = ReglasPermisos.ValidarCambio(
-                usuario.Perfiles, usuario.EsRoot, usuario.Permisos.ToHashSet(), usuario.IdUsuario, null, baseDelPuesto, deseados);
+                usuario.EsRoot, usuario.Permisos.ToHashSet(), usuario.IdUsuario, null, new HashSet<string> { ReglasPermisos.Inicio }, deseados);
             if (error is not null) throw new ArgumentException(error);
-            ajustes = ReglasPermisos.Serializar(ReglasPermisos.Ajustes(baseDelPuesto, deseados));
+            ajustes = ReglasPermisos.Serializar(ReglasPermisos.Ajustes(baseDelPerfil, deseados));
+        }
+        else if (normalizada.IdPerfil is { } idPerfil && !usuario.EsRoot)
+        {
+            // Sin casillas: igual no puede dar un perfil con permisos que él no tiene.
+            var delPerfil = ReglasPermisos.Base(await PermisosDePerfilAsync(idPerfil, cancelacion), esRoot: false);
+            var ajenos = delPerfil.Where(c => c != ReglasPermisos.Inicio && !usuario.Permisos.Contains(c)).ToList();
+            if (ajenos.Count > 0)
+                throw new ArgumentException("No puedes dar un perfil con permisos que tú no tienes.");
         }
 
         return await repositorio.AltaAsync(normalizada, idCartera, usuario.Usuario, ajustes, cancelacion);
@@ -123,13 +131,27 @@ public sealed class ServicioEmpleados(
             var destino = await repositorio.PermisosDeEmpleadoAsync(idEmpleado, cancelacion);
             if (destino is { } d)
             {
-                var actual = ReglasPermisos.Efectivos(PerfilesDe(d.IdPuesto), d.EsRoot, d.Ajustes);
+                var actual = ReglasPermisos.Efectivos(await PermisosDePerfilAsync(d.IdPerfil, cancelacion), d.EsRoot, d.Ajustes);
                 var error = ReglasPermisos.ValidarCambio(
-                    usuario.Perfiles, usuario.EsRoot, usuario.Permisos.ToHashSet(), usuario.IdUsuario, d.IdUsuario, actual, deseados);
+                    usuario.EsRoot, usuario.Permisos.ToHashSet(), usuario.IdUsuario, d.IdUsuario, actual, deseados);
                 if (error is not null) throw new ArgumentException(error);
-                var baseNueva = ReglasPermisos.Base(PerfilesDe(s.IdPuesto), d.EsRoot);
+                var perfilNuevo = s.AsignaPerfil ? s.IdPerfil : d.IdPerfil;
+                var baseNueva = ReglasPermisos.Base(await PermisosDePerfilAsync(perfilNuevo, cancelacion), d.EsRoot);
                 baseNueva.Add(ReglasPermisos.Inicio);
                 ajustes = ReglasPermisos.Serializar(ReglasPermisos.Ajustes(baseNueva, deseados));
+            }
+        }
+        else if (s.AsignaPerfil)
+        {
+            // Cambio de perfil sin casillas: mismas reglas (puede dar permisos y no da lo que no tiene).
+            var destino = await repositorio.PermisosDeEmpleadoAsync(idEmpleado, cancelacion);
+            if (destino is { } d)
+            {
+                var actual = ReglasPermisos.Efectivos(await PermisosDePerfilAsync(d.IdPerfil, cancelacion), d.EsRoot, d.Ajustes);
+                var nuevos = ReglasPermisos.Efectivos(await PermisosDePerfilAsync(s.IdPerfil, cancelacion), d.EsRoot, d.Ajustes);
+                var error = ReglasPermisos.ValidarCambio(
+                    usuario.EsRoot, usuario.Permisos.ToHashSet(), usuario.IdUsuario, d.IdUsuario, actual, nuevos);
+                if (error is not null) throw new ArgumentException(error);
             }
         }
 
@@ -164,19 +186,20 @@ public sealed class ServicioEmpleados(
         if (destino is not { } d)
             return new PermisosEmpleado(false, false, false, false, "No tiene usuario.", []);
 
-        var permisos = ReglasPermisos.Efectivos(PerfilesDe(d.IdPuesto), d.EsRoot, d.Ajustes)
+        var permisos = ReglasPermisos.Efectivos(await PermisosDePerfilAsync(d.IdPerfil, cancelacion), d.EsRoot, d.Ajustes)
             .Where(p => p != ReglasPermisos.Inicio).OrderBy(p => p).ToList();
         var esUstedMismo = d.IdUsuario == usuario.IdUsuario;
         string? motivo = null;
-        if (!ReglasPermisos.PuedeAdministrar(usuario.Perfiles, usuario.EsRoot))
-            motivo = "Los gestores no pueden cambiar permisos.";
+        if (!ReglasPermisos.PuedeAdministrar(usuario.Permisos, usuario.EsRoot))
+            motivo = "No tienes permiso para cambiar permisos.";
         else if (esUstedMismo && !usuario.EsRoot)
             motivo = "No puedes cambiar tus propios permisos; pídelo a otro administrador.";
-        return new PermisosEmpleado(true, d.EsRoot, esUstedMismo, motivo is null, motivo, permisos);
+        return new PermisosEmpleado(true, d.EsRoot, esUstedMismo, motivo is null, motivo, permisos, d.IdPerfil);
     }
 
-    private IReadOnlyCollection<Domain.Seguridad.Perfil> PerfilesDe(short idPuesto) =>
-        mapeo?.Value.PerfilesDe(idPuesto) ?? [];
+    /// <summary>Permisos base de un perfil (vacío si no tiene perfil o no hay repositorio).</summary>
+    private async Task<IReadOnlySet<string>> PermisosDePerfilAsync(byte? idPerfil, CancellationToken cancelacion) =>
+        idPerfil is { } id && perfiles is not null ? await perfiles.DePerfilAsync(id, cancelacion) : new HashSet<string>();
 
     public const int JornadaMinimaMinutos = 60;
     public const int JornadaMaximaMinutos = 12 * 60;

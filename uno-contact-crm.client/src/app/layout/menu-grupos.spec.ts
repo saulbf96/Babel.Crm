@@ -1,11 +1,12 @@
 import { OpcionMenu } from '../core/sesion/sesion.models';
 import { agruparMenu, grupoDeRuta, guardarAbiertos, leerAbiertos } from './menu-grupos';
+import { fusionarMenu, pestanasDeRuta } from './menu-grupos';
 
 const op = (clave: string, ruta: string, grupo?: string): OpcionMenu => ({ clave, titulo: clave, icono: 'x', ruta, grupo });
 
 const menu = [
   op('inicio', '/inicio'),
-  op('gestion-nueva', '/asesor', 'Gestión'),
+  op('gestion-nueva', '/gestion/nueva', 'Gestión'),
   op('gestion-bloquear', '/gestion/bloquear', 'Gestión'),
   op('herramientas-buscar', '/herramientas/buscar', 'Herramientas'),
   op('empleados', '/administracion/empleados', 'Administración'),
@@ -42,3 +43,28 @@ describe('Menú con grupos que se abren y cierran', () => {
     expect(leerAbiertos(almacen)).toBeNull();
   });
 });
+
+describe('opciones juntas (Empleados, Carteras, Campañas)', () => {
+  const op = (clave: string, ruta: string) => ({ clave, titulo: clave, icono: 'x', ruta, grupo: 'Administración' });
+  const menu = [
+    op('empleados', '/administracion/empleados'),
+    op('alta-empleados', '/administracion/alta-empleados'),
+    op('asignar-personal', '/administracion/asignar-personal'),
+    op('bajas', '/administracion/bajas'),
+    op('usuarios', '/administracion/usuarios'),
+  ];
+
+  it('junta Consulta, Alta y Bajas en "Empleados" en el lugar de la primera', () => {
+    const r = fusionarMenu(menu);
+    expect(r.map((o) => o.titulo)).toEqual(['Empleados', 'Carteras', 'usuarios']);
+    expect(r[0].rutas).toEqual(['/administracion/empleados', '/administracion/alta-empleados', '/administracion/bajas']);
+  });
+
+  it('las pestañas son solo las que el perfil permite', () => {
+    expect(pestanasDeRuta(menu, '/administracion/bajas')?.map((p) => p.titulo)).toEqual(['Consulta', 'Alta', 'Bajas']);
+    // Con una sola pantalla de Carteras no hay pestañas.
+    expect(pestanasDeRuta(menu, '/administracion/asignar-personal')).toBeNull();
+    expect(pestanasDeRuta(menu, '/administracion/usuarios')).toBeNull();
+  });
+});
+

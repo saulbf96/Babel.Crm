@@ -89,8 +89,40 @@ public sealed class ServicioConfiguracionTests
         Assert.Equal("TERCERO|4,13,7", repo.UltimoOrden);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public async Task Puesto_sin_nombre_no_llega_a_la_base(string? nombre)
+    {
+        var repo = new RepositorioFalso();
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            new ServicioConfiguracion(repo).GuardarPuestoAsync(new SolicitudPuesto(null, nombre), "ROOT"));
+        Assert.Null(repo.UltimoPuesto);
+    }
+
+    [Fact]
+    public async Task Puesto_limpia_el_nombre()
+    {
+        var repo = new RepositorioFalso();
+        await new ServicioConfiguracion(repo).GuardarPuestoAsync(new SolicitudPuesto(null, "  Analista de calidad "), "ROOT");
+        Assert.Equal("Analista de calidad", repo.UltimoPuesto);
+    }
+
     private sealed class RepositorioFalso : IRepositorioConfiguracion
     {
+        public string? UltimoPuesto { get; private set; }
+
+        public Task<IReadOnlyList<PuestoAdmin>> ConsultarPuestosAsync(CancellationToken cancelacion = default) =>
+            Task.FromResult<IReadOnlyList<PuestoAdmin>>([]);
+
+        public Task GuardarPuestoAsync(byte? idPuesto, string nombre, bool activo, string usuario, CancellationToken cancelacion = default)
+        {
+            UltimoPuesto = nombre;
+            return Task.CompletedTask;
+        }
+
+        public Task EliminarPuestoAsync(byte idPuesto, string usuario, CancellationToken cancelacion = default) => Task.CompletedTask;
+
         public string? UltimoOrden { get; private set; }
 
         public Task<IReadOnlyList<ResultadoGeneral>> ConsultarResultadosGeneralesAsync(CancellationToken cancelacion = default) =>

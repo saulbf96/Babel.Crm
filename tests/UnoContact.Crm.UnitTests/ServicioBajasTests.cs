@@ -1,6 +1,5 @@
 using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Rh;
-using UnoContact.Crm.Domain.Seguridad;
 
 namespace UnoContact.Crm.UnitTests;
 
@@ -98,7 +97,7 @@ public sealed class ServicioBajasTests
         public int IdCartera { get; set; } = 7;
         public bool EsRoot { get; set; }
         public string Cartera => "CARTERA_PRUEBA";
-        public IReadOnlyCollection<Perfil> Perfiles => [Perfil.Administrador];
+        public IReadOnlyCollection<string> Perfiles => ["Administrador"];
     }
 
     private sealed class RepositorioFalso : IRepositorioBajas

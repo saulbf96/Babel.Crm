@@ -1,0 +1,115 @@
+<div class="encabezado-perfiles">
+  <p class="explicacion">
+    Qué puede hacer cada persona en el sistema. Al dar de alta a alguien se le elige su perfil y tiene sus permisos.
+  </p>
+  <span class="espacio"></span>
+  <button mat-flat-button color="primary" type="button" (click)="nuevo()" [disabled]="guardando() || edicion()?.idPerfil === null">
+    <mat-icon>add</mat-icon> Nuevo perfil
+  </button>
+</div>
+
+@if (cargando() || guardando()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+<!-- ============ Panel Nuevo perfil ============ -->
+@if (edicion(); as e) {
+  @if (e.idPerfil === null) {
+    <ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" />
+  }
+}
+
+<table class="tabla perfiles">
+  <thead>
+    <tr>
+      <th>Perfil</th>
+      <th>Descripción</th>
+      <th class="col-usos">Personas</th>
+      <th class="col-usos">Permisos</th>
+      <th class="col-activo">Estatus</th>
+      <th class="col-acciones"></th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (p of perfiles(); track p.idPerfil) {
+      <tr [class.inactivo]="!p.activo">
+        <td class="nombre-perfil">{{ p.nombre }}</td>
+        <td class="tenue">{{ p.descripcion || '—' }}</td>
+        <td class="col-usos">{{ p.usuarios }}</td>
+        <td class="col-usos">{{ cuantos(p) }}</td>
+        <td class="col-activo">
+          <span class="chip" [class.propia]="p.activo">{{ p.activo ? 'Activo' : 'Inactivo' }}</span>
+        </td>
+        <td class="col-acciones">
+          @if (confirmarEliminar() === p.idPerfil) {
+            <span class="tenue">¿Eliminar "{{ p.nombre }}"?</span>
+            <button mat-button type="button" (click)="confirmarEliminar.set(null)">No</button>
+            <button mat-flat-button class="boton-suave peligro" type="button" (click)="eliminar(p)" [disabled]="guardando()">Sí, eliminar</button>
+          } @else {
+            <button mat-stroked-button type="button" (click)="editar(p)" [disabled]="guardando()">
+              <mat-icon>edit</mat-icon> Editar
+            </button>
+            <span [matTooltip]="p.usuarios > 0 ? 'Tiene personas asignadas: cámbialas de perfil antes de eliminarlo' : 'Eliminar'">
+              <button
+                mat-icon-button
+                class="eliminar"
+                type="button"
+                [disabled]="p.usuarios > 0 || guardando()"
+                (click)="confirmarEliminar.set(p.idPerfil)"
+                [attr.aria-label]="'Eliminar ' + p.nombre"
+              >
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            </span>
+          }
+        </td>
+      </tr>
+      @if (edicion(); as e) {
+        @if (e.idPerfil === p.idPerfil) {
+          <tr class="permisos-perfil">
+            <td colspan="6">
+              <ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" />
+            </td>
+          </tr>
+        }
+      }
+    }
+  </tbody>
+</table>
+
+<!-- ============ Panel de captura (nuevo o editar) ============ -->
+<ng-template #panel let-e>
+  <div class="panel-perfil">
+    <h3>{{ e.idPerfil === null ? 'Nuevo perfil' : 'Editar perfil' }}</h3>
+    <div class="campos-perfil">
+      <label>
+        Nombre
+        <input class="celda" [(ngModel)]="e.nombre" maxlength="50" placeholder="p. ej. Calidad" aria-label="Nombre del perfil" />
+      </label>
+      <label class="crece">
+        Descripción
+        <input class="celda descripcion" [(ngModel)]="e.descripcion" maxlength="200" placeholder="Para qué es este perfil (opcional)" aria-label="Descripción" />
+      </label>
+      <mat-checkbox [(ngModel)]="e.activo">Activo</mat-checkbox>
+    </div>
+    @if (e.usuarios > 0) {
+      <p class="nota-perfil">
+        <mat-icon>info</mat-icon> {{ e.usuarios }} persona{{ e.usuarios === 1 ? '' : 's' }} tienen este perfil: los cambios les aplican la
+        próxima vez que entren.
+      </p>
+    }
+    <h4>Qué puede hacer</h4>
+    <app-permisos-editor
+      [opciones]="opciones()"
+      [seleccionados]="e.permisos"
+      (seleccionadosChange)="cambiarPermisos($event)"
+      [editables]="editables"
+    />
+    <div class="pie-perfil">
+      <button mat-button type="button" (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
+      <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando()">
+        <mat-icon>save</mat-icon> {{ guardando() ? 'Guardando…' : 'Guardar' }}
+      </button>
+    </div>
+  </div>
+</ng-template>

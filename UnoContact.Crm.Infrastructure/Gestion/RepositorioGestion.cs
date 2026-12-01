@@ -281,6 +281,33 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
             r => new OpcionGestion(Convert.ToString(r["Tipo"]) ?? string.Empty, Convert.ToString(r["Nombre"]) ?? string.Empty),
             cancelacion);
 
+    public async Task<PresenciaCuenta> PresenciaAsync(
+        byte idCartera, long idCuenta, int? idEmpleado, string usuario, DateTime? desde, CancellationToken cancelacion = default)
+    {
+        var filas = await ejecutor.ConsultarAsync(
+            Base + "USP_PRESENCIA_CUENTA",
+            [
+                new ParametroSp("IdCartera", idCartera, DbType.Byte),
+                new ParametroSp("IdCuenta", idCuenta, DbType.Int64),
+                new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32),
+                new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
+                new ParametroSp("Desde", desde, DbType.DateTime2),
+            ],
+            r => (Tipo: Convert.ToString(r["Tipo"]) ?? string.Empty,
+                  Usuario: r["Usuario"] is DBNull ? string.Empty : Convert.ToString(r["Usuario"]) ?? string.Empty,
+                  Fecha: Convert.ToDateTime(r["Fecha"]),
+                  Detalle: r["Detalle"] is DBNull ? string.Empty : Convert.ToString(r["Detalle"]) ?? string.Empty),
+            cancelacion);
+        return PresenciaCuenta.DeFilas(filas);
+    }
+
+    public Task LiberarAsync(long idCuenta, int idEmpleado, CancellationToken cancelacion = default) =>
+        ejecutor.ConsultarAsync(
+            Base + "USP_LIBERA_CUENTA",
+            [new ParametroSp("IdCuenta", idCuenta, DbType.Int64), new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32)],
+            r => Convert.ToInt64(r.GetValue(0)),
+            cancelacion);
+
     public async Task<ProductividadDia> ConsultarProductividadAsync(byte idCartera, int idEmpleado, CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(

@@ -1,7 +1,6 @@
 using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Carteras;
 using UnoContact.Crm.Application.Catalogos;
-using UnoContact.Crm.Domain.Seguridad;
 
 namespace UnoContact.Crm.UnitTests;
 
@@ -146,6 +145,6 @@ public sealed class ServicioCarterasTests
         public string Usuario => "ADMINPRUEBA";
         public int IdCartera => CarteraActual;
         public string Cartera => "BANCO_AZTECA";
-        public IReadOnlyCollection<Perfil> Perfiles => [Perfil.Administrador];
+        public IReadOnlyCollection<string> Perfiles => ["Administrador"];
     }
 }

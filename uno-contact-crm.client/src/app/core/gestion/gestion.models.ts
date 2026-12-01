@@ -150,6 +150,26 @@ export interface OpcionGestion {
 }
 
 /** Productividad de HOY del gestor de la sesión (desde el servidor). */
+/** Otro gestor con la cuenta abierta ahora mismo. */
+export interface UsoCuenta {
+  usuario: string;
+  desde: string;
+}
+
+/** Gestión que guardó OTRO gestor mientras yo tenía la cuenta abierta. */
+export interface GestionAjena {
+  usuario: string;
+  fecha: string;
+  resultado: string;
+}
+
+/** Presencia en una cuenta: hora del servidor, quién más la tiene abierta y qué gestionaron otros. */
+export interface PresenciaCuenta {
+  ahora: string;
+  abierta: UsoCuenta[];
+  gestionesDesde: GestionAjena[];
+}
+
 export interface ProductividadDia {
   gestiones: number;
   contactos: number;

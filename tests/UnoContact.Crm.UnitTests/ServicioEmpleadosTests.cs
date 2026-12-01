@@ -1,7 +1,6 @@
 using UnoContact.Crm.Application.Acceso;
 using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Rh;
-using UnoContact.Crm.Domain.Seguridad;
 
 namespace UnoContact.Crm.UnitTests;
 
@@ -305,6 +304,71 @@ public sealed class ServicioEmpleadosTests
         public Task<UnoContact.Crm.Application.Carteras.ResultadoAsignacion> AsignarAsync(UnoContact.Crm.Application.Carteras.SolicitudAsignacionPersonal solicitud, CancellationToken cancelacion = default) => throw new NotImplementedException();
     }
 
+    // ---------- Perfil de acceso en el alta (01/12/2026) ----------
+    private sealed class PerfilesFalsos : IRepositorioPerfiles
+    {
+        // 1 = Gestor (gestión), 3 = Administrador (gestión + bajas).
+        public Task<IReadOnlySet<string>> DePerfilAsync(byte idPerfil, CancellationToken cancelacion = default) =>
+            Task.FromResult<IReadOnlySet<string>>(idPerfil == 3
+                ? new HashSet<string> { "inicio", "gestion-nueva", "bajas" }
+                : new HashSet<string> { "inicio", "gestion-nueva" });
+        public Task<PermisosBase> DeUsuarioAsync(int idUsuario, CancellationToken cancelacion = default) => throw new NotImplementedException();
+        public Task<IReadOnlyList<PerfilAdmin>> ConsultarAsync(CancellationToken cancelacion = default) => throw new NotImplementedException();
+        public Task<byte> GuardarAsync(byte? idPerfil, string nombre, string? descripcion, bool activo, string usuario, CancellationToken cancelacion = default) => throw new NotImplementedException();
+        public Task GuardarPermisosAsync(byte idPerfil, string claves, string usuario, CancellationToken cancelacion = default) => throw new NotImplementedException();
+        public Task EliminarAsync(byte idPerfil, string usuario, CancellationToken cancelacion = default) => throw new NotImplementedException();
+    }
+
+    private static SolicitudAltaEmpleado AltaCon(byte? idPerfil, IReadOnlyList<string>? permisos = null) =>
+        new(14, 1, Entrada, Salida, "PRUEBA", "PERFIL", "LOPEZ", Permisos: permisos, IdPerfil: idPerfil);
+
+    [Fact]
+    public async Task Alta_con_perfil_que_el_actor_tiene_pasa()
+    {
+        var repositorio = new RepositorioEmpleadosFalso();
+        var actor = new UsuarioActualFalso { Permisos = ["inicio", "gestion-nueva", "alta-empleados"] };
+        await new ServicioEmpleados(repositorio, actor, new PerfilesFalsos()).AltaAsync(AltaCon(1));
+        Assert.NotNull(repositorio.SolicitudRecibida);
+        Assert.Equal((byte)1, repositorio.SolicitudRecibida!.IdPerfil);
+    }
+
+    [Fact]
+    public async Task Alta_con_perfil_con_permisos_que_el_actor_no_tiene_se_rechaza()
+    {
+        var repositorio = new RepositorioEmpleadosFalso();
+        var actor = new UsuarioActualFalso { Permisos = ["inicio", "gestion-nueva", "alta-empleados"] }; // no tiene "bajas"
+        var e = await Assert.ThrowsAsync<ArgumentException>(() =>
+            new ServicioEmpleados(repositorio, actor, new PerfilesFalsos()).AltaAsync(AltaCon(3)));
+        Assert.Contains("no tienes", e.Message);
+        Assert.Null(repositorio.SolicitudRecibida);
+    }
+
+    [Fact]
+    public async Task Root_da_cualquier_perfil()
+    {
+        var repositorio = new RepositorioEmpleadosFalso();
+        await new ServicioEmpleados(repositorio, new UsuarioActualFalso { EsRoot = true }, new PerfilesFalsos()).AltaAsync(AltaCon(3));
+        Assert.NotNull(repositorio.SolicitudRecibida);
+    }
+
+    [Fact]
+    public async Task Alta_sin_acceso_al_sistema_pasa_sin_perfil()
+    {
+        var repositorio = new RepositorioEmpleadosFalso();
+        await new ServicioEmpleados(repositorio, new UsuarioActualFalso(), new PerfilesFalsos()).AltaAsync(AltaCon(null));
+        Assert.NotNull(repositorio.SolicitudRecibida);
+        Assert.Null(repositorio.SolicitudRecibida!.IdPerfil);
+    }
+
+    [Fact]
+    public async Task Alta_con_casillas_guarda_solo_lo_distinto_al_perfil()
+    {
+        var repositorio = new RepositorioEmpleadosFalso();
+        var actor = new UsuarioActualFalso { Permisos = ["inicio", "gestion-nueva", "bajas", "administrar-permisos"] };
+        await new ServicioEmpleados(repositorio, actor, new PerfilesFalsos()).AltaAsync(AltaCon(1, ["gestion-nueva", "bajas"]));
+        Assert.Equal("bajas:1", repositorio.AjustesAlta);
+    }
+
     private sealed class RepositorioEmpleadosFalso : IRepositorioEmpleados
     {
         public SolicitudEdicionEmpleado? Edicion { get; private set; }
@@ -321,9 +385,9 @@ public sealed class ServicioEmpleadosTests
 
         public string? AjustesAlta { get; private set; }
 
-        public (int IdUsuario, bool EsRoot, short IdPuesto, IReadOnlyList<AjustePermiso> Ajustes)? Destino { get; set; }
+        public (int IdUsuario, bool EsRoot, byte? IdPerfil, IReadOnlyList<AjustePermiso> Ajustes)? Destino { get; set; }
 
-        public Task<(int IdUsuario, bool EsRoot, short IdPuesto, IReadOnlyList<AjustePermiso> Ajustes)?> PermisosDeEmpleadoAsync(
+        public Task<(int IdUsuario, bool EsRoot, byte? IdPerfil, IReadOnlyList<AjustePermiso> Ajustes)?> PermisosDeEmpleadoAsync(
             int idEmpleado, CancellationToken cancelacion = default) => Task.FromResult(Destino);
 
         public Task EditarAsync(int idEmpleado, byte idCartera, SolicitudEdicionEmpleado solicitud, string usuario, string? ajustesPermisos, CancellationToken cancelacion = default)
@@ -404,8 +468,10 @@ public sealed class ServicioEmpleadosTests
 
         public bool EsRoot { get; init; }
 
+        public IReadOnlyCollection<string> Permisos { get; init; } = [];
+
         public string Cartera => "BAZ_FRANQUICIA";
 
-        public IReadOnlyCollection<Perfil> Perfiles => [Perfil.Administrador];
+        public IReadOnlyCollection<string> Perfiles => ["Administrador"];
     }
 }

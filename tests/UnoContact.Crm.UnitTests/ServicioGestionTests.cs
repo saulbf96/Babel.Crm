@@ -1,6 +1,5 @@
 using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Gestion;
-using UnoContact.Crm.Domain.Seguridad;
 
 namespace UnoContact.Crm.UnitTests;
 
@@ -70,6 +69,62 @@ public sealed class ServicioGestionTests
         Assert.False(repositorio.Consulto);
     }
 
+    // ---------- Cuenta en uso / revisión antes de guardar (01/12/2026) ----------
+    [Fact]
+    public async Task Presencia_marca_al_gestor_con_su_cartera_y_desde()
+    {
+        var repositorio = new RepositorioFalso();
+        var desde = new DateTime(2026, 12, 1, 10, 0, 0);
+        await new ServicioGestion(repositorio, Usuario(42, 5)).PresenciaAsync(900, desde);
+
+        Assert.Equal(((byte)5, 900L, (int?)42, (DateTime?)desde), repositorio.UltimaPresencia);
+    }
+
+    [Fact]
+    public async Task Presencia_sin_empleado_solo_consulta_y_no_lo_marca_como_abierta()
+    {
+        var repositorio = new RepositorioFalso();
+        await new ServicioGestion(repositorio, Usuario(0, 5)).PresenciaAsync(900, null);
+
+        Assert.Null(repositorio.UltimaPresencia!.Value.Empleado);
+    }
+
+    [Fact]
+    public async Task Presencia_de_cuenta_invalida_no_llega_a_la_base()
+    {
+        var repositorio = new RepositorioFalso();
+        await Assert.ThrowsAsync<ArgumentException>(() => new ServicioGestion(repositorio, Usuario(42, 5)).PresenciaAsync(0, null));
+        Assert.Null(repositorio.UltimaPresencia);
+    }
+
+    [Fact]
+    public async Task Liberar_solo_aplica_a_quien_es_empleado()
+    {
+        var repositorio = new RepositorioFalso();
+        await new ServicioGestion(repositorio, Usuario(0, 5)).LiberarAsync(900);
+        Assert.Null(repositorio.UltimaLiberada);
+
+        await new ServicioGestion(repositorio, Usuario(42, 5)).LiberarAsync(900);
+        Assert.Equal((900L, 42), repositorio.UltimaLiberada);
+    }
+
+    [Fact]
+    public void Presencia_separa_hora_abiertas_y_gestiones_de_otros_en_orden()
+    {
+        var ahora = new DateTime(2026, 12, 1, 10, 30, 0);
+        var p = PresenciaCuenta.DeFilas(
+        [
+            ("GESTION", "JPEREZ", ahora.AddMinutes(-2), "PROMESA DE PAGO"),
+            ("AHORA", "", ahora, ""),
+            ("ABIERTA", "MLOPEZ", ahora.AddMinutes(-5), ""),
+            ("GESTION", "MLOPEZ", ahora.AddMinutes(-9), "NO CONTESTA"),
+        ]);
+
+        Assert.Equal(ahora, p.Ahora);
+        Assert.Equal("MLOPEZ", Assert.Single(p.Abierta).Usuario);
+        Assert.Equal(["NO CONTESTA", "PROMESA DE PAGO"], p.GestionesDesde.Select(g => g.Resultado));
+    }
+
     private static UsuarioFalso Usuario(int idEmpleado, int idCartera) =>
         new(idEmpleado, idCartera);
 
@@ -81,7 +136,7 @@ public sealed class ServicioGestionTests
         public string Usuario => "ASESOR";
         public int IdCartera { get; } = idCartera;
         public string Cartera => "BANCO_AZTECA";
-        public IReadOnlyCollection<Perfil> Perfiles => [Perfil.Asesor];
+        public IReadOnlyCollection<string> Perfiles => ["Gestor"];
     }
 
     [Fact]
@@ -211,6 +266,21 @@ public sealed class ServicioGestionTests
             Task.FromResult<IReadOnlyList<OpcionGestion>>([new OpcionGestion("LUGAR_PAGO", "Sucursal")]);
 
         public int? EmpleadoProductividad { get; private set; }
+
+        public (byte Cartera, long Cuenta, int? Empleado, DateTime? Desde)? UltimaPresencia { get; private set; }
+        public (long Cuenta, int Empleado)? UltimaLiberada { get; private set; }
+
+        public Task<PresenciaCuenta> PresenciaAsync(byte idCartera, long idCuenta, int? idEmpleado, string usuario, DateTime? desde, CancellationToken cancelacion = default)
+        {
+            UltimaPresencia = (idCartera, idCuenta, idEmpleado, desde);
+            return Task.FromResult(new PresenciaCuenta(DateTime.Now, [], []));
+        }
+
+        public Task LiberarAsync(long idCuenta, int idEmpleado, CancellationToken cancelacion = default)
+        {
+            UltimaLiberada = (idCuenta, idEmpleado);
+            return Task.CompletedTask;
+        }
 
         public Task<ProductividadDia> ConsultarProductividadAsync(byte idCartera, int idEmpleado, CancellationToken cancelacion = default)
         {

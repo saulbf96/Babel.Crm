@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using UnoContact.Crm.Application.Abstracciones;
-using UnoContact.Crm.Domain.Seguridad;
 using Microsoft.AspNetCore.Http;
 
 namespace UnoContact.Crm.Infrastructure.Identidad;
@@ -54,12 +53,6 @@ public sealed class UsuarioActualCookie(IHttpContextAccessor accesoHttp) : IUsua
 
     public bool EsRoot => Principal?.FindFirstValue(ClaimsBabel.Root) == "1";
 
-    public IReadOnlyCollection<Perfil> Perfiles =>
-        EstaAutenticado
-            ? Principal!.FindAll(ClaimsBabel.Perfil)
-                .Select(c => Enum.TryParse<Perfil>(c.Value, out var p) ? p : (Perfil?)null)
-                .OfType<Perfil>()
-                .Distinct()
-                .ToList()
-            : [];
+    public IReadOnlyCollection<string> Perfiles =>
+        EstaAutenticado ? Principal!.FindAll(ClaimsBabel.Perfil).Select(c => c.Value).Distinct().ToList() : [];
 }

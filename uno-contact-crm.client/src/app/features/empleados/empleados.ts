@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
+import { CerrarVentana } from '../../shared/cerrar-ventana/cerrar-ventana';
 import { Component, DestroyRef, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatPaginatorModule } from '@angular/material/paginator';
@@ -16,8 +17,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { AvisosService } from '../../shared/avisos/avisos.service';
-import { PermisosEditor } from '../../shared/permisos-editor/permisos-editor';
-import { OpcionPermiso, PermisosEmpleado, PermisosService } from '../../core/permisos/permisos.service';
+import { AjustesPrevios, ajustesPrevios } from './acceso-reglas';
+import { OpcionPermiso, PerfilOpcion, PermisosEmpleado, PermisosService } from '../../core/permisos/permisos.service';
 import { exportarExcel, fechaExcel, marcaArchivo } from '../../shared/exportar/excel';
 import { MatTableModule } from '@angular/material/table';
 import { Catalogos } from '../../core/catalogos/catalogos.models';
@@ -53,6 +54,7 @@ function textoBuscable(e: EmpleadoResumen): string {
 @Component({
   selector: 'app-empleados',
   imports: [
+    CerrarVentana,
     DecimalPipe,
     FormsModule,
     ReactiveFormsModule,
@@ -62,7 +64,6 @@ function textoBuscable(e: EmpleadoResumen): string {
     MatDialogModule,
     MatPaginatorModule,
     MatTooltipModule,
-    PermisosEditor,
     MatButtonToggleModule,
     MatFormFieldModule,
     MatIconModule,
@@ -154,12 +155,45 @@ export class Empleados {
   protected readonly opcionesPermiso = signal<OpcionPermiso[]>([]);
   protected readonly permisosEdicion = signal<PermisosEmpleado | null>(null);
   protected readonly permisos = signal<string[]>([]);
-  protected readonly permisosQuePuedoDar = this.sesion.permisosQuePuedeDar();
+  protected readonly perfiles = signal<PerfilOpcion[]>([]);
+  /** Perfil elegido en Editar (0 = sin acceso). */
+  protected readonly perfilEdicion = signal(0);
+
+  /** Permisos que tiene aparte de su perfil (ajustes de antes). null = no se revisó. */
+  protected readonly ajustes = signal<AjustesPrevios | null>(null);
+  /** true = al guardar se quitan esos ajustes (queda solo lo del perfil). */
+  private readonly limpiarAjustes = signal(false);
+
+  /** Al cambiar el perfil quedan solo los permisos de ese perfil (se quitan ajustes de antes). */
+  protected async cambiarPerfil(idPerfil: number): Promise<void> {
+    this.perfilEdicion.set(idPerfil);
+    try {
+      this.permisos.set(idPerfil > 0 ? await this.permisosService.delPerfil(idPerfil) : []);
+    } catch {
+      this.permisos.set([]);
+    }
+    this.ajustes.set({ extras: [], quitados: [] });
+  }
+
+  protected async quitarAjustes(): Promise<void> {
+    await this.cambiarPerfil(this.perfilEdicion());
+    this.limpiarAjustes.set(true);
+  }
+
+  private perfilCambiado(): boolean {
+    const pe = this.permisosEdicion();
+    return !!pe?.puedeEditar && !pe.esRoot && (pe.idPerfil ?? 0) !== this.perfilEdicion();
+  }
 
   // ---------- Edición ----------
   protected readonly ejemplos = EJEMPLOS_NOMBRE;
   protected readonly catalogos = signal<Catalogos | null>(null);
   protected readonly editando = signal<EmpleadoResumen | null>(null);
+
+  /** ¿Su puesto sigue activo? Si ya se desactivó, se muestra aparte para que lo conserve. */
+  protected tienePuesto(puestos: { idPuesto: number }[], idPuesto: number): boolean {
+    return puestos.some((p) => p.idPuesto === idPuesto);
+  }
   protected readonly guardando = signal(false);
   protected readonly errorEdicion = signal<string | null>(null);
   private readonly idCarteraSesion = computed(() => this.sesion.sesion()?.idCartera ?? 0);
@@ -350,11 +384,23 @@ export class Empleados {
     // Permisos actuales (si quien edita es administrador; si es él mismo, se ven bloqueados).
     this.permisosEdicion.set(null);
     if (this.sesion.puedeAdministrarPermisos()) {
-      void Promise.all([this.permisosService.catalogo(), this.permisosService.deEmpleado(e.idEmpleado)])
-        .then(([opciones, actuales]) => {
+      void Promise.all([
+        this.permisosService.catalogo(),
+        this.permisosService.deEmpleado(e.idEmpleado),
+        this.permisosService.perfiles(),
+      ])
+        .then(async ([opciones, actuales, perfiles]) => {
           this.opcionesPermiso.set(opciones);
+          this.perfiles.set(perfiles);
           this.permisosEdicion.set(actuales);
+          this.perfilEdicion.set(actuales.idPerfil ?? 0);
           this.permisos.set(actuales.permisos);
+          this.limpiarAjustes.set(false);
+          this.ajustes.set(null);
+          if (!actuales.esRoot) {
+            const delPerfil = actuales.idPerfil ? await this.permisosService.delPerfil(actuales.idPerfil) : [];
+            this.ajustes.set(ajustesPrevios(actuales.permisos, delPerfil, opciones));
+          }
         })
         .catch(() => undefined);
     }
@@ -372,14 +418,6 @@ export class Empleados {
     });
   }
 
-  /** ¿Cambió algo en Permisos? Solo entonces se mandan (y solo si los puede editar). */
-  private permisosCambiados(): boolean {
-    const pe = this.permisosEdicion();
-    if (!pe?.puedeEditar) return false;
-    const antes = new Set(pe.permisos);
-    const ahora = new Set(this.permisos());
-    return antes.size !== ahora.size || [...ahora].some((p) => !antes.has(p));
-  }
 
   /** ¿Cambiaron las campañas adicionales? Solo entonces se mandan. */
   private campanasCambiadas(): boolean {
@@ -413,7 +451,10 @@ export class Empleados {
         horaEntrada: aServidor(v.horaEntrada),
         horaSalida: aServidor(v.horaSalida),
         aplicaHorario: this.estadoHorario().aplica,
-        permisos: this.permisosCambiados() ? this.permisos() : undefined,
+        // Cambiar perfil o "Dejar solo los del perfil" = sus permisos quedan exactamente los del perfil.
+        permisos: this.perfilCambiado() || this.limpiarAjustes() ? this.permisos() : undefined,
+        asignaPerfil: this.perfilCambiado(),
+        idPerfil: this.perfilEdicion() > 0 ? this.perfilEdicion() : null,
         campanasAdicionales: this.campanasCambiadas() ? v.campanas : undefined,
       });
       const nombreCompleto = [v.nombre, v.paterno, v.materno].map((x) => x.trim()).filter(Boolean).join(' ');

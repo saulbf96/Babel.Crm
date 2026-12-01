@@ -71,7 +71,7 @@ public sealed class ServicioResultadosCampanaTests
         public string Usuario => "ROOT";
         public int IdCartera => 0;
         public string Cartera => string.Empty;
-        public IReadOnlyCollection<UnoContact.Crm.Domain.Seguridad.Perfil> Perfiles => [];
+        public IReadOnlyCollection<string> Perfiles => [];
         public bool EsRoot => true;
     }
 

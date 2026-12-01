@@ -1,5 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { CerrarVentana } from '../../shared/cerrar-ventana/cerrar-ventana';
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -35,6 +36,7 @@ export interface DatosLayoutDialogo {
 @Component({
   selector: 'app-layout-dialogo',
   imports: [
+    CerrarVentana,
     DatePipe,
     DecimalPipe,
     FormsModule,

@@ -89,7 +89,8 @@ export class SesionService {
   /** Solo administradores (o ROOT) dan permisos. */
   /** Todos menos los gestores/asesores (siempre limitado a los permisos que uno mismo tiene). */
   puedeAdministrarPermisos(): boolean {
-    return this.esRoot() || this.tienePerfil('Administrador') || this.tienePerfil('Supervisor');
+    // Lo decide el permiso 'administrar-permisos' de su perfil (antes: fijo Administrador o Supervisor).
+    return this.esRoot() || this.tienePermiso('administrar-permisos');
   }
 
   /** Lo que puede dar o quitar: ROOT todo (null); un admin, solo lo que él tiene. */

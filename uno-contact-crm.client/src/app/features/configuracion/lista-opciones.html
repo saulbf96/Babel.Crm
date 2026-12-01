@@ -1,77 +1,74 @@
-@if (explicacion()) {
+<div class="encabezado-perfiles">
   <p class="explicacion">{{ explicacion() }}</p>
-}
+  <span class="espacio"></span>
+  <button mat-flat-button color="primary" type="button" (click)="nuevo()" [disabled]="guardando() || edicion()?.id === null">
+    <mat-icon>add</mat-icon> Agregar
+  </button>
+</div>
 
-@if (cargando()) {
+@if (cargando() || guardando()) {
   <mat-progress-bar mode="indeterminate" />
 }
 
-<table class="tabla angosta">
+@if (edicion(); as e) {
+  @if (e.id === null) {
+    <ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" />
+  }
+}
+
+<table class="tabla perfiles puestos">
   <thead>
     <tr>
-      <th class="col-num">#</th>
       <th>{{ titulo() }}</th>
-      <th class="col-activo">Activo</th>
+      <th class="col-activo">Estatus</th>
       <th class="col-acciones"></th>
     </tr>
   </thead>
   <tbody>
-    @for (f of filas(); track f.id; let i = $index) {
-      <tr [class.inactivo]="!f.activo">
-        <td class="col-num">{{ i + 1 }}</td>
-        <td>
-          <input
-            class="celda"
-            [(ngModel)]="f.nombre"
-            maxlength="100"
-            [attr.aria-label]="titulo()"
-            (blur)="guardarSiCambio(f)"
-            (keyup.enter)="$any($event.target).blur()"
-            (keyup.escape)="deshacer(f)"
-          />
-        </td>
-        <td class="col-activo">
-          <mat-checkbox [ngModel]="f.activo" (ngModelChange)="cambiarActivo(f, $event)" [aria-label]="'Activo ' + f.nombre" />
-        </td>
+    @for (o of lista(); track o.idOpcion) {
+      <tr [class.inactivo]="!o.activo">
+        <td class="nombre-perfil">{{ o.nombre }}</td>
+        <td class="col-activo"><span class="chip" [class.propia]="o.activo">{{ o.activo ? 'Activo' : 'Inactivo' }}</span></td>
         <td class="col-acciones">
-          @if (confirmarEliminar() === f.id) {
-            <span class="tenue">¿Eliminar?</span>
+          @if (confirmarEliminar() === o.idOpcion) {
+            <span class="tenue">¿Eliminar "{{ o.nombre }}"?</span>
             <button mat-button type="button" (click)="confirmarEliminar.set(null)">No</button>
-            <button mat-flat-button class="boton-suave peligro" type="button" (click)="eliminar(f)">Sí, eliminar</button>
+            <button mat-flat-button class="boton-suave peligro" type="button" (click)="eliminar(o)" [disabled]="guardando()">Sí, eliminar</button>
           } @else {
-            @if (guardadoReciente() === f.id) {
-              <span class="guardado"><mat-icon>check</mat-icon> Guardado</span>
-            }
-            <button
-              mat-icon-button
-              class="eliminar"
-              type="button"
-              matTooltip="Eliminar"
-              (click)="confirmarEliminar.set(f.id)"
-              [attr.aria-label]="'Eliminar ' + f.nombre"
-            >
+            <button mat-stroked-button type="button" (click)="editar(o)" [disabled]="guardando()"><mat-icon>edit</mat-icon> Editar</button>
+            <button mat-icon-button class="eliminar" type="button" matTooltip="Eliminar" [disabled]="guardando()"
+                    (click)="confirmarEliminar.set(o.idOpcion)" [attr.aria-label]="'Eliminar ' + o.nombre">
               <mat-icon>delete_outline</mat-icon>
             </button>
           }
         </td>
       </tr>
+      @if (edicion(); as e) {
+        @if (e.id === o.idOpcion) {
+          <tr class="permisos-perfil">
+            <td colspan="3"><ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" /></td>
+          </tr>
+        }
+      }
     }
-    <tr class="nuevo">
-      <td class="col-num"><mat-icon>add</mat-icon></td>
-      <td>
-        <input
-          class="celda"
-          [(ngModel)]="nuevoNombre"
-          maxlength="100"
-          [placeholder]="ejemplo() ? 'Nueva opción, p. ej. ' + ejemplo() : 'Nueva opción'"
-          aria-label="Nueva opción"
-          (keyup.enter)="agregar()"
-        />
-      </td>
-      <td></td>
-      <td class="col-acciones">
-        <button mat-stroked-button type="button" (click)="agregar()" [disabled]="guardando() || !nuevoNombre.trim()">Agregar</button>
-      </td>
-    </tr>
   </tbody>
 </table>
+
+<ng-template #panel let-e>
+  <div class="panel-perfil panel-puesto">
+    <h3>{{ e.id === null ? 'Agregar a ' + titulo().toLowerCase() : 'Editar' }}</h3>
+    <div class="campos-perfil">
+      <label class="crece">
+        {{ titulo() }}
+        <input class="celda descripcion" [(ngModel)]="e.nombre" maxlength="100" [placeholder]="ejemplo() ? 'p. ej. ' + ejemplo() : ''" [attr.aria-label]="titulo()" (keyup.enter)="guardar()" />
+      </label>
+      <mat-checkbox [(ngModel)]="e.activo">Activo</mat-checkbox>
+    </div>
+    <div class="pie-perfil">
+      <button mat-button type="button" (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
+      <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando()">
+        <mat-icon>save</mat-icon> {{ guardando() ? 'Guardando…' : 'Guardar' }}
+      </button>
+    </div>
+  </div>
+</ng-template>

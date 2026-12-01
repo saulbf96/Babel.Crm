@@ -15,7 +15,7 @@ public interface IRepositorioEmpleados
         CancellationToken cancelacion = default);
 
     /// <summary>Usuario del empleado, si es ROOT, su puesto y sus ajustes de permisos (null si no tiene usuario).</summary>
-    Task<(int IdUsuario, bool EsRoot, short IdPuesto, IReadOnlyList<AjustePermiso> Ajustes)?> PermisosDeEmpleadoAsync(
+    Task<(int IdUsuario, bool EsRoot, byte? IdPerfil, IReadOnlyList<AjustePermiso> Ajustes)?> PermisosDeEmpleadoAsync(
         int idEmpleado, CancellationToken cancelacion = default);
 
     /// <summary>Empleados (activos o de baja) con el mismo nombre completo, sin importar mayúsculas ni acentos.</summary>

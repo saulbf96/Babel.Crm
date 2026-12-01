@@ -32,6 +32,19 @@ public sealed class GestionController(IServicioGestion servicio) : ControllerBas
         Ok(await servicio.ConsultarOpcionesAsync(cancelacion));
 
     /// <summary>Productividad de hoy del gestor de la sesión.</summary>
+    /// <summary>"La tengo abierta" (latido) + quién más la tiene + qué gestionaron otros desde <c>desde</c>.</summary>
+    [HttpPost("cuentas/{idCuenta:long}/presencia")]
+    public async Task<ActionResult<PresenciaCuenta>> Presencia(long idCuenta, SolicitudPresencia solicitud, CancellationToken cancelacion) =>
+        Ok(await servicio.PresenciaAsync(idCuenta, solicitud.Desde, cancelacion));
+
+    /// <summary>Al cerrar o cambiar de cuenta.</summary>
+    [HttpDelete("cuentas/{idCuenta:long}/presencia")]
+    public async Task<IActionResult> Liberar(long idCuenta, CancellationToken cancelacion)
+    {
+        await servicio.LiberarAsync(idCuenta, cancelacion);
+        return NoContent();
+    }
+
     [HttpGet("productividad")]
     public async Task<ActionResult<ProductividadDia>> Productividad(CancellationToken cancelacion) =>
         Ok(await servicio.ConsultarProductividadAsync(cancelacion));

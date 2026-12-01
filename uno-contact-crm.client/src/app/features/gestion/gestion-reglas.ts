@@ -115,3 +115,43 @@ export function nombreBonito(texto: string | null | undefined): string {
   const t = texto.trim().toLowerCase();
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+
+/** "2026-12-01T10:05:33.123" → "10:05" (hora del servidor, sin convertir zona). */
+export function horaDe(fecha: string | null | undefined): string {
+  const m = /T?(\d{2}):(\d{2})/.exec((fecha ?? '').slice(10));
+  return m ? `${m[1]}:${m[2]}` : '';
+}
+
+/** Aviso al abrir una cuenta que otro gestor ya tiene abierta. */
+export function textoEnUso(abierta: readonly { usuario: string; desde: string }[]): string {
+  if (abierta.length === 0) return '';
+  const quien = abierta.map((a) => `${a.usuario} (desde las ${horaDe(a.desde)})`).join(', ');
+  return abierta.length === 1
+    ? `${quien} tiene abierta esta cuenta. Pónganse de acuerdo para no gestionarla dos veces.`
+    : `${quien} tienen abierta esta cuenta. Pónganse de acuerdo para no gestionarla dos veces.`;
+}
+
+/** Aviso antes de guardar: otros la gestionaron mientras yo la tenía abierta. */
+export function textoConflicto(gestiones: readonly { usuario: string; fecha: string; resultado: string }[]): string {
+  if (gestiones.length === 0) return '';
+  const detalle = gestiones.map((g) => `${g.usuario} a las ${horaDe(g.fecha)} (${nombreBonito(g.resultado)})`).join('; ');
+  return `Mientras tenías abierta esta cuenta la gestionaron: ${detalle}.`;
+}
+
+/**
+ * Aviso "ya se gestionó hoy" (decisión del personal, 01/12/2026): SÍ se puede gestionar otra vez
+ * (el cliente puede cambiar de opinión), pero el gestor debe saberlo. '' = no se ha gestionado hoy.
+ * @param hoy fecha local "yyyy-MM-dd".
+ */
+export function textoGestionadaHoy(
+  gestiones: readonly { fechaInicio: string; tipoGestion: string; empleado: string | null }[],
+  hoy: string,
+): string {
+  const deHoy = gestiones.filter((g) => (g.fechaInicio ?? '').slice(0, 10) === hoy);
+  if (deHoy.length === 0) return '';
+  const ultima = [...deHoy].sort((a, b) => b.fechaInicio.localeCompare(a.fechaInicio))[0];
+  const veces = deHoy.length === 1 ? '1 vez' : `${deHoy.length} veces`;
+  const quien = ultima.empleado ? ` por ${ultima.empleado}` : '';
+  return `Esta cuenta ya se gestionó hoy ${veces}. La última a las ${horaDe(ultima.fechaInicio)}${quien}: ${nombreBonito(ultima.tipoGestion)}. Puedes gestionarla otra vez si el cliente cambió de opinión.`;
+}
+

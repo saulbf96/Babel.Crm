@@ -70,6 +70,31 @@ public sealed record TipoGestionDto(
     string? Calificacion = null,
     string Accion = "COMENTARIO");
 
+/// <summary>Otro gestor con la cuenta abierta ahora mismo.</summary>
+public sealed record UsoCuenta(string Usuario, DateTime Desde);
+
+/// <summary>Gestión que guardó OTRO gestor mientras yo tenía la cuenta abierta.</summary>
+public sealed record GestionAjena(string Usuario, DateTime Fecha, string Resultado);
+
+/// <summary>
+/// Presencia en una cuenta (01/12/2026): hora del servidor, quién más la tiene abierta y qué gestionaron otros
+/// desde que la abrí. Evita que dos gestores trabajen la misma cuenta "a ciegas".
+/// </summary>
+public sealed record PresenciaCuenta(DateTime Ahora, IReadOnlyList<UsoCuenta> Abierta, IReadOnlyList<GestionAjena> GestionesDesde)
+{
+    /// <summary>Arma la presencia del resultado único de la base (Tipo AHORA / ABIERTA / GESTION).</summary>
+    public static PresenciaCuenta DeFilas(IReadOnlyList<(string Tipo, string Usuario, DateTime Fecha, string Detalle)> filas)
+    {
+        var ahora = filas.FirstOrDefault(f => f.Tipo == "AHORA").Fecha;
+        return new(
+            ahora == default ? DateTime.Now : ahora,
+            filas.Where(f => f.Tipo == "ABIERTA").Select(f => new UsoCuenta(f.Usuario, f.Fecha)).ToList(),
+            filas.Where(f => f.Tipo == "GESTION").OrderBy(f => f.Fecha).Select(f => new GestionAjena(f.Usuario, f.Fecha, f.Detalle)).ToList());
+    }
+}
+
+public sealed record SolicitudPresencia(DateTime? Desde);
+
 /// <summary>Reglas de la promesa de la campaña (#7). DiasMaximo 30 si no se configuró.</summary>
 public sealed record ReglasCampana(int PromesaDiasMaximo, bool PromesaTopeSaldo, decimal MontoMinimo);
 
@@ -202,6 +227,10 @@ public interface IRepositorioGestion
     Task<IReadOnlyList<OpcionGestion>> ConsultarOpcionesAsync(byte idCartera, CancellationToken cancelacion = default);
 
     Task<ProductividadDia> ConsultarProductividadAsync(byte idCartera, int idEmpleado, CancellationToken cancelacion = default);
+
+    Task<PresenciaCuenta> PresenciaAsync(byte idCartera, long idCuenta, int? idEmpleado, string usuario, DateTime? desde, CancellationToken cancelacion = default);
+
+    Task LiberarAsync(long idCuenta, int idEmpleado, CancellationToken cancelacion = default);
 }
 
 public interface IServicioGestion
@@ -249,4 +278,9 @@ public interface IServicioGestion
 
     /// <summary>Productividad del día del gestor de la sesión (ceros si la sesión no tiene empleado, p. ej. ROOT).</summary>
     Task<ProductividadDia> ConsultarProductividadAsync(CancellationToken cancelacion = default);
+
+    /// <summary>Marca "la tengo abierta" y regresa quién más la tiene y qué gestionaron otros desde <paramref name="desde"/>.</summary>
+    Task<PresenciaCuenta> PresenciaAsync(long idCuenta, DateTime? desde, CancellationToken cancelacion = default);
+
+    Task LiberarAsync(long idCuenta, CancellationToken cancelacion = default);
 }

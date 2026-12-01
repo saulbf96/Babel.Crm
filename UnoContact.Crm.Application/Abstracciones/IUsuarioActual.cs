@@ -1,4 +1,3 @@
-using UnoContact.Crm.Domain.Seguridad;
 
 namespace UnoContact.Crm.Application.Abstracciones;
 
@@ -24,7 +23,8 @@ public interface IUsuarioActual
     /// <summary>Por qué debe cambiarla: "Forzado" o "Vencida" (null si no debe).</summary>
     string? MotivoCambioContrasena => null;
 
-    IReadOnlyCollection<Perfil> Perfiles { get; }
+    /// <summary>Nombre del perfil de acceso (seg.Perfil); vacío = sin perfil.</summary>
+    IReadOnlyCollection<string> Perfiles { get; }
 
     /// <summary>Opciones de menú que puede usar (claves de CatalogoMenu).</summary>
     IReadOnlyCollection<string> Permisos => [];
@@ -32,5 +32,4 @@ public interface IUsuarioActual
     /// <summary>ROOT: tiene todo y puede cambiarse sus propios permisos.</summary>
     bool EsRoot => false;
 
-    bool TienePerfil(Perfil perfil) => Perfiles.Contains(perfil);
 }

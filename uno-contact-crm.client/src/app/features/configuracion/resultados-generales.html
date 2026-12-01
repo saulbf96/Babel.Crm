@@ -1,9 +1,7 @@
-<p class="explicacion">Lo que el gestor elige en "¿Qué pasó?" después de cada llamada.</p>
-
 <label class="selector">
   Lista de
-  <select class="celda" [ngModel]="seleccion()" (ngModelChange)="seleccion.set($event)" aria-label="Lista de">
-    <option [ngValue]="0">General — la usan {{ campanas() }} campañas sin lista propia</option>
+  <select class="celda" [ngModel]="seleccion()" (ngModelChange)="cambiarSeleccion($event)" aria-label="Lista de">
+    <option [ngValue]="0">General — la usan {{ campanasConGeneral() }} campañas sin lista propia</option>
     @for (c of listaCampanas(); track c.idCartera) {
       <option [ngValue]="c.idCartera">{{ c.nombre }} — {{ c.resultadosPropios ? 'lista propia' : 'usa la general' }}</option>
     }
@@ -15,100 +13,116 @@
     <app-resultados-campana [idCartera]="c.idCartera" [nombre]="c.nombre" (cambio)="cargarCampanas()" />
   }
 } @else {
+  <div class="encabezado-perfiles">
+    <span class="espacio"></span>
+    <button mat-flat-button color="primary" type="button" (click)="nuevo()" [disabled]="guardando() || edicion()?.id === null">
+      <mat-icon>add</mat-icon> Nuevo resultado
+    </button>
+  </div>
 
-@if (cargando()) {
-  <mat-progress-bar mode="indeterminate" />
-}
+  @if (cargando() || guardando()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
 
-@for (g of grupos; track g.clave) {
-  <h3 class="titulo-grupo">{{ g.titulo }}</h3>
-  <table class="tabla resultados">
-    <thead>
-      <tr>
-        <th>Resultado</th>
-        <th class="col-sel">Qué hace</th>
-        <th class="col-sel">Califica el teléfono como</th>
-        <th class="col-activo">Activo</th>
-        <th class="col-acciones"></th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (f of porGrupo()[g.clave]; track f.id; let primero = $first; let ultimo = $last) {
-        <tr [class.inactivo]="!f.activo">
-          <td>
-            <input
-              class="celda"
-              [(ngModel)]="f.nombre"
-              maxlength="100"
-              aria-label="Nombre del resultado"
-              (blur)="guardarSiCambio(f)"
-              (keyup.enter)="$any($event.target).blur()"
-              (keyup.escape)="deshacer(f)"
-            />
-          </td>
-          <td class="col-sel">
-            <select class="celda" [(ngModel)]="f.accion" (ngModelChange)="guardarSiCambio(f)" aria-label="Qué hace">
-              <option value="COMENTARIO">Solo comentario</option>
-              <option value="PROMESA">Pide promesa</option>
-            </select>
-          </td>
-          <td class="col-sel">
-            <select class="celda" [(ngModel)]="f.idCalificacion" (ngModelChange)="guardarSiCambio(f)" aria-label="Calificación del teléfono">
-              <option [ngValue]="null">Sin calificar</option>
-              @for (c of calificaciones(); track c.idCalificacion) {
-                <option [ngValue]="c.idCalificacion">{{ nombreBonito(c.nombre) }}</option>
-              }
-            </select>
-          </td>
-          <td class="col-activo">
-            <mat-checkbox [ngModel]="f.activo" (ngModelChange)="f.activo = $event; guardarSiCambio(f)" [aria-label]="'Activo ' + f.nombre" />
-          </td>
-          <td class="col-acciones">
-            @if (guardadoReciente() === f.id) {
-              <span class="guardado"><mat-icon>check</mat-icon> Guardado</span>
-            }
-            <button mat-icon-button class="flecha" type="button" (click)="mover(f, -1)" [disabled]="primero" matTooltip="Subir" aria-label="Subir">
-              <mat-icon>arrow_upward</mat-icon>
-            </button>
-            <button mat-icon-button class="flecha" type="button" (click)="mover(f, 1)" [disabled]="ultimo" matTooltip="Bajar" aria-label="Bajar">
-              <mat-icon>arrow_downward</mat-icon>
-            </button>
-          </td>
+  @if (edicion(); as e) {
+    @if (e.id === null) {
+      <ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" />
+    }
+  }
+
+  @for (g of grupos; track g.clave) {
+    <h3 class="titulo-grupo">{{ g.titulo }}</h3>
+    <table class="tabla perfiles resultados">
+      <thead>
+        <tr>
+          <th>Resultado</th>
+          <th class="col-sel">Qué hace</th>
+          <th class="col-sel">Califica el teléfono como</th>
+          <th class="col-activo">Estatus</th>
+          <th class="col-acciones"></th>
         </tr>
-      }
-      <tr class="nuevo">
-        <td>
-          <input
-            class="celda"
-            [(ngModel)]="nuevo[g.clave].nombre"
-            maxlength="100"
-            placeholder="Nuevo resultado"
-            aria-label="Nombre del nuevo resultado"
-            (keyup.enter)="agregar(g.clave)"
-          />
-        </td>
-        <td class="col-sel">
-          <select class="celda" [(ngModel)]="nuevo[g.clave].accion" aria-label="Qué hace el nuevo resultado">
-            <option value="COMENTARIO">Solo comentario</option>
-            <option value="PROMESA">Pide promesa</option>
-          </select>
-        </td>
-        <td class="col-sel">
-          <select class="celda" [(ngModel)]="nuevo[g.clave].idCalificacion" aria-label="Calificación del nuevo resultado">
-            <option [ngValue]="null">Sin calificar</option>
-            @for (c of calificaciones(); track c.idCalificacion) {
-              <option [ngValue]="c.idCalificacion">{{ nombreBonito(c.nombre) }}</option>
+      </thead>
+      <tbody>
+        @for (r of porGrupo()[g.clave]; track r.idTipoGestion; let primero = $first; let ultimo = $last) {
+          <tr [class.inactivo]="!r.activo">
+            <td class="nombre-perfil">{{ nombreBonito(r.nombre) }}</td>
+            <td class="col-sel">
+              @if (r.accion === 'PROMESA') { <span class="chip propia">Pide promesa</span> } @else { <span class="tenue">Solo comentario</span> }
+            </td>
+            <td class="col-sel tenue">{{ r.calificacion ? nombreBonito(r.calificacion) : 'Sin calificar' }}</td>
+            <td class="col-activo"><span class="chip" [class.propia]="r.activo">{{ r.activo ? 'Activo' : 'Inactivo' }}</span></td>
+            <td class="col-acciones">
+              <button mat-icon-button class="flecha" type="button" (click)="mover(g.clave, r.idTipoGestion, -1)" [disabled]="primero || guardando()" matTooltip="Subir" aria-label="Subir">
+                <mat-icon>arrow_upward</mat-icon>
+              </button>
+              <button mat-icon-button class="flecha" type="button" (click)="mover(g.clave, r.idTipoGestion, 1)" [disabled]="ultimo || guardando()" matTooltip="Bajar" aria-label="Bajar">
+                <mat-icon>arrow_downward</mat-icon>
+              </button>
+              <button mat-stroked-button type="button" (click)="editar(r)" [disabled]="guardando()"><mat-icon>edit</mat-icon> Editar</button>
+            </td>
+          </tr>
+          @if (edicion(); as e) {
+            @if (e.id === r.idTipoGestion) {
+              <tr class="permisos-perfil">
+                <td colspan="5"><ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" /></td>
+              </tr>
             }
-          </select>
-        </td>
-        <td></td>
-        <td class="col-acciones">
-          <button mat-stroked-button type="button" (click)="agregar(g.clave)" [disabled]="guardando() || !nuevo[g.clave].nombre.trim()">
-            Agregar
-          </button>
-        </td>
-      </tr>
-    </tbody>
-  </table>
+          }
+        }
+      </tbody>
+    </table>
+    @if (ordenPendiente()[g.clave]) {
+      <div class="barra-pendiente">
+        <mat-icon>swap_vert</mat-icon> Cambiaste el orden de "{{ g.titulo }}".
+        <span class="espacio"></span>
+        <button mat-button type="button" (click)="cancelarOrden(g.clave)" [disabled]="guardando()">Cancelar</button>
+        <button mat-flat-button color="primary" type="button" (click)="guardarOrden(g.clave)" [disabled]="guardando()">
+          <mat-icon>save</mat-icon> Guardar orden
+        </button>
+      </div>
+    }
+  }
 }
-}
+
+<ng-template #panel let-e>
+  <div class="panel-perfil">
+    <h3>{{ e.id === null ? 'Nuevo resultado (lista general)' : 'Editar resultado' }}</h3>
+    <div class="campos-perfil">
+      <label class="crece">
+        Resultado
+        <input class="celda descripcion" [(ngModel)]="e.nombre" maxlength="100" placeholder="p. ej. Remanente" aria-label="Nombre del resultado" />
+      </label>
+      <label>
+        Aparece en
+        <select class="celda" [(ngModel)]="e.grupo" aria-label="Pregunta">
+          @for (g of grupos; track g.clave) {
+            <option [ngValue]="g.clave">{{ g.titulo }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Qué hace
+        <select class="celda" [(ngModel)]="e.accion" aria-label="Qué hace">
+          <option value="COMENTARIO">Solo comentario</option>
+          <option value="PROMESA">Pide promesa</option>
+        </select>
+      </label>
+      <label>
+        Califica el teléfono como
+        <select class="celda" [(ngModel)]="e.idCalificacion" aria-label="Calificación del teléfono">
+          <option [ngValue]="null">Sin calificar</option>
+          @for (c of calificaciones(); track c.idCalificacion) {
+            <option [ngValue]="c.idCalificacion">{{ nombreBonito(c.nombre) }}</option>
+          }
+        </select>
+      </label>
+      <mat-checkbox [(ngModel)]="e.activo">Activo</mat-checkbox>
+    </div>
+    <div class="pie-perfil">
+      <button mat-button type="button" (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
+      <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando()">
+        <mat-icon>save</mat-icon> {{ guardando() ? 'Guardando…' : 'Guardar' }}
+      </button>
+    </div>
+  </div>
+</ng-template>
