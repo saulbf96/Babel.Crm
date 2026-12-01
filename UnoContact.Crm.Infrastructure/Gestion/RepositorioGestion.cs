@@ -12,17 +12,31 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
 {
     private const string Base = "BABEL_UNIFICADA.ope.";
 
-    public Task<IReadOnlyList<TipoGestionDto>> ConsultarTiposAsync(CancellationToken cancelacion = default) =>
+    public async Task<ReglasCampana?> ConsultarReglasAsync(byte idCartera, CancellationToken cancelacion = default)
+    {
+        var filas = await ejecutor.ConsultarAsync(
+            Base + "USP_CONSULTA_REGLAS_CAMPANA",
+            [new ParametroSp("IdCartera", idCartera, DbType.Byte)],
+            r => new ReglasCampana(
+                Convert.ToInt32(r["PromesaDiasMaximo"]),
+                Convert.ToBoolean(r["PromesaTopeSaldo"]),
+                Convert.ToDecimal(r["MontoMinimo"])),
+            cancelacion);
+        return filas.Count > 0 ? filas[0] : null;
+    }
+
+    public Task<IReadOnlyList<TipoGestionDto>> ConsultarTiposAsync(byte idCartera, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
             Base + "USP_CONSULTA_TIPOS_GESTION",
-            [],
+            [new ParametroSp("IdCartera", idCartera, DbType.Byte)],
             r => new TipoGestionDto(
                 Convert.ToByte(r["IdTipoGestion"]),
                 Convert.ToString(r["Nombre"]) ?? string.Empty,
                 LeerTextoNulo(r, "Contacto"),
                 r["Orden"] is DBNull ? null : Convert.ToInt16(r["Orden"]),
                 LeerByteNulo(r, "IdCalificacion"),
-                LeerTextoNulo(r, "Calificacion")),
+                LeerTextoNulo(r, "Calificacion"),
+                LeerTextoNulo(r, "Accion") ?? "COMENTARIO"),
             cancelacion);
 
     public Task<IReadOnlyList<CuentaResumen>> ConsultarCuentasAsync(

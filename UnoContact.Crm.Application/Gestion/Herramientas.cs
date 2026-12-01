@@ -28,7 +28,10 @@ public sealed record BlocNotaDto(string Texto, DateTime? FechaRegistro);
 
 /// <summary>Control de recesos/break del legacy (FRM_BLOQUEAR), no bloqueo de cuenta.</summary>
 public sealed record RecesoResumen(
-    long IdReceso, string? TipoReceso, DateTime Inicio, DateTime? Fin, int? Minutos);
+    long IdReceso, string? TipoReceso, DateTime Inicio, DateTime? Fin, int? Minutos, int? MinutosMaximo = null);
+
+/// <summary>Tipo de receso con su tiempo máximo (BABEL avisa si se pasa).</summary>
+public sealed record TipoRecesoDto(byte IdTipoReceso, string Nombre, int MinutosMaximo);
 
 public sealed record RecesoActivo(long IdReceso, DateTime Inicio, string Mensaje);
 
@@ -96,6 +99,7 @@ public interface IRepositorioHerramientas
     Task<RecesoActivo> IniciarRecesoAsync(byte idCartera, int idEmpleado, string tipoReceso, CancellationToken cancelacion = default);
     Task<ResultadoOperacion> FinalizarRecesoAsync(long idReceso, byte idCartera, int idEmpleado, CancellationToken cancelacion = default);
     Task<IReadOnlyList<RecesoResumen>> ConsultarRecesosAsync(byte idCartera, int idEmpleado, CancellationToken cancelacion = default);
+    Task<IReadOnlyList<TipoRecesoDto>> ConsultarTiposRecesoAsync(CancellationToken cancelacion = default);
 
     Task<IReadOnlyList<AgendaResumen>> ConsultarAgendaAsync(byte idCartera, long? idCuenta, CancellationToken cancelacion = default);
     Task<ResultadoOperacion> RegistrarAgendaAsync(SolicitudAgenda solicitud, byte idCartera, int idEmpleado, CancellationToken cancelacion = default);
@@ -119,6 +123,7 @@ public interface IServicioHerramientas
     Task<RecesoActivo> IniciarRecesoAsync(string tipoReceso, CancellationToken cancelacion = default);
     Task<ResultadoOperacion> FinalizarRecesoAsync(long idReceso, CancellationToken cancelacion = default);
     Task<IReadOnlyList<RecesoResumen>> ConsultarRecesosAsync(CancellationToken cancelacion = default);
+    Task<IReadOnlyList<TipoRecesoDto>> ConsultarTiposRecesoAsync(CancellationToken cancelacion = default);
 
     Task<IReadOnlyList<AgendaResumen>> ConsultarAgendaAsync(long? idCuenta, CancellationToken cancelacion = default);
     Task<ResultadoOperacion> RegistrarAgendaAsync(SolicitudAgenda solicitud, CancellationToken cancelacion = default);

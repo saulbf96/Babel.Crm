@@ -1,0 +1,116 @@
+@if (cargando()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+<!-- ============ ¿Usa la general o tiene la suya? ============ -->
+<div class="modo">
+  @if (propios()) {
+    <span class="chip propia">Lista propia</span>
+    <span>{{ nombre() }} tiene su propia lista: marca lo que verá el gestor, ordénalo o agrega resultados solo para esta campaña.</span>
+    <span class="espacio"></span>
+    @if (confirmarGeneral()) {
+      <span class="tenue">¿Volver a la lista general? Se pierde esta lista.</span>
+      <button mat-button type="button" (click)="confirmarGeneral.set(false)">No</button>
+      <button mat-flat-button class="boton-suave peligro" type="button" (click)="usarGeneral()">Sí, volver</button>
+    } @else {
+      <button mat-button type="button" (click)="confirmarGeneral.set(true)" [disabled]="guardando()">Volver a la lista general</button>
+    }
+  } @else {
+    <span class="chip">Usa la lista general</span>
+    <span>{{ nombre() }} ve los mismos resultados que las demás campañas sin lista propia.</span>
+    <span class="espacio"></span>
+    <button mat-flat-button class="boton-suave" type="button" (click)="usarPropia()" [disabled]="cargando() || guardando()">
+      Crear lista propia
+    </button>
+  }
+  @if (guardado()) {
+    <span class="guardado"><mat-icon>check</mat-icon> Guardado</span>
+  }
+</div>
+
+@for (g of grupos; track g.clave) {
+  <h3 class="titulo-grupo">{{ g.titulo }}</h3>
+  <table class="tabla resultados">
+    <tbody>
+      @for (r of porGrupo()[g.clave]; track r.id; let primero = $first; let ultimo = $last) {
+        <tr [class.inactivo]="propios() && !r.incluido">
+          @if (propios()) {
+            <td class="col-check">
+              <mat-checkbox [checked]="r.incluido" (change)="marcar(r, $event.checked, $event.source)" [aria-label]="'Incluir ' + r.nombre" />
+            </td>
+          }
+          <td>
+            {{ nombreBonito(r.nombre) }}
+            @if (r.esPropio) {
+              <span class="chip">Solo esta campaña</span>
+            }
+          </td>
+          <td class="col-sel">
+            @if (r.accion === 'PROMESA') {
+              <span class="chip propia">Pide promesa</span>
+            } @else {
+              <span class="tenue">Solo comentario</span>
+            }
+          </td>
+          <td class="col-sel tenue">{{ r.calificacion ? 'Teléfono: ' + nombreBonito(r.calificacion) : '' }}</td>
+          @if (propios()) {
+            <td class="col-acciones">
+              <button mat-icon-button class="flecha" type="button" (click)="mover(r, -1)" [disabled]="primero" matTooltip="Subir" aria-label="Subir">
+                <mat-icon>arrow_upward</mat-icon>
+              </button>
+              <button mat-icon-button class="flecha" type="button" (click)="mover(r, 1)" [disabled]="ultimo" matTooltip="Bajar" aria-label="Bajar">
+                <mat-icon>arrow_downward</mat-icon>
+              </button>
+            </td>
+          }
+        </tr>
+      }
+      @if (propios()) {
+        <tr class="nuevo">
+          <td class="col-check"><mat-icon>add</mat-icon></td>
+          <td>
+            <input class="celda" [(ngModel)]="nuevo[g.clave].nombre" maxlength="100" placeholder="Nuevo, solo para esta campaña" aria-label="Nombre del nuevo resultado" (keyup.enter)="agregar(g.clave)" />
+          </td>
+          <td class="col-sel">
+            <select class="celda" [(ngModel)]="nuevo[g.clave].accion" aria-label="Qué hace">
+              <option value="COMENTARIO">Solo comentario</option>
+              <option value="PROMESA">Pide promesa</option>
+            </select>
+          </td>
+          <td class="col-sel">
+            <select class="celda" [(ngModel)]="nuevo[g.clave].idCalificacion" aria-label="Calificación del teléfono">
+              <option [ngValue]="null">Sin calificar</option>
+              @for (c of calificaciones(); track c.idCalificacion) {
+                <option [ngValue]="c.idCalificacion">{{ nombreBonito(c.nombre) }}</option>
+              }
+            </select>
+          </td>
+          <td class="col-acciones">
+            <button mat-stroked-button type="button" (click)="agregar(g.clave)" [disabled]="guardando() || !nuevo[g.clave].nombre.trim()">Agregar</button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}
+
+<!-- ============ Reglas de la promesa de la campaña ============ -->
+<h3 class="titulo-grupo">Promesa de pago en {{ nombre() }}</h3>
+<div class="reglas">
+  <label>
+    La fecha de pago puede ser de hoy hasta
+    <input
+      class="celda numero"
+      type="number"
+      min="1"
+      max="90"
+      [ngModel]="dias()"
+      #d
+      (blur)="cambiarDias(+d.value)"
+      (keyup.enter)="d.blur()"
+      aria-label="Días máximos"
+    />
+    días
+  </label>
+  <mat-checkbox [checked]="tope()" (change)="cambiarTope($event.checked)">La promesa no puede ser mayor al saldo de la cuenta</mat-checkbox>
+</div>

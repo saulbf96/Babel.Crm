@@ -44,7 +44,7 @@ public sealed class ServicioBajasTests
             CrearServicio().DarDeBajaAsync(10, new SolicitudBaja(1, comentario, null)));
         Assert.Null(_repositorio.Cartera);
     }
-
+    
     [Theory]
     [InlineData(1)]     // mañana
     [InlineData(-1)]    // ayer

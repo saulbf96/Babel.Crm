@@ -39,6 +39,11 @@ public sealed class HerramientasController(IServicioHerramientas servicio) : Con
     public async Task<ActionResult<IReadOnlyList<RecesoResumen>>> Recesos(CancellationToken cancelacion) =>
         Ok(await servicio.ConsultarRecesosAsync(cancelacion));
 
+    /// <summary>Tipos de receso con su tiempo máximo.</summary>
+    [HttpGet("tipos-receso")]
+    public async Task<ActionResult<IReadOnlyList<TipoRecesoDto>>> TiposReceso(CancellationToken cancelacion) =>
+        Ok(await servicio.ConsultarTiposRecesoAsync(cancelacion));
+
     [HttpPost("recesos")]
     public async Task<ActionResult<RecesoActivo>> IniciarReceso(
         [FromBody] GuardarTextoDto solicitud, CancellationToken cancelacion) =>

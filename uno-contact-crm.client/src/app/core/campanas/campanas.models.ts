@@ -31,6 +31,10 @@ export interface CampanaAdmin {
   campos: number;
   cuentas: number;
   empleados: number;
+  /** #7: false = usa la lista general de resultados; true = tiene lista propia. */
+  resultadosPropios: boolean;
+  resultadosEnLista: number;
+  promesaDiasMaximo: number;
 }
 
 /** Alta o edición de campaña: solo el nombre (el cliente se maneja por dentro con el mismo nombre). */
@@ -96,3 +100,45 @@ export interface AnalisisArchivo {
   filas: number;
   columnas: ColumnaAnalizada[];
 }
+
+// ---------------- #7 Resultados por campaña ----------------
+export interface ResultadoDeCampana {
+  idTipoGestion: number;
+  nombre: string;
+  contacto: 'TITULAR' | 'TERCERO' | 'NO';
+  accion: 'COMENTARIO' | 'PROMESA';
+  idCalificacion: number | null;
+  calificacion: string | null;
+  esPropio: boolean;
+  incluido: boolean;
+  orden: number;
+}
+
+export interface ConfiguracionResultados {
+  resultadosPropios: boolean;
+  promesaDiasMaximo: number;
+  promesaTopeSaldo: boolean;
+  resultados: ResultadoDeCampana[];
+}
+
+export interface SolicitudResultados {
+  resultadosPropios: boolean;
+  promesaDiasMaximo: number;
+  promesaTopeSaldo: boolean;
+  resultados: { idTipoGestion: number; orden: number }[];
+}
+
+export interface SolicitudResultadoPropio {
+  idTipoGestion: number | null;
+  nombre: string;
+  contacto: 'TITULAR' | 'TERCERO' | 'NO';
+  accion: 'COMENTARIO' | 'PROMESA';
+  idCalificacion: number | null;
+}
+
+export interface CalificacionTelefono {
+  idCalificacion: number;
+  nombre: string;
+  tipo: string;
+}
+

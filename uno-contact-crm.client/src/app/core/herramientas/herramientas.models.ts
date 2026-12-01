@@ -22,6 +22,14 @@ export interface RecesoResumen {
   inicio: string;
   fin: string | null;
   minutos: number | null;
+  minutosMaximo: number | null;
+}
+
+/** Tipo de receso con su tiempo permitido (como BABEL: avisa si se pasa). */
+export interface TipoReceso {
+  idTipoReceso: number;
+  nombre: string;
+  minutosMaximo: number;
 }
 
 export interface RecesoActivo {

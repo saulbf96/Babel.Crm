@@ -64,6 +64,15 @@ export interface TipoGestion {
   orden?: number | null;
   idCalificacion?: number | null;
   calificacion?: string | null;
+  /** Qué hace al elegirlo (#7, configurable por campaña): solo comentario o pide la promesa. */
+  accion?: 'COMENTARIO' | 'PROMESA';
+}
+
+/** Reglas de la promesa de la campaña (#7). */
+export interface ReglasCampana {
+  promesaDiasMaximo: number;
+  promesaTopeSaldo: boolean;
+  montoMinimo: number;
 }
 
 export interface GestionResumen {

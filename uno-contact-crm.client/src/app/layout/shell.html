@@ -72,3 +72,44 @@
     </main>
   </mat-sidenav-content>
 </mat-sidenav-container>
+
+<!-- Receso: cubre TODA la app (menú incluido); solo deja regresar o cerrar sesión. -->
+@if (receso.porConfirmar(); as t) {
+  <div class="receso-fondo" role="dialog" aria-modal="true" aria-labelledby="confirmar-receso-titulo" (keydown.escape)="receso.cancelarPedido()">
+    <div class="receso-tarjeta confirmar">
+      <mat-icon class="receso-icono">free_breakfast</mat-icon>
+      <h2 id="confirmar-receso-titulo">¿Iniciar receso: {{ t.nombre }}?</h2>
+      <p class="receso-nota">Tiempo permitido: {{ t.minutosMaximo }} min. Al iniciar, la pantalla se bloquea hasta que regreses.</p>
+      <div class="receso-botones">
+        <button mat-button type="button" (click)="receso.cancelarPedido()" [disabled]="receso.iniciando()" cdkFocusInitial>Cancelar</button>
+        <button mat-flat-button color="primary" type="button" (click)="receso.confirmar()" [disabled]="receso.iniciando()">
+          {{ receso.iniciando() ? 'Iniciando…' : 'Sí, iniciar receso' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (receso.actual(); as r) {
+  <div class="receso-fondo" role="dialog" aria-modal="true" aria-labelledby="receso-titulo">
+    <div class="receso-tarjeta">
+      <mat-icon class="receso-icono">free_breakfast</mat-icon>
+      <h2 id="receso-titulo">Estás en receso: {{ r.tipo }}</h2>
+      <div class="receso-tiempo" [class.excedido]="receso.excedido() > 0">{{ formatoReloj(receso.segundos()) }}</div>
+      @if (r.maximo) {
+        @if (receso.excedido() > 0) {
+          <p class="receso-nota excedido">Te pasaste {{ receso.excedido() }} min de los {{ r.maximo }} permitidos.</p>
+        } @else {
+          <p class="receso-nota">Tiempo permitido: {{ r.maximo }} min</p>
+        }
+      }
+      <button mat-flat-button color="primary" type="button" (click)="receso.terminar()" [disabled]="receso.terminando()">
+        <mat-icon>play_arrow</mat-icon> {{ receso.terminando() ? 'Regresando…' : 'Regresar a trabajar' }}
+      </button>
+      <button mat-button type="button" class="receso-salir" (click)="salir()" [disabled]="receso.terminando()">
+        <mat-icon>logout</mat-icon> Cerrar sesión
+      </button>
+      <p class="receso-aviso-salir">Si cierras sesión, tu receso sigue contando hasta que regreses.</p>
+    </div>
+  </div>
+}

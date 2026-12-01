@@ -132,8 +132,13 @@ public sealed class ServicioGestionTests
         public bool Consulto { get; private set; }
         public bool PromesaRegistrada { get; private set; }
 
-        public Task<IReadOnlyList<TipoGestionDto>> ConsultarTiposAsync(CancellationToken cancelacion = default) =>
+        public ReglasCampana? Reglas { get; set; }
+
+        public Task<IReadOnlyList<TipoGestionDto>> ConsultarTiposAsync(byte idCartera, CancellationToken cancelacion = default) =>
             Task.FromResult<IReadOnlyList<TipoGestionDto>>([]);
+
+        public Task<ReglasCampana?> ConsultarReglasAsync(byte idCartera, CancellationToken cancelacion = default) =>
+            Task.FromResult(Reglas);
 
         public Task<IReadOnlyList<CuentaResumen>> ConsultarCuentasAsync(
             byte idCartera, string? texto, CancellationToken cancelacion = default)
