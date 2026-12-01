@@ -292,3 +292,73 @@ a.submenu {
   justify-content: center;
 }
 
+/* Pestañas de las opciones juntas (Empleados: Consulta · Alta · Bajas…), arriba de la pantalla. */
+.pestanas-grupo {
+  padding: 8px 0 0;
+  background: transparent;
+}
+
+
+/* =====================================================================
+   Paleta del menú y del contenido (01/12/2026, indicada por el usuario).
+   Solo colores de fondo, bordes y estados; no cambia layout ni lógica.
+   ===================================================================== */
+.contenedor {
+  --mat-sidenav-content-background-color: #ffffff;
+}
+
+/* Menú lateral: gris azulado suave con borde derecho. */
+.menu {
+  --mat-sidenav-container-background-color: #f1f4f8;
+  --mat-sidenav-container-divider-color: #e3e7ed;
+  background-color: #f1f4f8;
+  border-right: 1px solid #e3e7ed;
+}
+
+/* Área de contenido: blanca. */
+.contenido,
+mat-sidenav-content {
+  background-color: #ffffff;
+}
+
+/* Opciones: forma de píldora; hover más suave que el activo. */
+.menu a.mat-mdc-list-item {
+  border-radius: 999px;
+}
+
+.menu a.mat-mdc-list-item:hover {
+  background-color: #e6ecf4;
+}
+
+/* Activa: fondo #DCE6F3, texto #1F2A44 (500), ícono #3B5B8C. La píldora ya marca la opción: sin rayita lateral. */
+.menu a.mat-mdc-list-item.mdc-list-item--activated {
+  background-color: #dce6f3;
+}
+
+.menu a.mat-mdc-list-item.mdc-list-item--activated::before {
+  transform: scaleY(0);
+}
+
+.menu a.mat-mdc-list-item.mdc-list-item--activated [matListItemTitle] {
+  color: #1f2a44;
+  font-weight: 500;
+}
+
+.menu a.mat-mdc-list-item.mdc-list-item--activated [matListItemIcon] {
+  color: #3b5b8c;
+}
+
+/* Encabezados de sección (GESTIÓN, HERRAMIENTAS, ADMINISTRACIÓN): sin fondo (sin el tono lavanda). */
+.grupo,
+.grupo.actual,
+.grupo.actual:hover {
+  background-color: transparent;
+}
+
+.grupo:hover {
+  background-color: #e6ecf4;
+}
+
+.grupo.actual {
+  color: #3b5b8c;
+}

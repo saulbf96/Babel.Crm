@@ -2,7 +2,6 @@ using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Adm;
 using UnoContact.Crm.Application.Campanas;
 using UnoContact.Crm.Application.Catalogos;
-using UnoContact.Crm.Domain.Seguridad;
 
 namespace UnoContact.Crm.UnitTests;
 
@@ -220,7 +219,7 @@ public sealed class ServicioCargasTests
         public string Usuario => "PRUEBA";
         public int IdCartera => 1;
         public string Cartera => "LEGAL";
-        public IReadOnlyCollection<Perfil> Perfiles => [Perfil.Administrador];
+        public IReadOnlyCollection<string> Perfiles => ["Administrador"];
         public IReadOnlyCollection<string> PermisosAsignados { get; init; } = [];
         public IReadOnlyCollection<string> Permisos => PermisosAsignados;
         public bool Root { get; init; }

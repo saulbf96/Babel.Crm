@@ -2,19 +2,20 @@ using UnoContact.Crm.Application.Acceso;
 using UnoContact.Crm.Application.Sesion;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
 
 namespace UnoContact.Crm.Server.Controllers;
 
 public sealed record OpcionPermiso(string Clave, string Titulo, string Grupo, string Icono);
 
-/// <summary>Catálogo de permisos (opciones de menú) y lo que le toca a cada puesto.</summary>
+public sealed record PerfilOpcion(byte IdPerfil, string Nombre, string? Descripcion);
+
+/// <summary>Catálogo de permisos, perfiles activos y lo que trae cada perfil (alta/edición de empleados).</summary>
 [ApiController]
 [Route("api/permisos")]
 [Authorize]
-public sealed class PermisosController(IOptions<MapeoPerfiles> mapeo) : ControllerBase
+public sealed class PermisosController(IRepositorioPerfiles perfiles) : ControllerBase
 {
-    /// <summary>Opciones de menú que se pueden dar, agrupadas como en el menú ("inicio" siempre se tiene).</summary>
+    /// <summary>Permisos que se pueden dar, agrupados como en el menú ("inicio" siempre se tiene).</summary>
     [HttpGet("catalogo")]
     public ActionResult<IReadOnlyList<OpcionPermiso>> Catalogo() =>
         Ok(CatalogoMenu.Opciones
@@ -22,11 +23,20 @@ public sealed class PermisosController(IOptions<MapeoPerfiles> mapeo) : Controll
             .Select(o => new OpcionPermiso(o.Clave, o.Titulo, o.Grupo ?? o.Titulo, o.Icono))
             .ToList());
 
-    /// <summary>Permisos que le tocan a un puesto (para marcar las casillas al elegirlo).</summary>
-    [HttpGet("puesto/{idPuesto:int}")]
-    public ActionResult<IReadOnlyList<string>> DelPuesto(short idPuesto) =>
-        Ok(ReglasPermisos.Base(mapeo.Value.PerfilesDe(idPuesto), esRoot: false)
-            .Where(c => c != ReglasPermisos.Inicio)
+    /// <summary>Perfiles activos para elegir en el alta/edición.</summary>
+    [HttpGet("perfiles")]
+    public async Task<ActionResult<IReadOnlyList<PerfilOpcion>>> Perfiles(CancellationToken cancelacion) =>
+        Ok((await perfiles.ConsultarAsync(cancelacion))
+            .Where(p => p.Activo)
+            .OrderBy(p => p.Nombre, StringComparer.OrdinalIgnoreCase)
+            .Select(p => new PerfilOpcion(p.IdPerfil, p.Nombre, p.Descripcion))
+            .ToList());
+
+    /// <summary>Permisos que trae un perfil (para marcar las casillas al elegirlo).</summary>
+    [HttpGet("perfil/{idPerfil:int}")]
+    public async Task<ActionResult<IReadOnlyList<string>>> DelPerfil(byte idPerfil, CancellationToken cancelacion) =>
+        Ok((await perfiles.DePerfilAsync(idPerfil, cancelacion))
+            .Where(c => c != ReglasPermisos.Inicio && ReglasPermisos.Todas.Contains(c))
             .OrderBy(c => c)
             .ToList());
 }

@@ -8,9 +8,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { agruparMenu, grupoDeRuta, guardarAbiertos, leerAbiertos } from './menu-grupos';
+import { agruparMenu, fusionarMenu, grupoDeRuta, guardarAbiertos, leerAbiertos, pestanasDeRuta } from './menu-grupos';
+import { MatTabsModule } from '@angular/material/tabs';
 import { SesionService } from '../core/sesion/sesion.service';
 import { RecesoService } from '../core/herramientas/receso.service';
 
@@ -23,9 +24,9 @@ import { RecesoService } from '../core/herramientas/receso.service';
     MatListModule,
     MatSidenavModule,
     MatToolbarModule,
+    MatTabsModule,
     MatTooltipModule,
     RouterLink,
-    RouterLinkActive,
     RouterOutlet,
   ],
   templateUrl: './shell.html',
@@ -58,7 +59,7 @@ export class Shell {
   }
 
   // ---------- Menú con grupos que se abren y cierran (30/11/2026) ----------
-  protected readonly secciones = computed(() => agruparMenu(this.sesion.menu()));
+  protected readonly secciones = computed(() => agruparMenu(fusionarMenu(this.sesion.menu())));
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),
@@ -73,6 +74,19 @@ export class Shell {
 
   /** Grupo de la pantalla actual: su título se resalta aunque esté cerrado. */
   protected readonly grupoActual = computed(() => grupoDeRuta(this.sesion.menu(), this.url()));
+  /** Pestañas arriba de la pantalla (Empleados: Consulta · Alta · Bajas…); null = no aplica. */
+  protected readonly pestanas = computed(() => pestanasDeRuta(this.sesion.menu(), this.url()));
+
+  /** ¿Esta opción del menú es la de la pantalla actual? (las opciones juntas tienen varias rutas). */
+  protected opcionActiva(o: { ruta: string; rutas?: string[] }): boolean {
+    const ruta = this.url().split(/[?#]/)[0];
+    return (o.rutas ?? [o.ruta]).some((r) => ruta === r || ruta.startsWith(r + '/'));
+  }
+
+  protected rutaActiva(r: string): boolean {
+    const ruta = this.url().split(/[?#]/)[0];
+    return ruta === r || ruta.startsWith(r + '/');
+  }
 
   protected abierto(grupo: string): boolean {
     return this.abiertos().has(grupo);

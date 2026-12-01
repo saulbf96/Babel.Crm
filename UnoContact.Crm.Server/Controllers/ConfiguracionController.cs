@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using UnoContact.Crm.Application.Acceso;
 using UnoContact.Crm.Application.Campanas;
 using UnoContact.Crm.Application.Configuracion;
 using UnoContact.Crm.Server.Infraestructura;
@@ -12,8 +13,44 @@ namespace UnoContact.Crm.Server.Controllers;
 public sealed class ConfiguracionController(
     IServicioConfiguracion servicio,
     IServicioCampanas campanas,
-    IServicioResultadosCampana resultadosCampana) : ControllerBase
+    IServicioResultadosCampana resultadosCampana,
+    IServicioPerfiles perfiles) : ControllerBase
 {
+    // ---------------- Puestos (RH) ----------------
+    [HttpGet("puestos")]
+    public async Task<ActionResult<IReadOnlyList<PuestoAdmin>>> Puestos(CancellationToken cancelacion) =>
+        Ok(await servicio.ConsultarPuestosAsync(cancelacion));
+
+    [HttpPost("puestos")]
+    public async Task<ActionResult<IReadOnlyList<PuestoAdmin>>> GuardarPuesto(SolicitudPuesto solicitud, CancellationToken cancelacion) =>
+        Ok(await servicio.GuardarPuestoAsync(solicitud, User.Identity?.Name ?? "SISTEMA", cancelacion));
+
+    /// <summary>Sin uso se borra; si alguien lo tiene o tuvo, se oculta y se queda para reportes.</summary>
+    [HttpDelete("puestos/{idPuesto:int}")]
+    public async Task<ActionResult<IReadOnlyList<PuestoAdmin>>> EliminarPuesto(byte idPuesto, CancellationToken cancelacion) =>
+        Ok(await servicio.EliminarPuestoAsync(idPuesto, User.Identity?.Name ?? "SISTEMA", cancelacion));
+
+    // ---------------- Perfiles de acceso ----------------
+    [HttpGet("perfiles")]
+    public async Task<ActionResult<IReadOnlyList<PerfilAdmin>>> Perfiles(CancellationToken cancelacion) =>
+        Ok(await perfiles.ConsultarAsync(cancelacion));
+
+    /// <summary>Alta o edición (nombre, descripción, activo); regresa la lista actualizada.</summary>
+    [HttpPost("perfiles")]
+    public async Task<ActionResult<IReadOnlyList<PerfilAdmin>>> GuardarPerfil(SolicitudPerfil solicitud, CancellationToken cancelacion) =>
+        Ok(await perfiles.GuardarAsync(solicitud, cancelacion));
+
+    /// <summary>Permisos del perfil (lista completa de claves); regresa la lista actualizada.</summary>
+    [HttpPut("perfiles/{idPerfil:int}/permisos")]
+    public async Task<ActionResult<IReadOnlyList<PerfilAdmin>>> GuardarPermisosPerfil(
+        byte idPerfil, SolicitudPermisosPerfil solicitud, CancellationToken cancelacion) =>
+        Ok(await perfiles.GuardarPermisosAsync(idPerfil, solicitud, cancelacion));
+
+    /// <summary>Elimina un perfil sin usuarios; regresa la lista actualizada.</summary>
+    [HttpDelete("perfiles/{idPerfil:int}")]
+    public async Task<ActionResult<IReadOnlyList<PerfilAdmin>>> EliminarPerfil(byte idPerfil, CancellationToken cancelacion) =>
+        Ok(await perfiles.EliminarAsync(idPerfil, cancelacion));
+
     // ---------------- Resultados por campaña (#7): todo en la pestaña "Resultados de llamada" ----------------
     /// <summary>Campañas para elegir en la pestaña (nombre y si usa lista propia).</summary>
     [HttpGet("campanas")]

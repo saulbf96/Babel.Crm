@@ -60,6 +60,7 @@
         <div class="panel-titulo">
           <mat-icon>description</mat-icon>
           <h2>Baja de {{ d.nombreCompleto }}</h2>
+          <app-cerrar-ventana />
         </div>
         <dl>
           <dt>Fecha de baja</dt>
@@ -93,6 +94,7 @@
       <div class="panel-titulo">
         <mat-icon>{{ modo() === 'baja' ? 'person_remove' : 'person_add' }}</mat-icon>
         <h2>{{ modo() === 'baja' ? 'Dar de baja a' : 'Reactivar a' }} {{ e.nombreCompleto }}</h2>
+        <app-cerrar-ventana />
       </div>
       <p class="panel-detalle">
         {{ e.puesto }} · Usuario: {{ e.usuario || 'sin usuario' }}

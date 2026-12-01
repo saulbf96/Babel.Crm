@@ -55,6 +55,7 @@ public sealed class RepositorioEmpleados(
             new ParametroSp("UsuarioBase", ReglasUsuario.Base(solicitud.Nombre, solicitud.Paterno), DbType.AnsiString, 45),
             new ParametroSp("HashContrasena", hash.Hashear(temporal), DbType.AnsiString, 200),
             new ParametroSp("Permisos", ajustesPermisos, DbType.AnsiString, -1),
+            new ParametroSp("IdPerfil", solicitud.IdPerfil, DbType.Byte),
             // Las demás campañas elegidas (la principal va en IdCartera).
             new ParametroSp("CarterasAcceso",
                 solicitud.Carteras is { Count: > 0 } cs ? string.Join(',', cs.Where(c => c != idCartera)) : null,
@@ -128,7 +129,7 @@ public sealed class RepositorioEmpleados(
                 Activo: Convert.ToBoolean(r["Activo"])),
             cancelacion);
 
-    public async Task<(int IdUsuario, bool EsRoot, short IdPuesto, IReadOnlyList<AjustePermiso> Ajustes)?> PermisosDeEmpleadoAsync(
+    public async Task<(int IdUsuario, bool EsRoot, byte? IdPerfil, IReadOnlyList<AjustePermiso> Ajustes)?> PermisosDeEmpleadoAsync(
         int idEmpleado, CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
@@ -136,13 +137,13 @@ public sealed class RepositorioEmpleados(
             [new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32)],
             r => (IdUsuario: Convert.ToInt32(r["IdUsuario"]),
                   EsRoot: Convert.ToBoolean(r["EsRoot"]),
-                  IdPuesto: Convert.ToInt16(r["IdPuesto"]),
+                  IdPerfil: r["IdPerfil"] is DBNull ? (byte?)null : Convert.ToByte(r["IdPerfil"]),
                   Clave: r["Clave"] is DBNull ? null : Convert.ToString(r["Clave"]),
                   Concedido: r["Concedido"] is not DBNull && Convert.ToBoolean(r["Concedido"])),
             cancelacion);
         if (filas.Count == 0) return null;
         var f = filas[0];
-        return (f.IdUsuario, f.EsRoot, f.IdPuesto,
+        return (f.IdUsuario, f.EsRoot, f.IdPerfil,
                 filas.Where(x => x.Clave is not null).Select(x => new AjustePermiso(x.Clave!, x.Concedido)).ToList());
     }
 
@@ -162,6 +163,8 @@ public sealed class RepositorioEmpleados(
                 new ParametroSp("AplicaHorario", s.AplicaHorario, DbType.Boolean),
                 new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
                 new ParametroSp("Permisos", ajustesPermisos, DbType.AnsiString, -1),
+                new ParametroSp("AsignaPerfil", s.AsignaPerfil, DbType.Boolean),
+                new ParametroSp("IdPerfil", s.IdPerfil, DbType.Byte),
             ],
             cancelacion);
 

@@ -196,12 +196,12 @@ export class Herramienta {
   }
 
   protected abrirEnGestion(fila: CuentaResumen): void {
-    void this.router.navigate(['/asesor'], { queryParams: { id: fila.idCuenta } });
+    void this.router.navigate(['/gestion/nueva'], { queryParams: { id: fila.idCuenta } });
   }
 
   protected abrirSeleccionado(): void {
     const id = this.idCuenta();
-    if (id) void this.router.navigate(['/asesor'], { queryParams: { id } });
+    if (id) void this.router.navigate(['/gestion/nueva'], { queryParams: { id } });
   }
 
   // ------------------------------ Notas ------------------------------------
@@ -431,7 +431,7 @@ export class Herramienta {
     this.idCuenta.set(null);
     this.cuenta.set(null);
     void this.router.navigate(
-      ['/asesor'],
+      ['/gestion/nueva'],
       { queryParams: siguiente ? { id: siguiente.idCuenta } : {} },
     );
   }

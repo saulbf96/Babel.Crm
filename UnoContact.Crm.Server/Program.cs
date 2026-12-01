@@ -2,7 +2,6 @@ using UnoContact.Crm.Infrastructure.Identidad;
 using UnoContact.Crm.Application.Sesion;
 using System.Threading.RateLimiting;
 using UnoContact.Crm.Application;
-using UnoContact.Crm.Domain.Seguridad;
 using UnoContact.Crm.Infrastructure;
 using UnoContact.Crm.Server.Controllers;
 using UnoContact.Crm.Server.Infraestructura;
@@ -32,14 +31,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         opciones.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
     });
 
-// Por defecto todo exige sesión; además hay una política por perfil: [Authorize(Policy = "Administrador")].
+// Por defecto todo exige sesión; cada pantalla pide su permiso ([Permiso("bajas")]); los perfiles viven en la base.
 builder.Services.AddAuthorization(opciones =>
 {
     opciones.FallbackPolicy = opciones.DefaultPolicy;
-    foreach (var perfil in Enum.GetValues<Perfil>())
-    {
-        opciones.AddPolicy(perfil.ToString(), p => p.RequireRole(perfil.ToString()));
-    }
 
     // Una política por opción de menú: [Permiso("bajas")] = "permiso:bajas" (ReglasPermisos).
     foreach (var opcion in CatalogoMenu.Opciones)

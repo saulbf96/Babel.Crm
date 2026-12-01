@@ -24,8 +24,16 @@ public sealed record SolicitudOrdenResultados(string? Contacto, IReadOnlyList<by
 
 public sealed record CalificacionTelefonoConfig(byte IdCalificacion, string Nombre, string Tipo);
 
+/// <summary>Puesto de la empresa (dato de RH; el acceso lo da el perfil).</summary>
+public sealed record PuestoAdmin(byte IdPuesto, string Nombre, bool Activo, int Empleados);
+
+public sealed record SolicitudPuesto(byte? IdPuesto, string? Nombre, bool Activo = true);
+
 public interface IRepositorioConfiguracion
 {
+    Task<IReadOnlyList<PuestoAdmin>> ConsultarPuestosAsync(CancellationToken cancelacion = default);
+    Task GuardarPuestoAsync(byte? idPuesto, string nombre, bool activo, string usuario, CancellationToken cancelacion = default);
+    Task EliminarPuestoAsync(byte idPuesto, string usuario, CancellationToken cancelacion = default);
     Task<IReadOnlyList<ResultadoGeneral>> ConsultarResultadosGeneralesAsync(CancellationToken cancelacion = default);
     Task GuardarResultadoGeneralAsync(byte? id, string nombre, string contacto, string accion, byte? idCalificacion, bool activo, CancellationToken cancelacion = default);
     Task OrdenarResultadosGeneralesAsync(string contacto, string ids, CancellationToken cancelacion = default);
@@ -42,6 +50,9 @@ public interface IRepositorioConfiguracion
 
 public interface IServicioConfiguracion
 {
+    Task<IReadOnlyList<PuestoAdmin>> ConsultarPuestosAsync(CancellationToken cancelacion = default);
+    Task<IReadOnlyList<PuestoAdmin>> GuardarPuestoAsync(SolicitudPuesto solicitud, string usuario, CancellationToken cancelacion = default);
+    Task<IReadOnlyList<PuestoAdmin>> EliminarPuestoAsync(byte idPuesto, string usuario, CancellationToken cancelacion = default);
     Task<IReadOnlyList<ResultadoGeneral>> ConsultarResultadosGeneralesAsync(CancellationToken cancelacion = default);
     Task<IReadOnlyList<ResultadoGeneral>> GuardarResultadoGeneralAsync(SolicitudResultadoGeneral solicitud, CancellationToken cancelacion = default);
     Task<IReadOnlyList<ResultadoGeneral>> OrdenarResultadosGeneralesAsync(SolicitudOrdenResultados solicitud, CancellationToken cancelacion = default);
@@ -152,6 +163,30 @@ public sealed class ServicioConfiguracion(IRepositorioConfiguracion repositorio)
 
     public Task<IReadOnlyList<CalificacionTelefonoConfig>> ConsultarCalificacionesAsync(CancellationToken cancelacion = default) =>
         repositorio.ConsultarCalificacionesAsync(cancelacion);
+
+    // ---------------- Puestos (RH) ----------------
+    public Task<IReadOnlyList<PuestoAdmin>> ConsultarPuestosAsync(CancellationToken cancelacion = default) =>
+        repositorio.ConsultarPuestosAsync(cancelacion);
+
+    public async Task<IReadOnlyList<PuestoAdmin>> GuardarPuestoAsync(
+        SolicitudPuesto solicitud, string usuario, CancellationToken cancelacion = default)
+    {
+        ArgumentNullException.ThrowIfNull(solicitud);
+        var nombre = solicitud.Nombre?.Trim();
+        if (string.IsNullOrEmpty(nombre))
+            throw new ArgumentException("Escribe el nombre del puesto.", nameof(solicitud));
+        if (nombre.Length > 100)
+            throw new ArgumentException("El nombre del puesto es muy largo (máximo 100 letras).", nameof(solicitud));
+        await repositorio.GuardarPuestoAsync(solicitud.IdPuesto, nombre, solicitud.Activo, usuario, cancelacion);
+        return await repositorio.ConsultarPuestosAsync(cancelacion);
+    }
+
+    public async Task<IReadOnlyList<PuestoAdmin>> EliminarPuestoAsync(byte idPuesto, string usuario, CancellationToken cancelacion = default)
+    {
+        if (idPuesto == 0) throw new ArgumentException("El puesto no es válido.", nameof(idPuesto));
+        await repositorio.EliminarPuestoAsync(idPuesto, usuario, cancelacion);
+        return await repositorio.ConsultarPuestosAsync(cancelacion);
+    }
 
     private static string TipoValido(string? tipo)
     {

@@ -1,5 +1,3 @@
-using UnoContact.Crm.Domain.Seguridad;
-using Microsoft.Extensions.Options;
 
 namespace UnoContact.Crm.Application.Acceso;
 
@@ -9,7 +7,8 @@ public sealed record ResultadoAcceso(
     bool Exitoso,
     string? Mensaje,
     UsuarioCrm? Usuario = null,
-    IReadOnlyCollection<Perfil>? Perfiles = null,
+    // Nombre del perfil de acceso (de la base); vacío = sin perfil.
+    IReadOnlyCollection<string>? Perfiles = null,
     MotivoCambioContrasena MotivoCambio = MotivoCambioContrasena.Ninguno,
     // Opciones de menú que puede usar (ReglasPermisos). Van en la cookie.
     IReadOnlyCollection<string>? Permisos = null,
@@ -36,7 +35,7 @@ public interface IServicioAcceso
 public sealed class ServicioAcceso(
     IRepositorioUsuarios repositorio,
     IControlIntentos intentos,
-    IOptions<MapeoPerfiles> mapeo,
+    IRepositorioPerfiles perfilesUsuario,
     TimeProvider reloj) : IServicioAcceso
 {
     public const int IntentosPermitidos = 3;
@@ -92,13 +91,14 @@ public sealed class ServicioAcceso(
             return ResultadoAcceso.Rechazado("El usuario no está activo. Repórtalo a tu administrador.");
         }
 
-        var perfiles = mapeo.Value.PerfilesDe(encontrado.IdPuesto);
-        // Permisos = lo de su puesto + ajustes que le dio un administrador (ROOT = todo).
+        // Permisos = los de SU PERFIL (seg.Perfil, configurable) + ajustes que le dio un administrador (ROOT = todo).
+        var delPerfil = await perfilesUsuario.DeUsuarioAsync(encontrado.IdUsuario, cancelacion);
+        IReadOnlyCollection<string> perfiles = delPerfil.Perfil is { } nombre ? [nombre] : [];
         var ajustes = await repositorio.PermisosAsync(encontrado.IdUsuario, cancelacion);
-        var permisos = ReglasPermisos.Efectivos(perfiles, encontrado.EsRoot, ajustes);
+        var permisos = ReglasPermisos.Efectivos(delPerfil.Permisos, encontrado.EsRoot, ajustes);
         if (!permisos.Any(p => p != ReglasPermisos.Inicio))
         {
-            return ResultadoAcceso.Rechazado("Tu puesto no tiene acceso al sistema. Repórtalo a tu administrador.");
+            return ResultadoAcceso.Rechazado("Tu usuario no tiene un perfil de acceso al sistema. Repórtalo a tu administrador.");
         }
 
         // Horario de acceso (PoliticaHorario): fuera de horario no puede iniciar sesión.

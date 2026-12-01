@@ -1,3 +1,4 @@
+import { CerrarVentana } from '../cerrar-ventana/cerrar-ventana';
 import { Component, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -20,12 +21,13 @@ export interface DatosCredenciales {
  */
 @Component({
   selector: 'app-credenciales-dialogo',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [CerrarVentana, MatButtonModule, MatIconModule],
   template: `
     <div class="cred">
       <div class="titulo">
         <span class="icono"><mat-icon>{{ contrasena() ? 'key' : 'help' }}</mat-icon></span>
         <h2>{{ datos.titulo }}</h2>
+        <app-cerrar-ventana />
       </div>
       <p class="nombre">{{ datos.nombre }}</p>
 

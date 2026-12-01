@@ -254,3 +254,219 @@ mat-checkbox {
   color: #1f2937;
 }
 
+/* ---------- Perfiles ---------- */
+.tabla.perfiles {
+  max-width: 1100px;
+}
+
+.tabla.perfiles .celda {
+  max-width: 220px;
+}
+
+.tabla.perfiles .celda.descripcion {
+  max-width: 380px;
+}
+
+.col-usos {
+  width: 80px;
+  text-align: right;
+}
+
+.tabla tr.permisos-perfil td {
+  padding: 8px 12px 14px;
+  background: #f8fafc;
+}
+
+/* ---------- Perfiles: lista + panel con Guardar ---------- */
+.encabezado-perfiles {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 1100px;
+}
+
+.encabezado-perfiles .espacio {
+  flex: 1;
+}
+
+.nombre-perfil {
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.panel-perfil {
+  margin: 8px 0 14px;
+  padding: 14px 16px;
+  max-width: 1100px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.panel-perfil h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.panel-perfil h4 {
+  margin: 14px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.campos-perfil {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.campos-perfil label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.campos-perfil .crece {
+  flex: 1;
+  min-width: 260px;
+}
+
+.campos-perfil .celda.descripcion {
+  max-width: none;
+}
+
+.nota-perfil {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: #475569;
+}
+
+.nota-perfil mat-icon {
+  color: #94a3b8;
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.pie-perfil {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+}
+
+/* ---------- Puestos ---------- */
+.tabla.puestos {
+  max-width: 820px;
+}
+
+.panel-puesto {
+  max-width: 820px;
+}
+
+
+/* Barra de cambios pendientes (orden / lista propia / reglas): se guardan con botón, nunca solos. */
+.barra-pendiente {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 1000px;
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(0, 48, 135, 0.06);
+  font-size: 14px;
+  color: #012169;
+}
+
+.barra-pendiente .espacio {
+  flex: 1;
+}
+
+/* Columnas cortas (Personas, Permisos, Empleados, Minutos, Estatus): título y dato alineados igual. */
+.tabla th.col-usos,
+.tabla td.col-usos,
+.tabla th.col-activo,
+.tabla td.col-activo {
+  text-align: center;
+  padding-right: 8px;
+}
+
+.tabla th.col-acciones {
+  text-align: right;
+}
+
+/* ---------- Alineación general de las tablas de Configuración ---------- */
+.tabla th,
+.tabla td {
+  vertical-align: middle;
+}
+
+/* Botones de la columna de acciones en una sola línea y centrados verticalmente (Editar, flechas, 🗑). */
+.tabla td.col-acciones {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.tabla td.col-acciones > *,
+.tabla td.col-acciones > span > button {
+  vertical-align: middle;
+}
+
+.tabla td.col-acciones .mat-mdc-icon-button {
+  margin-left: 2px;
+}
+
+/* Columnas de listas desplegables / texto corto: título y dato a la izquierda, mismo ancho. */
+.tabla th.col-sel,
+.tabla td.col-sel {
+  text-align: left;
+}
+
+/* Etiquetas dentro de columnas (Pide promesa, Activo): sin margen para que caigan bajo su título. */
+.tabla td.col-sel .chip,
+.tabla td.col-activo .chip {
+  margin-left: 0;
+}
+
+/* ---------- Un solo ancho para TODO en Configuración ----------
+   Encabezado (texto + botón Nuevo), tablas, paneles de edición y barras usan el mismo ancho,
+   para que el botón "Nuevo" quede alineado con el borde derecho de la tabla. */
+.encabezado-perfiles,
+.tabla.perfiles,
+.tabla.puestos,
+.tabla.resultados,
+.panel-perfil,
+.panel-puesto,
+.barra-pendiente,
+.modo {
+  width: 100%;
+  max-width: 1000px;
+  box-sizing: border-box;
+}
+
+/* Panel de Editar dentro de la tabla: la descripción ocupa el espacio y "Activo" queda junto a ella. */
+.tabla .panel-perfil .celda.descripcion,
+.panel-perfil .campos-perfil .crece .celda {
+  width: 100%;
+  max-width: none;
+}
+
+.panel-perfil .campos-perfil .crece {
+  flex: 1 1 320px;
+}
+
+.panel-perfil .campos-perfil mat-checkbox {
+  margin-bottom: 2px;
+}

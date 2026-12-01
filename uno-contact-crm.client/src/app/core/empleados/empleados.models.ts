@@ -39,6 +39,8 @@ export interface FiltroEmpleados {
 /** Datos del alta de empleado (equivale a FRM_ALTAEMPLEADOS: usa la cartera de la sesión). */
 export interface SolicitudAltaEmpleado {
   idPuesto: number;
+  /** Perfil de acceso: qué puede hacer en el sistema (null = sin acceso). */
+  idPerfil?: number | null;
   idSexo: number;
   horaEntrada: string | null; // "HH:mm:ss"; las dos vacías = no aplica horario
   horaSalida: string | null;
@@ -71,6 +73,9 @@ export interface AltaRegistrada {
 
 /** Edición de empleado (NUEVO: BABEL no tenía edición). */
 export interface SolicitudEdicionEmpleado {
+  /** true = cambiar su perfil de acceso a idPerfil (null = sin acceso). */
+  asignaPerfil?: boolean;
+  idPerfil?: number | null;
   nombre: string;
   paterno: string;
   materno: string;

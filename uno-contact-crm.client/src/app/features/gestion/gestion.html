@@ -65,6 +65,16 @@
     <mat-progress-bar mode="indeterminate" />
   }
 
+  <!-- Avisos de la cuenta: entre el buscador y la cuenta, a todo lo ancho (01/12/2026). -->
+  @if (cuenta()) {
+    @if (textoGestionadaHoy(); as t) {
+      <div class="aviso-franja gestionada-hoy" role="status"><mat-icon>history</mat-icon> {{ t }}</div>
+    }
+    @if (enUsoPor().length) {
+      <div class="aviso-franja en-uso" role="status"><mat-icon>group</mat-icon> {{ textoEnUso() }}</div>
+    }
+  }
+
   @if (cuenta(); as c) {
     <div class="cuerpo">
       <!-- ============ Izquierda: cuenta y teléfonos ============ -->
@@ -184,8 +194,8 @@
             aria-label="Tipo de llamada"
             hideSingleSelectionIndicator
           >
-            <mat-button-toggle value="saliente">Saliente (yo llamé)</mat-button-toggle>
-            <mat-button-toggle value="entrante">Entrante (me llamaron)</mat-button-toggle>
+            <mat-button-toggle value="saliente">Saliente</mat-button-toggle>
+            <mat-button-toggle value="entrante">Entrante</mat-button-toggle>
           </mat-button-toggle-group>
         </div>
 
@@ -274,6 +284,23 @@
 
         @if (error()) {
           <p class="error" role="alert">{{ error() }}</p>
+        }
+
+        @if (conflicto()) {
+          <div class="conflicto" role="alert">
+            <mat-icon>warning_amber</mat-icon>
+            <div class="conflicto-texto">
+              {{ textoConflicto() }}
+              <div class="conflicto-botones">
+                <button mat-stroked-button type="button" (click)="verLoNuevo()" [disabled]="guardando()">
+                  <mat-icon>refresh</mat-icon> Ver lo nuevo
+                </button>
+                <button mat-flat-button color="primary" type="button" (click)="guardarDeTodosModos()" [disabled]="guardando()">
+                  Guardar de todos modos
+                </button>
+              </div>
+            </div>
+          </div>
         }
 
         <div class="acciones">

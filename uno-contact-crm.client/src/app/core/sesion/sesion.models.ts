@@ -1,4 +1,5 @@
-export type Perfil = 'Asesor' | 'Supervisor' | 'Administrador';
+/** Nombre del perfil de acceso (los perfiles viven en la base y se configuran en Configuración → Perfiles). */
+export type Perfil = string;
 
 export interface OpcionMenu {
   clave: string;
@@ -6,6 +7,8 @@ export interface OpcionMenu {
   icono: string;
   ruta: string;
   grupo?: string;
+  /** Opción que junta varias pantallas (p. ej. Empleados = Consulta + Alta + Bajas): sus rutas. */
+  rutas?: string[];
 }
 
 export interface Sesion {

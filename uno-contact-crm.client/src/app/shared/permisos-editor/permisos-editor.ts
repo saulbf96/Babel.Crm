@@ -22,10 +22,11 @@ const TODO = '__todo__';
   template: `
     <div class="permisos">
       @for (g of grupos(); track g.nombre) {
-        <mat-form-field appearance="outline" class="grupo" subscriptSizing="dynamic">
+        <mat-form-field appearance="outline" class="grupo" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>{{ g.nombre }}</mat-label>
           <mat-select
             multiple
+            placeholder="Ninguno"
             [value]="valorDe(g)"
             [disabled]="deshabilitado() || !algunaEditable(g)"
             (selectionChange)="cambiar(g, $event)"
