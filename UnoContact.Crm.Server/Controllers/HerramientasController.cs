@@ -13,28 +13,13 @@ namespace UnoContact.Crm.Server.Controllers;
 [Authorize(Policy = "Gestion")]
 public sealed class HerramientasController(IServicioHerramientas servicio) : ControllerBase
 {
-    // --- Notas (F7) ---
+    // --- Notas de la cuenta (solo consulta) ---
     [HttpGet("notas/{idCuenta:long}")]
     public async Task<ActionResult<IReadOnlyList<NotaResumen>>> Notas(
         long idCuenta, CancellationToken cancelacion) =>
         Ok(await servicio.ConsultarNotasAsync(idCuenta, cancelacion));
 
-    [HttpPost("notas/{idCuenta:long}")]
-    public async Task<ActionResult<ResultadoOperacion>> RegistrarNota(
-        long idCuenta, SolicitudNota solicitud, CancellationToken cancelacion) =>
-        Ok(await servicio.RegistrarNotaAsync(solicitud with { IdCuenta = idCuenta }, cancelacion));
-
-    // --- Bloc de notas (F8) ---
-    [HttpGet("bloc-nota")]
-    public async Task<ActionResult<BlocNotaDto>> BlocNota(CancellationToken cancelacion) =>
-        Ok(await servicio.ConsultarBlocNotaAsync(cancelacion));
-
-    [HttpPut("bloc-nota")]
-    public async Task<ActionResult<ResultadoOperacion>> GuardarBlocNota(
-        [FromBody] GuardarTextoDto solicitud, CancellationToken cancelacion) =>
-        Ok(await servicio.GuardarBlocNotaAsync(solicitud.Texto ?? string.Empty, cancelacion));
-
-    // --- Bloquear = receso/break (Ctrl+B) ---
+    // --- Recesos ---
     [HttpGet("recesos")]
     public async Task<ActionResult<IReadOnlyList<RecesoResumen>>> Recesos(CancellationToken cancelacion) =>
         Ok(await servicio.ConsultarRecesosAsync(cancelacion));
@@ -88,5 +73,5 @@ public sealed class HerramientasController(IServicioHerramientas servicio) : Con
         Ok(await servicio.ActualizarDemograficoAsync(solicitud with { IdCuenta = idCuenta }, cancelacion));
 }
 
-/// <summary>Cuerpo simple para acciones que solo necesitan un texto (bloc, receso, estatus).</summary>
+/// <summary>Cuerpo simple para acciones que solo necesitan un texto (receso, estatus).</summary>
 public sealed record GuardarTextoDto(string? Texto);

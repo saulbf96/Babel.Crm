@@ -33,7 +33,6 @@ public sealed class RepositorioEmpleados(
         SolicitudAltaEmpleado solicitud,
         byte idCartera,
         string usuario,
-        string? ajustesPermisos,
         CancellationToken cancelacion = default)
     {
         // Contraseña temporal ÚNICA por persona (se regresa para mostrarla una sola vez).
@@ -54,7 +53,6 @@ public sealed class RepositorioEmpleados(
             // El alta crea también el usuario (misma transacción en la base).
             new ParametroSp("UsuarioBase", ReglasUsuario.Base(solicitud.Nombre, solicitud.Paterno), DbType.AnsiString, 45),
             new ParametroSp("HashContrasena", hash.Hashear(temporal), DbType.AnsiString, 200),
-            new ParametroSp("Permisos", ajustesPermisos, DbType.AnsiString, -1),
             new ParametroSp("IdPerfil", solicitud.IdPerfil, DbType.Byte),
             // Las demás campañas elegidas (la principal va en IdCartera).
             new ParametroSp("CarterasAcceso",
@@ -129,7 +127,7 @@ public sealed class RepositorioEmpleados(
                 Activo: Convert.ToBoolean(r["Activo"])),
             cancelacion);
 
-    public async Task<(int IdUsuario, bool EsRoot, byte? IdPerfil, IReadOnlyList<AjustePermiso> Ajustes)?> PermisosDeEmpleadoAsync(
+    public async Task<(int IdUsuario, bool EsRoot, byte? IdPerfil)?> PerfilDeEmpleadoAsync(
         int idEmpleado, CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
@@ -137,17 +135,12 @@ public sealed class RepositorioEmpleados(
             [new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32)],
             r => (IdUsuario: Convert.ToInt32(r["IdUsuario"]),
                   EsRoot: Convert.ToBoolean(r["EsRoot"]),
-                  IdPerfil: r["IdPerfil"] is DBNull ? (byte?)null : Convert.ToByte(r["IdPerfil"]),
-                  Clave: r["Clave"] is DBNull ? null : Convert.ToString(r["Clave"]),
-                  Concedido: r["Concedido"] is not DBNull && Convert.ToBoolean(r["Concedido"])),
+                  IdPerfil: r["IdPerfil"] is DBNull ? (byte?)null : Convert.ToByte(r["IdPerfil"])),
             cancelacion);
-        if (filas.Count == 0) return null;
-        var f = filas[0];
-        return (f.IdUsuario, f.EsRoot, f.IdPerfil,
-                filas.Where(x => x.Clave is not null).Select(x => new AjustePermiso(x.Clave!, x.Concedido)).ToList());
+        return filas.Count == 0 ? null : filas[0];
     }
 
-    public Task EditarAsync(int idEmpleado, byte idCartera, SolicitudEdicionEmpleado s, string usuario, string? ajustesPermisos, CancellationToken cancelacion = default) =>
+    public Task EditarAsync(int idEmpleado, byte idCartera, SolicitudEdicionEmpleado s, string usuario, CancellationToken cancelacion = default) =>
         ejecutor.EjecutarAsync(
             "BABEL_UNIFICADA.rh.USP_EDITA_EMPLEADO",
             [
@@ -162,7 +155,6 @@ public sealed class RepositorioEmpleados(
                 new ParametroSp("HoraSalida", s.HoraSalida?.ToTimeSpan(), DbType.Time),
                 new ParametroSp("AplicaHorario", s.AplicaHorario, DbType.Boolean),
                 new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
-                new ParametroSp("Permisos", ajustesPermisos, DbType.AnsiString, -1),
                 new ParametroSp("AsignaPerfil", s.AsignaPerfil, DbType.Boolean),
                 new ParametroSp("IdPerfil", s.IdPerfil, DbType.Byte),
             ],

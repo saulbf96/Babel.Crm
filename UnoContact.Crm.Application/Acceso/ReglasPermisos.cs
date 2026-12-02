@@ -2,12 +2,9 @@ using UnoContact.Crm.Application.Sesion;
 
 namespace UnoContact.Crm.Application.Acceso;
 
-/// <summary>Ajuste de permiso de un usuario contra lo de su puesto.</summary>
-public sealed record AjustePermiso(string Clave, bool Concedido);
-
 /// <summary>
 /// Permisos por opción de menú (26/11/2026). Reglas del usuario:
-///  - Permisos efectivos = lo del PERFIL del usuario (seg.Perfil, configurable) + ajustes por usuario. ROOT parte de TODO.
+///  - Permisos = SOLO los del PERFIL del usuario (seg.Perfil, configurable). ROOT tiene todos. Nadie tiene permisos por fuera (02/12/2026).
 ///  - "inicio" siempre se tiene.
 ///  - Solo administradores (perfil Administrador) o ROOT dan permisos, y solo los que ellos tienen.
 ///  - Nadie cambia sus propios permisos (lo hace otro administrador); ROOT sí puede.
@@ -30,34 +27,13 @@ public static class ReglasPermisos
             ? Todas.ToHashSet(StringComparer.Ordinal)
             : permisosDelPerfil.Where(Todas.Contains).ToHashSet(StringComparer.Ordinal);
 
-    /// <summary>Permisos efectivos = los del perfil + ajustes de la persona (+ inicio siempre).</summary>
-    public static IReadOnlySet<string> Efectivos(IEnumerable<string> permisosDelPerfil, bool esRoot, IEnumerable<AjustePermiso> ajustes)
+    /// <summary>Lo que puede hacer: los permisos de su perfil (ROOT, todos) + inicio siempre.</summary>
+    public static IReadOnlySet<string> Efectivos(IEnumerable<string> permisosDelPerfil, bool esRoot)
     {
         var permisos = Base(permisosDelPerfil, esRoot);
-        foreach (var a in ajustes.Where(a => Todas.Contains(a.Clave)))
-        {
-            if (a.Concedido) permisos.Add(a.Clave);
-            else permisos.Remove(a.Clave);
-        }
         permisos.Add(Inicio);
         return permisos;
     }
-
-    /// <summary>Ajustes a guardar para que, con la base del puesto, queden exactamente los deseados.</summary>
-    public static IReadOnlyList<AjustePermiso> Ajustes(IReadOnlySet<string> baseDelPuesto, IEnumerable<string> deseados)
-    {
-        var quiero = deseados.Where(Todas.Contains).ToHashSet(StringComparer.Ordinal);
-        quiero.Add(Inicio);
-        return Todas
-            .Where(c => c != Inicio && quiero.Contains(c) != baseDelPuesto.Contains(c))
-            .OrderBy(c => c, StringComparer.Ordinal)
-            .Select(c => new AjustePermiso(c, quiero.Contains(c)))
-            .ToList();
-    }
-
-    /// <summary>Formato para la base: "clave:1,clave:0".</summary>
-    public static string Serializar(IEnumerable<AjustePermiso> ajustes) =>
-        string.Join(',', ajustes.Select(a => $"{a.Clave}:{(a.Concedido ? 1 : 0)}"));
 
     /// <summary>
     /// ¿Puede este usuario dar o quitar permisos? Lo decide el permiso 'administrar-permisos' de su perfil

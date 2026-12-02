@@ -235,11 +235,6 @@ public sealed class ServicioAccesoTests
         public Task<ReusoContrasena> RevisarReusoAsync(int idUsuario, string contrasena, int recordadas, CancellationToken cancelacion) =>
             Task.FromResult(ReusoContrasena.Ninguno);
 
-        public List<AjustePermiso> Ajustes { get; } = [];
-
-        public Task<IReadOnlyList<AjustePermiso>> PermisosAsync(int idUsuario, CancellationToken cancelacion) =>
-            Task.FromResult<IReadOnlyList<AjustePermiso>>(Ajustes);
-
         public Task BloquearAsync(string usuario, string ip, string equipo, byte intentos, CancellationToken cancelacion)
         {
             Bloqueado = true;

@@ -169,6 +169,10 @@ a.submenu {
   flex: 1;
 }
 
+.boton-notas {
+  margin-right: 8px;
+}
+
 /* Reloj de inactividad (30:00 hacia abajo) */
 .reloj {
   display: inline-flex;
@@ -215,6 +219,11 @@ a.submenu {
 
 .contenido {
   padding: 24px;
+}
+
+/* Con la nota minimizada se puede bajar lo suficiente para que la burbuja no tape el último botón. */
+.contenido.con-burbuja {
+  padding-bottom: 96px;
 }
 
 /* ---------- Receso: por encima de todo (menú y barra), por debajo de los avisos (1000) ---------- */

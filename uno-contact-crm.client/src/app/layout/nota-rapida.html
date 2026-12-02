@@ -1,0 +1,64 @@
+<div class="capa">
+  @if (servicio.nota(); as n) {
+  @if (n.estado === 'abierta') {
+    <section
+      class="nota"
+      [class]="n.color"
+      [class.fantasma]="n.fantasma"
+      cdkDrag
+      [cdkDragDisabled]="n.fantasma"
+      cdkDragBoundary=".capa"
+      [cdkDragFreeDragPosition]="lugar()"
+      (cdkDragEnded)="soltar($event)"
+      animate.enter="entra"
+      animate.leave="sale"
+      aria-label="Nota rápida"
+    >
+      <div class="papel" [attr.inert]="n.fantasma ? '' : null">
+        <header cdkDragHandle>
+          <mat-icon aria-hidden="true">sticky_note_2</mat-icon>
+          <h2>Nota rápida</h2>
+          <button type="button" matTooltip="Minimizar" aria-label="Minimizar nota" (click)="servicio.cambiar({ estado: 'minimizada' })"><mat-icon>remove</mat-icon></button>
+          <button type="button" matTooltip="Cerrar" aria-label="Cerrar nota" (click)="servicio.cambiar({ estado: 'cerrada' })"><mat-icon>close</mat-icon></button>
+        </header>
+        <textarea
+          [attr.maxlength]="largo"
+          placeholder="Escribe aquí…"
+          aria-label="Texto de la nota"
+          [value]="n.texto"
+          (input)="servicio.cambiar({ texto: $any($event.target).value })"
+        ></textarea>
+        <footer>
+          @for (c of colores; track c) {
+            <button
+              type="button"
+              class="punto"
+              [class]="c"
+              [class.elegido]="c === n.color"
+              [attr.aria-pressed]="c === n.color"
+              [attr.aria-label]="'Color ' + c"
+              (click)="servicio.cambiar({ color: c })"
+            ></button>
+          }
+          <span class="contador">{{ servicio.sinConexion() ? 'Sin conexión, se guardará sola' : n.texto.length + '/' + largo }}</span>
+        </footer>
+      </div>
+      <!-- Fuera del papel: en modo fantasma es lo único que se ve completo y recibe clics. -->
+      <button
+        type="button"
+        class="ojo"
+        [matTooltip]="n.fantasma ? 'Volver a la nota' : 'Ver y usar lo que está debajo'"
+        [attr.aria-label]="n.fantasma ? 'Volver a la nota' : 'Hacer transparente la nota'"
+        [attr.aria-pressed]="n.fantasma"
+        (click)="servicio.cambiar({ fantasma: !n.fantasma })"
+      >
+        <mat-icon>{{ n.fantasma ? 'visibility_off' : 'visibility' }}</mat-icon>
+      </button>
+    </section>
+  } @else if (n.estado === 'minimizada') {
+    <button type="button" class="burbuja" [class]="n.color" matTooltip="Abrir nota" matTooltipPosition="left" aria-label="Abrir nota" animate.enter="aparece" (click)="abrir()">
+      <mat-icon>sticky_note_2</mat-icon>
+    </button>
+  }
+  }
+</div>

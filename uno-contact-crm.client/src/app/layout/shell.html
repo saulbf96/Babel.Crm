@@ -48,6 +48,11 @@
       </button>
       <span class="titulo">UNO Contact</span>
       <span class="espacio"></span>
+      @if (nota(); as n) {
+        <button mat-button type="button" class="boton-notas" matTooltip="Abrir mi nota" (click)="n.abrir()">
+          <mat-icon>sticky_note_2</mat-icon> Notas
+        </button>
+      }
       <span class="reloj hora" [matTooltip]="fechaHoy()">
         <mat-icon>schedule</mat-icon>{{ horaActual() }}
       </span>
@@ -66,7 +71,7 @@
       </button>
     </mat-toolbar>
 
-    <main class="contenido">
+    <main class="contenido" [class.con-burbuja]="nota()?.estado() === 'minimizada'">
       @if (pestanas(); as p) {
         <nav mat-tab-nav-bar [tabPanel]="panelPestanas" class="pestanas-grupo" mat-stretch-tabs="false" mat-align-tabs="start">
           @for (t of p; track t.ruta) {
@@ -82,6 +87,10 @@
     </main>
   </mat-sidenav-content>
 </mat-sidenav-container>
+
+@if (sesion.tienePermiso('herramientas-notas')) {
+  <app-nota-rapida [attr.inert]="receso.activo() ? '' : null" />
+}
 
 <!-- Receso: cubre TODA la app (menú incluido); solo deja regresar o cerrar sesión. -->
 @if (receso.porConfirmar(); as t) {

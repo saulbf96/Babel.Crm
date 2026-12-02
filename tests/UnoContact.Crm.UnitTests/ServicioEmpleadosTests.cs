@@ -319,8 +319,8 @@ public sealed class ServicioEmpleadosTests
         public Task EliminarAsync(byte idPerfil, string usuario, CancellationToken cancelacion = default) => throw new NotImplementedException();
     }
 
-    private static SolicitudAltaEmpleado AltaCon(byte? idPerfil, IReadOnlyList<string>? permisos = null) =>
-        new(14, 1, Entrada, Salida, "PRUEBA", "PERFIL", "LOPEZ", Permisos: permisos, IdPerfil: idPerfil);
+    private static SolicitudAltaEmpleado AltaCon(byte? idPerfil) =>
+        new(14, 1, Entrada, Salida, "PRUEBA", "PERFIL", "LOPEZ", IdPerfil: idPerfil);
 
     [Fact]
     public async Task Alta_con_perfil_que_el_actor_tiene_pasa()
@@ -360,13 +360,29 @@ public sealed class ServicioEmpleadosTests
         Assert.Null(repositorio.SolicitudRecibida!.IdPerfil);
     }
 
+    private static SolicitudEdicionEmpleado CambiaPerfil(byte? idPerfil) =>
+        new("ANA", "PEREZ", "LOPEZ", 14, 2, Entrada, Salida, AsignaPerfil: true, IdPerfil: idPerfil);
+
     [Fact]
-    public async Task Alta_con_casillas_guarda_solo_lo_distinto_al_perfil()
+    public async Task Editar_cambia_el_perfil_si_tiene_esos_permisos()
     {
-        var repositorio = new RepositorioEmpleadosFalso();
+        var repositorio = new RepositorioEmpleadosFalso { Destino = (2, false, 1) };
         var actor = new UsuarioActualFalso { Permisos = ["inicio", "gestion-nueva", "bajas", "administrar-permisos"] };
-        await new ServicioEmpleados(repositorio, actor, new PerfilesFalsos()).AltaAsync(AltaCon(1, ["gestion-nueva", "bajas"]));
-        Assert.Equal("bajas:1", repositorio.AjustesAlta);
+        await new ServicioEmpleados(repositorio, actor, new PerfilesFalsos()).EditarAsync(10, CambiaPerfil(3));
+        Assert.Equal((byte)3, repositorio.Edicion!.IdPerfil);
+    }
+
+    [Theory]
+    [InlineData(2, "gestion-nueva,administrar-permisos")] // el perfil nuevo trae "bajas" y él no
+    [InlineData(2, "gestion-nueva,bajas")]                // no puede dar permisos
+    [InlineData(1, "gestion-nueva,bajas,administrar-permisos")] // es él mismo
+    public async Task Editar_no_cambia_el_perfil(int idUsuarioDestino, string permisos)
+    {
+        var repositorio = new RepositorioEmpleadosFalso { Destino = (idUsuarioDestino, false, 1) };
+        var actor = new UsuarioActualFalso { Permisos = permisos.Split(',') };
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            new ServicioEmpleados(repositorio, actor, new PerfilesFalsos()).EditarAsync(10, CambiaPerfil(3)));
+        Assert.Null(repositorio.Edicion);
     }
 
     private sealed class RepositorioEmpleadosFalso : IRepositorioEmpleados
@@ -383,14 +399,12 @@ public sealed class ServicioEmpleadosTests
 
         public byte? EdicionCartera { get; private set; }
 
-        public string? AjustesAlta { get; private set; }
+        public (int IdUsuario, bool EsRoot, byte? IdPerfil)? Destino { get; set; }
 
-        public (int IdUsuario, bool EsRoot, byte? IdPerfil, IReadOnlyList<AjustePermiso> Ajustes)? Destino { get; set; }
-
-        public Task<(int IdUsuario, bool EsRoot, byte? IdPerfil, IReadOnlyList<AjustePermiso> Ajustes)?> PermisosDeEmpleadoAsync(
+        public Task<(int IdUsuario, bool EsRoot, byte? IdPerfil)?> PerfilDeEmpleadoAsync(
             int idEmpleado, CancellationToken cancelacion = default) => Task.FromResult(Destino);
 
-        public Task EditarAsync(int idEmpleado, byte idCartera, SolicitudEdicionEmpleado solicitud, string usuario, string? ajustesPermisos, CancellationToken cancelacion = default)
+        public Task EditarAsync(int idEmpleado, byte idCartera, SolicitudEdicionEmpleado solicitud, string usuario, CancellationToken cancelacion = default)
         {
             Edicion = solicitud;
             EdicionCartera = idCartera;
@@ -443,10 +457,8 @@ public sealed class ServicioEmpleadosTests
             SolicitudAltaEmpleado solicitud,
             byte idCartera,
             string usuario,
-            string? ajustesPermisos,
             CancellationToken cancelacion = default)
         {
-            AjustesAlta = ajustesPermisos;
             SolicitudRecibida = solicitud;
             IdCarteraRecibido = idCartera;
             UsuarioRecibido = usuario;

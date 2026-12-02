@@ -3,7 +3,6 @@ import { cambioContrasenaGuard, permisoGuard, requiereCambioGuard, sesionGuard }
 import { Acceso } from './features/acceso/acceso';
 import { AccesoDenegado } from './features/acceso-denegado/acceso-denegado';
 import { Inicio } from './features/inicio/inicio';
-import { Herramienta } from './features/herramienta/herramienta';
 import { Shell } from './layout/shell';
 
 export const routes: Routes = [
@@ -23,7 +22,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
       { path: 'inicio', component: Inicio, title: 'Inicio · UNO Contact' },
 
-      // --- Menú Gestión (4 submenús del legacy) ---
+      // --- Gestión ---
       // La dirección vieja /asesor manda a la nueva (con su ?id= si traía cuenta).
       { path: 'asesor', redirectTo: 'gestion/nueva' },
       {
@@ -34,76 +33,34 @@ export const routes: Routes = [
         title: 'Nueva Gestion · UNO Contact',
       },
       {
-        path: 'gestion/bloquear',
-        canMatch: [permisoGuard('gestion-bloquear')],
-        component: Herramienta,
-        data: { modo: 'bloquear' },
-        title: 'Bloquear · UNO Contact',
-      },
-      {
-        path: 'gestion/cancelar',
-        canMatch: [permisoGuard('gestion-cancelar')],
-        component: Herramienta,
-        data: { modo: 'cancelar' },
-        title: 'Cancelar · UNO Contact',
-      },
-      {
         path: 'gestion/agendar-llamada',
         canMatch: [permisoGuard('gestion-agendar')],
-        component: Herramienta,
+        loadComponent: () => import('./features/herramienta/herramienta').then((m) => m.Herramienta),
         data: { modo: 'agendar-llamada' },
         title: 'Agendar Llamada · UNO Contact',
       },
 
-      // --- Menú Herramientas (7 submenús del legacy) ---
-      {
-        path: 'herramientas/buscar',
-        canMatch: [permisoGuard('herramientas-buscar')],
-        component: Herramienta,
-        data: { modo: 'buscar' },
-        title: 'Buscar · UNO Contact',
-      },
-      {
-        path: 'herramientas/notas',
-        canMatch: [permisoGuard('herramientas-notas')],
-        component: Herramienta,
-        data: { modo: 'notas' },
-        title: 'Notas · UNO Contact',
-      },
-      {
-        path: 'herramientas/bloc-notas',
-        canMatch: [permisoGuard('herramientas-bloc')],
-        component: Herramienta,
-        data: { modo: 'bloc-notas' },
-        title: 'Bloc de Notas · UNO Contact',
-      },
+      // --- Herramientas ---
       {
         path: 'herramientas/calculadora',
         canMatch: [permisoGuard('herramientas-calculadora')],
-        component: Herramienta,
+        loadComponent: () => import('./features/herramienta/herramienta').then((m) => m.Herramienta),
         data: { modo: 'calculadora' },
         title: 'Calculadora · UNO Contact',
       },
       {
         path: 'herramientas/actualiza-informacion',
         canMatch: [permisoGuard('herramientas-actualiza')],
-        component: Herramienta,
+        loadComponent: () => import('./features/herramienta/herramienta').then((m) => m.Herramienta),
         data: { modo: 'actualiza-informacion' },
         title: 'Actualiza Información · UNO Contact',
       },
       {
         path: 'herramientas/expedientes',
         canMatch: [permisoGuard('herramientas-expedientes')],
-        component: Herramienta,
+        loadComponent: () => import('./features/herramienta/herramienta').then((m) => m.Herramienta),
         data: { modo: 'expedientes' },
         title: 'Expedientes · UNO Contact',
-      },
-      {
-        path: 'herramientas/softphone',
-        canMatch: [permisoGuard('herramientas-softphone')],
-        component: Herramienta,
-        data: { modo: 'softphone' },
-        title: 'Softphone · UNO Contact',
       },
 
       // --- Área de Administración ---

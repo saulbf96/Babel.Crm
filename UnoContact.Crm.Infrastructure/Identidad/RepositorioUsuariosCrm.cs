@@ -107,13 +107,6 @@ public sealed class RepositorioUsuariosCrm(
         return ReusoContrasena.Ninguno;
     }
 
-    public Task<IReadOnlyList<AjustePermiso>> PermisosAsync(int idUsuario, CancellationToken cancelacion) =>
-        procedimientos.ConsultarAsync(
-            $"{BaseDatos}.seg.USP_CONSULTA_PERMISOS",
-            [new ParametroSp("@IdUsuario", idUsuario, DbType.Int32)],
-            r => new AjustePermiso(Convert.ToString(r["Clave"]) ?? string.Empty, Convert.ToBoolean(r["Concedido"])),
-            cancelacion);
-
     public async Task<bool> EstaBloqueadoAsync(string usuario, CancellationToken cancelacion)
     {
         var renglones = await procedimientos.ConsultarAsync(

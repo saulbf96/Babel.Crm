@@ -41,6 +41,10 @@ describe('SeguimientoCargasService', () => {
     localStorage.removeItem(CLAVE_CARGA);
   });
 
+
+
+
+
   it('en otra pantalla: sigue preguntando y avisa cuando el archivo está listo', async () => {
     const s = crear();
     consultarCarga.mockResolvedValueOnce(carga('LEYENDO', 'LEYENDO')).mockResolvedValue(carga('PREPARADA', null));
@@ -51,6 +55,10 @@ describe('SeguimientoCargasService', () => {
     await vi.advanceTimersByTimeAsync(MS_CONSULTA * 5);
     expect(consultarCarga).toHaveBeenCalledTimes(2); // ya no sigue preguntando
   });
+
+
+
+
 
   it('al recargar la página retoma la carga que se estaba aplicando', async () => {
     crear().seguir(carga('PREPARADA', 'APLICANDO'));
