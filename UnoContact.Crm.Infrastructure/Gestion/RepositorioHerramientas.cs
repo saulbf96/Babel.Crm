@@ -30,55 +30,6 @@ public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : 
                 LeerTextoNulo(r, "Empleado")),
             cancelacion);
 
-    public async Task<ResultadoOperacion> RegistrarNotaAsync(
-        SolicitudNota solicitud, byte idCartera, int idEmpleado, CancellationToken cancelacion = default)
-    {
-        var filas = await ejecutor.ConsultarAsync(
-            Base + "USP_REGISTRA_NOTA",
-            [
-                .. ParametrosCuenta(idCartera, solicitud.IdCuenta),
-                new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32),
-                new ParametroSp("TipoSeguimiento", solicitud.TipoSeguimiento, DbType.AnsiString, 30),
-                new ParametroSp("FechaSeguimiento", solicitud.FechaSeguimiento, DbType.DateTime2),
-                new ParametroSp("Telefono", solicitud.Telefono, DbType.AnsiString, 30),
-                new ParametroSp("Pagos", solicitud.Pagos, DbType.Int32),
-                new ParametroSp("Importe", solicitud.Importe, DbType.Decimal),
-                new ParametroSp("Texto", solicitud.Texto, DbType.String, -1),
-                new ParametroSp("Usuario", "CRM", DbType.AnsiString, 50),
-            ],
-            MapearResultado,
-            cancelacion);
-        return Unico(filas, "El registro de la nota no devolvió resultado.");
-    }
-
-    // --------------------------- Bloc de notas ------------------------------
-    public async Task<BlocNotaDto> ConsultarBlocNotaAsync(
-        byte idCartera, int idEmpleado, CancellationToken cancelacion = default)
-    {
-        var filas = await ejecutor.ConsultarAsync(
-            Base + "USP_CONSULTA_BLOCNOTA",
-            ParametrosEmpleado(idCartera, idEmpleado),
-            r => new BlocNotaDto(
-                Convert.ToString(r["Texto"]) ?? string.Empty,
-                LeerFechaNulo(r, "FechaRegistro")),
-            cancelacion);
-        return filas.Count > 0 ? filas[0] : new BlocNotaDto(string.Empty, null);
-    }
-
-    public async Task<ResultadoOperacion> GuardarBlocNotaAsync(
-        byte idCartera, int idEmpleado, string texto, CancellationToken cancelacion = default)
-    {
-        var filas = await ejecutor.ConsultarAsync(
-            Base + "USP_GUARDA_BLOCNOTA",
-            [
-                .. ParametrosEmpleado(idCartera, idEmpleado),
-                new ParametroSp("Texto", texto, DbType.String, -1),
-            ],
-            MapearResultado,
-            cancelacion);
-        return Unico(filas, "El guardado del bloc no devolvió resultado.");
-    }
-
     // --------------------------- Recesos / break ----------------------------
     public async Task<RecesoActivo> IniciarRecesoAsync(
         byte idCartera, int idEmpleado, string tipoReceso, CancellationToken cancelacion = default)

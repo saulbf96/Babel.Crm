@@ -3,7 +3,6 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   AgendaResumen,
-  BlocNota,
   EstadoRecesoProgramado,
   NegociacionResumen,
   NotaResumen,
@@ -13,7 +12,6 @@ import {
   SolicitudActualizaDemografico,
   SolicitudAgenda,
   SolicitudNegociacion,
-  SolicitudNota,
   TipoReceso,
 } from './herramientas.models';
 import { EN_SEGUNDO_PLANO } from '../http/segundo-plano';
@@ -25,22 +23,6 @@ export class HerramientasService {
 
   notas(idCuenta: number): Promise<NotaResumen[]> {
     return firstValueFrom(this.http.get<NotaResumen[]>(`/api/herramientas/notas/${idCuenta}`));
-  }
-
-  registrarNota(solicitud: SolicitudNota): Promise<ResultadoOperacion> {
-    return firstValueFrom(
-      this.http.post<ResultadoOperacion>(`/api/herramientas/notas/${solicitud.idCuenta}`, solicitud),
-    );
-  }
-
-  blocNota(): Promise<BlocNota> {
-    return firstValueFrom(this.http.get<BlocNota>('/api/herramientas/bloc-nota'));
-  }
-
-  guardarBlocNota(texto: string): Promise<ResultadoOperacion> {
-    return firstValueFrom(
-      this.http.put<ResultadoOperacion>('/api/herramientas/bloc-nota', { texto }),
-    );
   }
 
   tiposReceso(): Promise<TipoReceso[]> {

@@ -1,5 +1,5 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { InactividadService, MINUTOS_INACTIVIDAD, formatoReloj } from '../core/sesion/inactividad';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -15,6 +15,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { SesionService } from '../core/sesion/sesion.service';
 import { RecesoService } from '../core/herramientas/receso.service';
 import { RecesoProgramadoService } from '../core/herramientas/receso-programado.service';
+import { NotaRapida } from './nota-rapida';
 import { SeguimientoCargasService } from '../core/cargas/seguimiento-cargas.service';
 
 /** Estructura principal: barra superior y menú lateral según los perfiles del usuario. */
@@ -30,6 +31,7 @@ import { SeguimientoCargasService } from '../core/cargas/seguimiento-cargas.serv
     MatTooltipModule,
     RouterLink,
     RouterOutlet,
+    NotaRapida,
   ],
   templateUrl: './shell.html',
   styleUrl: './shell.css',
@@ -129,12 +131,16 @@ export class Shell {
     { initialValue: false },
   );
 
+  /** Nota flotante (botón Notas junto al reloj): vive aquí, fuera de las rutas. */
+  protected readonly nota = viewChild(NotaRapida);
+
   protected async salir(): Promise<void> {
     // Cerrar sesión NO termina el receso: sigue contando en el servidor y al volver a entrar
     // reaparece con el tiempo completo (si no, salir y entrar borraba el tiempo fuera).
     this.recesoProgramado.detener();
     this.receso.olvidar();
     this.inactividad.detener();
+    await this.nota()?.guardarAlSalir();
     await this.sesion.cerrarSesion();
     await this.router.navigateByUrl('/acceso');
   }

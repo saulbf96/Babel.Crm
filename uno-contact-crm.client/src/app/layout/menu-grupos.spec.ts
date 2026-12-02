@@ -7,8 +7,8 @@ const op = (clave: string, ruta: string, grupo?: string): OpcionMenu => ({ clave
 const menu = [
   op('inicio', '/inicio'),
   op('gestion-nueva', '/gestion/nueva', 'Gestión'),
-  op('gestion-bloquear', '/gestion/bloquear', 'Gestión'),
-  op('herramientas-buscar', '/herramientas/buscar', 'Herramientas'),
+  op('gestion-agendar', '/gestion/agendar-llamada', 'Gestión'),
+  op('herramientas-expedientes', '/herramientas/expedientes', 'Herramientas'),
   op('empleados', '/administracion/empleados', 'Administración'),
   op('campanas', '/administracion/campanas', 'Administración'),
 ];
@@ -26,7 +26,7 @@ describe('Menú con grupos que se abren y cierran', () => {
 
   it('sabe en qué grupo está la pantalla actual', () => {
     expect(grupoDeRuta(menu, '/administracion/campanas?x=1')).toBe('Administración');
-    expect(grupoDeRuta(menu, '/gestion/bloquear')).toBe('Gestión');
+    expect(grupoDeRuta(menu, '/gestion/agendar-llamada')).toBe('Gestión');
     expect(grupoDeRuta(menu, '/inicio')).toBeNull();
     expect(grupoDeRuta(menu, '/otra')).toBeNull();
   });

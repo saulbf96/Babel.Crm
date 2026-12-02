@@ -27,7 +27,7 @@ public sealed class ServicioSesion(IUsuarioActual usuario) : IServicioSesion
 {
     public SesionDto ObtenerSesion()
     {
-        // El menú sale de los permisos (perfil + ajustes) que van en la cookie.
+        // El menú sale de los permisos (los de su perfil) que van en la cookie.
         var permisos = usuario.Permisos;
         var opciones = CatalogoMenu.Opciones.Where(o => usuario.EsRoot || permisos.Contains(o.Clave)).ToList();
         var menu = opciones

@@ -14,18 +14,6 @@ public sealed record NotaResumen(
     DateTime FechaRegistro,
     string? Empleado);
 
-public sealed record SolicitudNota(
-    long IdCuenta,
-    [StringLength(30)] string? TipoSeguimiento,
-    DateTime? FechaSeguimiento,
-    [StringLength(30)] string? Telefono,
-    [Range(0, int.MaxValue)] int? Pagos,
-    [Range(0, double.MaxValue)] decimal? Importe,
-    [StringLength(4000)] string? Texto);
-
-/// <summary>Bloc de notas del ejecutivo (CONSULTA_NEBN_BLOC_NOTAS).</summary>
-public sealed record BlocNotaDto(string Texto, DateTime? FechaRegistro);
-
 /// <summary>Control de recesos/break del legacy (FRM_BLOQUEAR), no bloqueo de cuenta.</summary>
 public sealed record RecesoResumen(
     long IdReceso, string? TipoReceso, DateTime Inicio, DateTime? Fin, int? Minutos, int? MinutosMaximo = null);
@@ -91,10 +79,6 @@ public sealed record SolicitudActualizaDemografico(
 public interface IRepositorioHerramientas
 {
     Task<IReadOnlyList<NotaResumen>> ConsultarNotasAsync(byte idCartera, long idCuenta, CancellationToken cancelacion = default);
-    Task<ResultadoOperacion> RegistrarNotaAsync(SolicitudNota solicitud, byte idCartera, int idEmpleado, CancellationToken cancelacion = default);
-
-    Task<BlocNotaDto> ConsultarBlocNotaAsync(byte idCartera, int idEmpleado, CancellationToken cancelacion = default);
-    Task<ResultadoOperacion> GuardarBlocNotaAsync(byte idCartera, int idEmpleado, string texto, CancellationToken cancelacion = default);
 
     Task<RecesoActivo> IniciarRecesoAsync(byte idCartera, int idEmpleado, string tipoReceso, CancellationToken cancelacion = default);
     Task<ResultadoOperacion> FinalizarRecesoAsync(long idReceso, byte idCartera, int idEmpleado, CancellationToken cancelacion = default);
@@ -115,10 +99,6 @@ public interface IRepositorioHerramientas
 public interface IServicioHerramientas
 {
     Task<IReadOnlyList<NotaResumen>> ConsultarNotasAsync(long idCuenta, CancellationToken cancelacion = default);
-    Task<ResultadoOperacion> RegistrarNotaAsync(SolicitudNota solicitud, CancellationToken cancelacion = default);
-
-    Task<BlocNotaDto> ConsultarBlocNotaAsync(CancellationToken cancelacion = default);
-    Task<ResultadoOperacion> GuardarBlocNotaAsync(string texto, CancellationToken cancelacion = default);
 
     Task<RecesoActivo> IniciarRecesoAsync(string tipoReceso, CancellationToken cancelacion = default);
     Task<ResultadoOperacion> FinalizarRecesoAsync(long idReceso, CancellationToken cancelacion = default);

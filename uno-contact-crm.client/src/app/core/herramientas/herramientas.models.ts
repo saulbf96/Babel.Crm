@@ -11,11 +11,6 @@ export interface NotaResumen {
   empleado: string | null;
 }
 
-export interface BlocNota {
-  texto: string;
-  fechaRegistro: string | null;
-}
-
 export interface RecesoResumen {
   idReceso: number;
   tipoReceso: string | null;
@@ -78,16 +73,6 @@ export interface NegociacionResumen {
   comentario: string | null;
   fechaRegistro: string;
   empleado: string | null;
-}
-
-export interface SolicitudNota {
-  idCuenta: number;
-  tipoSeguimiento: string | null;
-  fechaSeguimiento: string | null;
-  telefono: string | null;
-  pagos: number | null;
-  importe: number | null;
-  texto: string | null;
 }
 
 export interface SolicitudAgenda {

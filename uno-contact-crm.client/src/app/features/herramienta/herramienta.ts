@@ -10,7 +10,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { Router } from '@angular/router';
 import { GestionService } from '../../core/gestion/gestion.service';
 import {
   CuentaDetalle,
@@ -18,40 +17,25 @@ import {
   DemograficoResumen,
   GestionResumen,
   PromesaResumen,
-  SolicitudGestion,
   TelefonoResumen,
 } from '../../core/gestion/gestion.models';
 import { HerramientasService } from '../../core/herramientas/herramientas.service';
 import {
   AgendaResumen,
   NegociacionResumen,
-  NotaResumen,
-  RecesoActivo,
-  RecesoResumen,
   SolicitudActualizaDemografico,
   SolicitudAgenda,
   SolicitudNegociacion,
-  SolicitudNota,
 } from '../../core/herramientas/herramientas.models';
 
 const TITULOS: Record<string, string> = {
-  buscar: 'Buscar',
-  notas: 'Notas',
-  'bloc-notas': 'Bloc de Notas',
   calculadora: 'Calculadora / Negociaciones',
   'actualiza-informacion': 'Actualiza Información',
   expedientes: 'Expedientes',
-  softphone: 'Softphone',
-  bloquear: 'Bloquear (receso)',
-  cancelar: 'Cancelar gestión',
   'agendar-llamada': 'Agendar Llamada',
 };
 
-/**
- * Pantallas funcionales de los submenús del MenuStrip de FRM_GESTION_CARTERA.
- * El modo llega desde `data.modo` de la ruta. Todas las consultas usan la
- * cartera de la sesión y los datos migrados de BABEL_UNIFICADA.
- */
+/** Agendar llamada, Calculadora, Actualiza información y Expedientes. El modo llega desde `data.modo` de la ruta. */
 @Component({
   selector: 'app-herramienta',
   imports: [
@@ -72,18 +56,12 @@ export class Herramienta {
   private readonly gestion = inject(GestionService);
   private readonly herramientas = inject(HerramientasService);
   private readonly avisos = inject(AvisosService);
-  private readonly router = inject(Router);
 
   readonly modo = input('');
 
   protected readonly titulo = computed(() => TITULOS[this.modo()] ?? 'Herramienta');
-  protected readonly usaCuenta = computed(() =>
-    !['bloquear', 'bloc-notas'].includes(this.modo()));
 
   protected filtro = '';
-  protected tipoSReceso = 'Receso';
-  protected softphoneNumero = '';
-  protected enLlamada = false;
 
   protected readonly cuentas = signal<CuentaResumen[]>([]);
   protected readonly idCuenta = signal<number | null>(null);
@@ -92,19 +70,12 @@ export class Herramienta {
   protected readonly gestiones = signal<GestionResumen[]>([]);
   protected readonly promesas = signal<PromesaResumen[]>([]);
   protected readonly demograficos = signal<DemograficoResumen[]>([]);
-  protected readonly notas = signal<NotaResumen[]>([]);
   protected readonly negociaciones = signal<NegociacionResumen[]>([]);
   protected readonly agenda = signal<AgendaResumen[]>([]);
-  protected readonly recesos = signal<RecesoResumen[]>([]);
-  protected readonly bloc = signal('');
-  protected readonly recesoActivo = signal<RecesoActivo | null>(null);
-  protected readonly minutosReceso = signal(0);
   protected readonly calculo = signal<{ montoFinal: number; abono: number; total: number } | null>(null);
-  protected readonly ultimoNumero = signal('');
   protected readonly cargando = signal(true);
   protected readonly guardando = signal(false);
 
-  protected nota: SolicitudNota = this.nuevaNota();
   protected agendaForm: SolicitudAgenda = this.nuevaAgenda();
   protected negociacion: SolicitudNegociacion = this.nuevaNegociacion();
   protected demografico: SolicitudActualizaDemografico = this.nuevoDemografico();
@@ -118,10 +89,6 @@ export class Herramienta {
     this.cargando.set(true);
     try {
       await this.buscar();
-      if (this.modo() === 'bloc-notas') {
-        this.bloc.set((await this.herramientas.blocNota()).texto ?? '');
-      }
-      if (this.modo() === 'bloquear') await this.cargarRecesos();
       if (this.modo() === 'agendar-llamada') await this.cargarAgenda();
     } catch (e) {
       this.avisos.error(this.mensaje(e, 'No se pudo cargar la herramienta.'), 6000);
@@ -154,7 +121,6 @@ export class Herramienta {
         this.gestion.promesas(id),
         this.gestion.demograficos(id),
       ];
-      if (this.modo() === 'notas') promesasBase.push(this.herramientas.notas(id));
       if (this.modo() === 'calculadora') promesasBase.push(this.herramientas.negociaciones(id));
       if (this.modo() === 'agendar-llamada') promesasBase.push(this.herramientas.agenda(id));
 
@@ -167,7 +133,6 @@ export class Herramienta {
       this.demograficos.set(demograficos);
 
       let desplazamiento = 5;
-      if (this.modo() === 'notas') this.notas.set(resultados[desplazamiento++] as NotaResumen[]);
       if (this.modo() === 'calculadora') {
         this.negociaciones.set(resultados[desplazamiento++] as NegociacionResumen[]);
       }
@@ -186,91 +151,11 @@ export class Herramienta {
         telefono: d?.telefono ?? this.telefonos()[0]?.numero ?? '',
         email: d?.email ?? '',
       };
-      this.nota = this.nuevaNota(id);
       this.agendaForm = this.nuevaAgenda(id, this.telefonos()[0]?.numero ?? '');
       this.negociacion = this.nuevaNegociacion(id, this.cuenta()?.saldo ?? 0);
       this.calculo.set(null);
     } catch (e) {
       this.avisos.error(this.mensaje(e, 'No se pudo cargar el detalle de la cuenta.'));
-    }
-  }
-
-  protected abrirEnGestion(fila: CuentaResumen): void {
-    void this.router.navigate(['/gestion/nueva'], { queryParams: { id: fila.idCuenta } });
-  }
-
-  protected abrirSeleccionado(): void {
-    const id = this.idCuenta();
-    if (id) void this.router.navigate(['/gestion/nueva'], { queryParams: { id } });
-  }
-
-  // ------------------------------ Notas ------------------------------------
-  protected async guardarNota(): Promise<void> {
-    const id = this.idCuenta();
-    if (!id || !this.nota.texto?.trim()) {
-      this.avisos.aviso('Selecciona una cuenta y captura la nota.');
-      return;
-    }
-    await this.ejecutar(
-      () => this.herramientas.registrarNota({ ...this.nota, idCuenta: id }),
-      'Nota capturada.',
-      async () => {
-        this.nota = this.nuevaNota(id);
-        this.notas.set(await this.herramientas.notas(id));
-      },
-    );
-  }
-
-  // -------------------------- Bloc de notas --------------------------------
-  protected async guardarBloc(): Promise<void> {
-    await this.ejecutar(
-      () => this.herramientas.guardarBlocNota(this.bloc()),
-      'Bloc de notas guardado.',
-      async () => {
-        this.bloc.set((await this.herramientas.blocNota()).texto ?? '');
-      },
-    );
-  }
-
-  // ---------------------------- Recesos ------------------------------------
-  private async cargarRecesos(): Promise<void> {
-    this.recesos.set(await this.herramientas.recesos());
-  }
-
-  protected async iniciarReceso(): Promise<void> {
-    if (this.guardando()) return;
-    this.guardando.set(true);
-    try {
-      const activo = await this.herramientas.iniciarReceso(this.tipoSReceso);
-      this.recesoActivo.set(activo);
-      this.minutosReceso.set(0);
-      this.avisos.exito(activo.mensaje || 'Receso iniciado.', 4000);
-      await this.cargarRecesos();
-    } catch (e) {
-      this.avisos.error(this.mensaje(e, 'No se pudo iniciar el receso.'), 6000);
-    } finally {
-      this.guardando.set(false);
-    }
-  }
-
-  protected async finalizarReceso(): Promise<void> {
-    const activo = this.recesoActivo();
-    if (!activo) return;
-    await this.ejecutar(
-      () => this.herramientas.finalizarReceso(activo.idReceso),
-      'Receso finalizado.',
-      async () => {
-        this.recesoActivo.set(null);
-        this.minutosReceso.set(0);
-        await this.cargarRecesos();
-      },
-    );
-  }
-
-  protected actualizarMinutos(): void {
-    const activo = this.recesoActivo();
-    if (activo) {
-      this.minutosReceso.set(Math.max(0, Math.floor((Date.now() - new Date(activo.inicio).getTime()) / 60000)));
     }
   }
 
@@ -380,62 +265,6 @@ export class Herramienta {
     );
   }
 
-  // ----------------------------- Softphone ---------------------------------
-  protected async marcar(): Promise<void> {
-    const id = this.idCuenta();
-    const numero = this.softphoneNumero.trim();
-    if (!id || !numero) {
-      this.avisos.aviso('Selecciona una cuenta y un teléfono.');
-      return;
-    }
-    const gestion: SolicitudGestion = {
-      idCuenta: id,
-      idTipoGestion: 1,
-      comentario: 'Marcación desde softphone',
-      idTelefono: null,
-      telefonoMarcado: numero,
-      inbound: false,
-      tiempoLlamadaSegundos: null,
-      tiempoEscrituraSegundos: null,
-    };
-    await this.ejecutar(
-      () => this.gestion.registrarGestion(gestion),
-      `Marcando ${numero}.`,
-      async () => {
-        this.ultimoNumero.set(numero);
-        this.enLlamada = true;
-        this.gestiones.set(await this.gestion.gestiones(id));
-      },
-    );
-  }
-
-  protected colgar(): void {
-    this.enLlamada = false;
-    this.avisos.exito('Llamada finalizada.', 3000);
-  }
-
-  protected remarcar(): void {
-    this.softphoneNumero = this.ultimoNumero();
-    void this.marcar();
-  }
-
-  protected tecla(digito: string): void {
-    this.softphoneNumero = (this.softphoneNumero + digito).slice(0, 15);
-  }
-
-  // ------------------------------ Cancelar ---------------------------------
-  protected cancelarYSiguiente(): void {
-    const lista = this.cuentas();
-    const actual = lista.findIndex((c) => c.idCuenta === this.idCuenta());
-    const siguiente = lista[(actual + 1) % Math.max(lista.length, 1)];
-    this.idCuenta.set(null);
-    this.cuenta.set(null);
-    void this.router.navigate(
-      ['/gestion/nueva'],
-      { queryParams: siguiente ? { id: siguiente.idCuenta } : {} },
-    );
-  }
-
   private async ejecutar(
     accion: () => Promise<{ mensaje: string }>,
     mensaje: string,
@@ -454,18 +283,6 @@ export class Herramienta {
     } finally {
       this.guardando.set(false);
     }
-  }
-
-  private nuevaNota(idCuenta = 0): SolicitudNota {
-    return {
-      idCuenta,
-      tipoSeguimiento: 'SEGUIMIENTO',
-      fechaSeguimiento: this.localIso(new Date()),
-      telefono: '',
-      pagos: 0,
-      importe: 0,
-      texto: '',
-    };
   }
 
   private nuevaAgenda(idCuenta = 0, telefono = ''): SolicitudAgenda {

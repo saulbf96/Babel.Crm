@@ -1,4 +1,3 @@
-using UnoContact.Crm.Application.Acceso;
 namespace UnoContact.Crm.Application.Rh;
 
 /// <summary>Acceso a los empleados del CRM (base única BABEL_UNIFICADA, esquema rh).</summary>
@@ -6,16 +5,14 @@ public interface IRepositorioEmpleados
 {
     Task<IReadOnlyList<EmpleadoResumen>> ConsultarAsync(FiltroEmpleados filtro, CancellationToken cancelacion = default);
 
-    /// <param name="ajustesPermisos">Ajustes contra el puesto ("clave:1,clave:0"); null = solo lo del puesto.</param>
     Task<ResultadoAltaEmpleado> AltaAsync(
         SolicitudAltaEmpleado solicitud,
         byte idCartera,
         string usuario,
-        string? ajustesPermisos,
         CancellationToken cancelacion = default);
 
-    /// <summary>Usuario del empleado, si es ROOT, su puesto y sus ajustes de permisos (null si no tiene usuario).</summary>
-    Task<(int IdUsuario, bool EsRoot, byte? IdPerfil, IReadOnlyList<AjustePermiso> Ajustes)?> PermisosDeEmpleadoAsync(
+    /// <summary>Usuario del empleado, si es ROOT y su perfil (null si no tiene usuario).</summary>
+    Task<(int IdUsuario, bool EsRoot, byte? IdPerfil)?> PerfilDeEmpleadoAsync(
         int idEmpleado, CancellationToken cancelacion = default);
 
     /// <summary>Empleados (activos o de baja) con el mismo nombre completo, sin importar mayúsculas ni acentos.</summary>
@@ -29,8 +26,7 @@ public interface IRepositorioEmpleados
     Task<IReadOnlyList<AltaRegistrada>> ConsultarAltasAsync(byte? idCartera, DateOnly desde, DateOnly hasta, CancellationToken cancelacion = default);
 
     /// <summary>Edita nombre, puesto, sexo y horario de un empleado activo de la cartera.</summary>
-    /// <param name="ajustesPermisos">null = no se cambian; "" = solo lo de su puesto.</param>
-    Task EditarAsync(int idEmpleado, byte idCartera, SolicitudEdicionEmpleado solicitud, string usuario, string? ajustesPermisos, CancellationToken cancelacion = default);
+    Task EditarAsync(int idEmpleado, byte idCartera, SolicitudEdicionEmpleado solicitud, string usuario, CancellationToken cancelacion = default);
 
     /// <summary>Campañas activas del empleado: la principal y las adicionales.</summary>
     Task<IReadOnlyList<CampanaEmpleado>> CampanasDeEmpleadoAsync(int idEmpleado, CancellationToken cancelacion = default);

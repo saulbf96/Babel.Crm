@@ -10,14 +10,13 @@ export interface OpcionPermiso {
   icono: string;
 }
 
-/** Permisos actuales de un empleado (sección Permisos de Editar). */
+/** Perfil de acceso actual de un empleado (Editar). */
 export interface PermisosEmpleado {
   tieneUsuario: boolean;
   esRoot: boolean;
   esUstedMismo: boolean;
   puedeEditar: boolean;
   motivo: string | null;
-  permisos: string[];
   /** Perfil de acceso actual (null = sin perfil). */
   idPerfil: number | null;
 }

@@ -57,9 +57,6 @@ public interface IRepositorioUsuarios
     /// <summary>Bloquea al usuario por intentos fallidos.</summary>
     Task BloquearAsync(string usuario, string ip, string equipo, byte intentos, CancellationToken cancelacion);
 
-    /// <summary>Ajustes de permisos del usuario contra lo de su puesto (seg.UsuarioPermiso).</summary>
-    Task<IReadOnlyList<AjustePermiso>> PermisosAsync(int idUsuario, CancellationToken cancelacion);
-
     /// <summary>Guarda la nueva contraseña (la cifra como hash) y baja la bandera de cambio pendiente.</summary>
     Task CambiarContrasenaAsync(int idUsuario, string contrasenaNueva, CancellationToken cancelacion);
 }
