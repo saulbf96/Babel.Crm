@@ -1,4 +1,4 @@
-import { textoGestionadaHoy, horaDe, textoConflicto, textoEnUso, errorPromesa, pidePromesa, comentarioAutomatico, nombreBonito, resultadosPara, telefonoBonito, valorDato } from './gestion-reglas';
+import { textoNovedades, textoGestionadaHoy, horaDe, textoConflicto, textoEnUso, errorPromesa, pidePromesa, comentarioAutomatico, nombreBonito, resultadosPara, telefonoBonito, valorDato } from './gestion-reglas';
 
 const tipos = [
   { idTipoGestion: 1, nombre: 'CONTACTO CON TITULAR', contacto: 'TITULAR' as const, orden: 4 },
@@ -71,6 +71,16 @@ describe('cuenta en uso y gestiones de otros (01/12/2026)', () => {
       { usuario: 'JPEREZ', desde: '2026-12-01T10:02:00' },
       { usuario: 'MLOPEZ', desde: '2026-12-01T10:04:00' },
     ])).toContain('tienen abierta');
+  });
+
+  it('franja mientras la tengo abierta: quién la acaba de gestionar, en orden de hora', () => {
+    expect(textoNovedades([])).toBe('');
+    expect(
+      textoNovedades([
+        { usuario: 'MLOPEZ', fecha: '2026-12-02T10:07:00', resultado: 'NO CONTESTA' },
+        { usuario: 'JPEREZ', fecha: '2026-12-02T10:05:00', resultado: 'PROMESA DE PAGO' },
+      ]),
+    ).toBe('Acaban de gestionar esta cuenta: JPEREZ a las 10:05 (Promesa de pago); MLOPEZ a las 10:07 (No contesta).');
   });
 
   it('dice quién la gestionó, a qué hora y qué resultado', () => {

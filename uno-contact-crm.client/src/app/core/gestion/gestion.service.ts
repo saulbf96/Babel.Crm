@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -20,6 +20,7 @@ import {
   OpcionGestion,
   ProductividadDia,
 } from './gestion.models';
+import { EN_SEGUNDO_PLANO } from '../http/segundo-plano';
 
 /** Gestión de cartera contra /api/gestion. La cartera la impone la sesión. */
 @Injectable({ providedIn: 'root' })
@@ -45,12 +46,14 @@ export class GestionService {
     return firstValueFrom(this.http.post<ResultadoOperacion>('/api/gestion/cuentas', solicitud));
   }
 
-  cuenta(idCuenta: number): Promise<CuentaDetalle> {
-    return firstValueFrom(this.http.get<CuentaDetalle>(`/api/gestion/cuentas/${idCuenta}`));
+  cuenta(idCuenta: number, enSegundoPlano = false): Promise<CuentaDetalle> {
+    const context = new HttpContext().set(EN_SEGUNDO_PLANO, enSegundoPlano);
+    return firstValueFrom(this.http.get<CuentaDetalle>(`/api/gestion/cuentas/${idCuenta}`, { context }));
   }
 
-  telefonos(idCuenta: number): Promise<TelefonoResumen[]> {
-    return firstValueFrom(this.http.get<TelefonoResumen[]>(`/api/gestion/cuentas/${idCuenta}/telefonos`));
+  telefonos(idCuenta: number, enSegundoPlano = false): Promise<TelefonoResumen[]> {
+    const context = new HttpContext().set(EN_SEGUNDO_PLANO, enSegundoPlano);
+    return firstValueFrom(this.http.get<TelefonoResumen[]>(`/api/gestion/cuentas/${idCuenta}/telefonos`, { context }));
   }
 
   /** Catálogos de la captura (lugar de pago, razón de mora, fuente de ingreso) de la campaña. */
@@ -60,8 +63,11 @@ export class GestionService {
 
   /** Productividad de hoy del gestor de la sesión. */
   /** "La tengo abierta" (latido) + quién más la tiene + qué gestionaron otros desde `desde` (hora del servidor). */
-  presencia(idCuenta: number, desde: string | null): Promise<PresenciaCuenta> {
-    return firstValueFrom(this.http.post<PresenciaCuenta>(`/api/gestion/cuentas/${idCuenta}/presencia`, { desde }));
+  presencia(idCuenta: number, desde: string | null, enSegundoPlano = false): Promise<PresenciaCuenta> {
+    const context = new HttpContext().set(EN_SEGUNDO_PLANO, enSegundoPlano);
+    return firstValueFrom(
+      this.http.post<PresenciaCuenta>(`/api/gestion/cuentas/${idCuenta}/presencia`, { desde }, { context }),
+    );
   }
 
   /** Al cambiar de cuenta o salir de la pantalla. */
@@ -84,8 +90,9 @@ export class GestionService {
     );
   }
 
-  gestiones(idCuenta: number): Promise<GestionResumen[]> {
-    return firstValueFrom(this.http.get<GestionResumen[]>(`/api/gestion/cuentas/${idCuenta}/gestiones`));
+  gestiones(idCuenta: number, enSegundoPlano = false): Promise<GestionResumen[]> {
+    const context = new HttpContext().set(EN_SEGUNDO_PLANO, enSegundoPlano);
+    return firstValueFrom(this.http.get<GestionResumen[]>(`/api/gestion/cuentas/${idCuenta}/gestiones`, { context }));
   }
 
   registrarGestion(solicitud: SolicitudGestion): Promise<ResultadoOperacion> {
@@ -97,8 +104,9 @@ export class GestionService {
     );
   }
 
-  promesas(idCuenta: number): Promise<PromesaResumen[]> {
-    return firstValueFrom(this.http.get<PromesaResumen[]>(`/api/gestion/cuentas/${idCuenta}/promesas`));
+  promesas(idCuenta: number, enSegundoPlano = false): Promise<PromesaResumen[]> {
+    const context = new HttpContext().set(EN_SEGUNDO_PLANO, enSegundoPlano);
+    return firstValueFrom(this.http.get<PromesaResumen[]>(`/api/gestion/cuentas/${idCuenta}/promesas`, { context }));
   }
 
   registrarPromesa(solicitud: SolicitudPromesa): Promise<ResultadoOperacion> {

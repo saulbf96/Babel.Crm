@@ -131,6 +131,16 @@ export function textoEnUso(abierta: readonly { usuario: string; desde: string }[
     : `${quien} tienen abierta esta cuenta. Pónganse de acuerdo para no gestionarla dos veces.`;
 }
 
+/** Franja mientras la tengo abierta: otro acaba de gestionarla. '' = nada nuevo. */
+export function textoNovedades(gestiones: readonly { usuario: string; fecha: string; resultado: string }[]): string {
+  if (gestiones.length === 0) return '';
+  const detalle = [...gestiones]
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))
+    .map((g) => `${g.usuario} a las ${horaDe(g.fecha)} (${nombreBonito(g.resultado)})`)
+    .join('; ');
+  return `Acaban de gestionar esta cuenta: ${detalle}.`;
+}
+
 /** Aviso antes de guardar: otros la gestionaron mientras yo la tenía abierta. */
 export function textoConflicto(gestiones: readonly { usuario: string; fecha: string; resultado: string }[]): string {
   if (gestiones.length === 0) return '';

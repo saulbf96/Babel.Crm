@@ -67,7 +67,14 @@
 
   <!-- Avisos de la cuenta: entre el buscador y la cuenta, a todo lo ancho (01/12/2026). -->
   @if (cuenta()) {
-    @if (textoGestionadaHoy(); as t) {
+    @if (textoNovedades(); as t) {
+      <div class="aviso-franja gestionada-hoy" role="status">
+        <mat-icon>history</mat-icon> <span class="aviso-texto">{{ t }}</span>
+        <button mat-stroked-button type="button" (click)="verLoNuevo()" [disabled]="guardando() || cargandoCuenta()">
+          <mat-icon>check</mat-icon> Enterado
+        </button>
+      </div>
+    } @else if (textoGestionadaHoy(); as t) {
       <div class="aviso-franja gestionada-hoy" role="status"><mat-icon>history</mat-icon> {{ t }}</div>
     }
     @if (enUsoPor().length) {
