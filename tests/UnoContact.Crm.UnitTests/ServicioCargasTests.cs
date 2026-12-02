@@ -135,23 +135,126 @@ public sealed class ServicioCargasTests
         string?[] encabezados = [.. Layout.Select(c => c.Columna)];
         IReadOnlyList<IReadOnlyList<string?>> filas = [encabezados, ["A1", "ANA", "10", null, null, "CONSUMO", null, null]];
 
-        var conPermiso = new ServicioCargas(new RepositorioFalso(), new CampanasFalsas(), new CatalogosFalsos(), new LectorFalso(filas),
-            new UsuarioFalso { PermisosAsignados = ["cambiar-cartera"] });
-        var root = new ServicioCargas(new RepositorioFalso(), new CampanasFalsas(), new CatalogosFalsos(), new LectorFalso(filas),
-            new UsuarioFalso { Root = true });
+        var (repoPermiso, repoRoot) = (new RepositorioFalso(), new RepositorioFalso());
+        var conPermiso = new ServicioCargas(repoPermiso, new CampanasFalsas(), new CatalogosFalsos(), new LectorFalso(filas),
+            new UsuarioFalso { PermisosAsignados = ["cambiar-cartera"] }, new EjecutorFalso(repoPermiso));
+        var root = new ServicioCargas(repoRoot, new CampanasFalsas(), new CatalogosFalsos(), new LectorFalso(filas),
+            new UsuarioFalso { Root = true }, new EjecutorFalso(repoRoot));
 
         Assert.Equal("PREPARADA", (await conPermiso.PrepararAsync(14, Stream.Null, "x.csv")).Estatus);
         Assert.Equal("PREPARADA", (await root.PrepararAsync(14, Stream.Null, "x.csv")).Estatus);
         await Assert.ThrowsAsync<ArgumentException>(() => Servicio(new RepositorioFalso(), filas).PrepararAsync(14, Stream.Null, "x.csv"));
     }
 
-    private static ServicioCargas Servicio(RepositorioFalso repo, IReadOnlyList<IReadOnlyList<string?>> filas) =>
-        new(repo, new CampanasFalsas(), new CatalogosFalsos(), new LectorFalso(filas), new UsuarioFalso());
+    // ------------------------------------------------------------ en segundo plano (02/12/2026)
+    private static readonly IReadOnlyList<IReadOnlyList<string?>> UnaCuenta =
+        [[.. Layout.Select(c => c.Columna)], ["A1", "ANA", "10", null, null, "CONSUMO", null, null]];
+
+    [Fact]
+    public async Task Preparar_contesta_sin_esperar_la_lectura_y_termina_aunque_se_corte_la_peticion()
+    {
+        var repo = new RepositorioFalso();
+        var ejecutor = new EjecutorFalso { Pausado = true };
+        using var peticion = new CancellationTokenSource();
+        var archivo = new MemoryStream([1]);
+
+        var r = await Servicio(repo, UnaCuenta, ejecutor).PrepararAsync(1, archivo, "x.csv", peticion.Token);
+
+        Assert.Equal(PasosCarga.Leyendo, r.EnProceso);
+        Assert.Null(repo.Filas);
+        Assert.True(archivo.CanRead); // sigue abierto: lo necesita el segundo plano
+
+        await peticion.CancelAsync(); // el usuario recargó la página
+        await ejecutor.ContinuarAsync(repo);
+
+        Assert.Equal(["A1"], repo.Filas!.Select(f => f.NumeroCuenta));
+        Assert.Equal("PREPARADA", repo.Estatus);
+        Assert.False(archivo.CanRead); // y al terminar se cierra
+    }
+
+    [Fact]
+    public async Task Archivo_rechazado_se_cierra_y_no_arranca_nada()
+    {
+        var ejecutor = new EjecutorFalso();
+        var archivo = new MemoryStream([1]);
+        var soloEncabezados = new List<IReadOnlyList<string?>> { UnaCuenta[0], new string?[] { null, " " } };
+
+        var e = await Assert.ThrowsAsync<ArgumentException>(
+            () => Servicio(new RepositorioFalso(), soloEncabezados, ejecutor).PrepararAsync(1, archivo, "x.csv"));
+
+        Assert.Contains("solo encabezados", e.Message);
+        Assert.False(archivo.CanRead);
+        Assert.Equal(0, ejecutor.Iniciados);
+    }
+
+    [Fact]
+    public async Task Aplicar_contesta_al_momento_y_no_se_puede_confirmar_ni_cancelar_dos_veces()
+    {
+        var repo = new RepositorioFalso { Estatus = "PREPARADA" };
+        var ejecutor = new EjecutorFalso { Pausado = true };
+        var servicio = Servicio(repo, UnaCuenta, ejecutor);
+
+        Assert.Equal(PasosCarga.Aplicando, (await servicio.AplicarAsync(1, false)).EnProceso);
+        Assert.Equal(PasosCarga.Aplicando, (await servicio.ConsultarCargaAsync(1)).EnProceso);
+        await Assert.ThrowsAsync<ArgumentException>(() => servicio.AplicarAsync(1, false));
+        await Assert.ThrowsAsync<ArgumentException>(() => servicio.CancelarAsync(1));
+
+        await ejecutor.ContinuarAsync(repo);
+        var final = await servicio.ConsultarCargaAsync(1);
+        Assert.Null(final.EnProceso);
+        Assert.Equal("APLICADA", final.Estatus);
+    }
+
+    [Fact]
+    public async Task Salida_masiva_sin_confirmar_se_rechaza_al_momento()
+    {
+        var ejecutor = new EjecutorFalso();
+        var repo = new RepositorioFalso { Estatus = "PREPARADA", ActivasAntes = 100, Salen = 31 };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => Servicio(repo, UnaCuenta, ejecutor).AplicarAsync(1, false));
+        Assert.Equal(0, ejecutor.Iniciados);
+    }
+
+    private static ServicioCargas Servicio(
+        RepositorioFalso repo, IReadOnlyList<IReadOnlyList<string?>> filas, EjecutorFalso? ejecutor = null) =>
+        new(repo, new CampanasFalsas(), new CatalogosFalsos(), new LectorFalso(filas), new UsuarioFalso(), ejecutor ?? new EjecutorFalso(repo));
+
+    /// <summary>Corre el trabajo al momento, o lo deja en pausa para simular que el servidor sigue ocupado.</summary>
+    private sealed class EjecutorFalso(RepositorioFalso? repo = null) : IEjecutorCargas
+    {
+        private Func<IRepositorioCargas, CancellationToken, Task>? _trabajo;
+        private string? _paso;
+        public bool Pausado { get; init; }
+        public int Iniciados { get; private set; }
+
+        public string? Paso(int idCarga) => _paso;
+
+        public bool Iniciar(int idCarga, string paso, Func<IRepositorioCargas, CancellationToken, Task> trabajo)
+        {
+            if (_paso is not null) return false;
+            Iniciados++;
+            (_paso, _trabajo) = (paso, trabajo);
+            if (!Pausado) ContinuarAsync(repo!).GetAwaiter().GetResult();
+            return true;
+        }
+
+        public async Task ContinuarAsync(IRepositorioCargas repo)
+        {
+            await _trabajo!(repo, CancellationToken.None);
+            _paso = null;
+        }
+    }
 
     private sealed class RepositorioFalso : IRepositorioCargas
     {
         public IReadOnlyList<FilaCarga>? Filas { get; private set; }
         public string? NombreArchivo { get; private set; }
+        public string Estatus { get; set; } = "LEYENDO";
+        public int ActivasAntes { get; init; }
+        public int Salen { get; init; }
+
+        private ResumenCarga Resumen(int idCarga) =>
+            new(idCarga, 1, "LEGAL", "x", Estatus, 1, Filas?.Count ?? 0, ActivasAntes, Filas?.Count ?? 0, 0, 0, Salen, 0, 0, 0, 0, null, null, DateTime.Now, null, null);
 
         public Task<IReadOnlyList<ProcesoAsignacionDto>> ConsultarProcesosAsync(CancellationToken cancelacion = default) =>
             Task.FromResult<IReadOnlyList<ProcesoAsignacionDto>>(
@@ -172,11 +275,22 @@ public sealed class ServicioCargasTests
             return Task.CompletedTask;
         }
 
-        public Task<ResumenCarga> PrepararAsync(int idCarga, CancellationToken cancelacion = default) =>
-            Task.FromResult(new ResumenCarga(idCarga, 1, "LEGAL", "x", "PREPARADA", 1, Filas!.Count, 0, Filas.Count, 0, 0, 0, 0, 0, 0, 0, null, null, DateTime.Now, null, null));
+        public Task<ResumenCarga> PrepararAsync(int idCarga, CancellationToken cancelacion = default)
+        {
+            Estatus = "PREPARADA";
+            return Task.FromResult(Resumen(idCarga));
+        }
 
-        public Task<ResumenCarga?> ConsultarCargaAsync(int idCarga, CancellationToken cancelacion = default) => Task.FromResult<ResumenCarga?>(null);
-        public Task<ResumenCarga> AplicarAsync(int idCarga, bool confirmaSalidaMasiva, int idUsuario, string usuario, CancellationToken cancelacion = default) => throw new NotSupportedException();
+        public Task<ResumenCarga?> ConsultarCargaAsync(int idCarga, CancellationToken cancelacion = default) => Task.FromResult<ResumenCarga?>(Resumen(idCarga));
+
+        public Task<ResumenCarga> AplicarAsync(int idCarga, bool confirmaSalidaMasiva, int idUsuario, string usuario, CancellationToken cancelacion = default)
+        {
+            Estatus = "APLICADA";
+            return Task.FromResult(Resumen(idCarga));
+        }
+
+        public Task RegistrarFallaAsync(int idCarga, string mensaje, CancellationToken cancelacion = default) => Task.CompletedTask;
+        public Task LimpiarAbandonadasAsync(CancellationToken cancelacion = default) => Task.CompletedTask;
         public Task CancelarAsync(int idCarga, string usuario, CancellationToken cancelacion = default) => Task.CompletedTask;
         public Task<IReadOnlyList<AvisoCarga>> ConsultarAvisosAsync(int idCarga, CancellationToken cancelacion = default) => throw new NotSupportedException();
     }

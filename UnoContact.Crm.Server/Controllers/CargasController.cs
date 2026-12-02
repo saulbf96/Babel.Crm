@@ -24,18 +24,37 @@ public sealed class CargasController(IServicioCargas servicio) : ControllerBase
     public async Task<ActionResult<IReadOnlyList<CargaAsignacionResumen>>> Consultar([FromQuery] byte? idCartera, CancellationToken cancelacion) =>
         Ok(await servicio.ConsultarAsync(idCartera, cancelacion));
 
-    /// <summary>Sube el archivo: lo valida contra el layout, lo pasa a la temporal y regresa la vista previa (no toca las cuentas).</summary>
+    /// <summary>Cómo va una carga: la pantalla lo consulta mientras el servidor trabaja y al regresar.</summary>
+    [HttpGet("{idCarga:int}")]
+    public async Task<ActionResult<ResumenCarga>> ConsultarCarga(int idCarga, CancellationToken cancelacion) =>
+        Ok(await servicio.ConsultarCargaAsync(idCarga, cancelacion));
+
+    /// <summary>Sube el archivo y regresa en cuanto se valida contra el layout; el servidor lo sigue leyendo (no toca las cuentas).</summary>
     [HttpPost("preparar")]
     [RequestSizeLimit(MaximoArchivo)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaximoArchivo)]
     public async Task<ActionResult<ResumenCarga>> Preparar([FromForm] byte idCartera, IFormFile? archivo, CancellationToken cancelacion)
     {
         if (archivo is null || archivo.Length == 0) throw new ArgumentException("Selecciona el archivo.");
-        await using var flujo = archivo.OpenReadStream();
-        return Ok(await servicio.PrepararAsync(idCartera, flujo, archivo.FileName, cancelacion));
+
+        // Copia propia: el archivo de la petición desaparece al contestar. Se borra sola al cerrarse (la cierra el servicio).
+        var copia = new FileStream(
+            Path.Combine(Path.GetTempPath(), $"carga-{Guid.NewGuid():N}.tmp"), FileMode.CreateNew, FileAccess.ReadWrite,
+            FileShare.None, 81920, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+        try
+        {
+            await archivo.CopyToAsync(copia, cancelacion);
+            copia.Position = 0;
+        }
+        catch
+        {
+            await copia.DisposeAsync();
+            throw;
+        }
+        return Ok(await servicio.PrepararAsync(idCartera, copia, archivo.FileName, cancelacion));
     }
 
-    /// <summary>Confirma: pasa la temporal a las cuentas (todo o nada).</summary>
+    /// <summary>Confirma: el servidor pasa la temporal a las cuentas (todo o nada) aunque se cierre la pantalla.</summary>
     [HttpPost("{idCarga:int}/aplicar")]
     public async Task<ActionResult<ResumenCarga>> Aplicar(int idCarga, SolicitudAplicarCarga solicitud, CancellationToken cancelacion) =>
         Ok(await servicio.AplicarAsync(idCarga, solicitud.ConfirmaSalidaMasiva, cancelacion));
