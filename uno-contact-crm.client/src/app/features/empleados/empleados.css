@@ -2,10 +2,25 @@
 .panel-edicion {
   border-top: 4px solid #009cde;
   background: #ffffff;
-  padding: 18px 22px 8px;
-  max-height: calc(90vh - 8px);
+  padding: 0 22px;
+  max-height: 90vh;
   overflow-y: auto;
   box-sizing: border-box;
+
+  /* Campos compactos, igual que en Alta: la ventana cabe completa en la mayoría de las pantallas. */
+  --mat-form-field-container-height: 44px;
+  --mat-form-field-container-vertical-padding: 10px;
+  --mat-form-field-container-text-size: 14px;
+  --mat-select-trigger-text-size: 14px;
+  --mat-form-field-outlined-label-text-size: 14px;
+}
+
+/* Si no cabe, el título y los botones se quedan a la vista. */
+.panel-titulo,
+.panel-acciones {
+  position: sticky;
+  z-index: 2;
+  background: #ffffff;
 }
 
 .panel-titulo {
@@ -13,6 +28,8 @@
   align-items: center;
   gap: 10px;
   color: #003087;
+  top: 0;
+  padding-top: 12px;
 }
 
 .panel-titulo h2 {
@@ -35,12 +52,22 @@
 
 .campos {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr)); /* fijas: la barra de desplazamiento no las desacomoda */
   gap: 0 1rem;
+}
+
+@media (max-width: 700px) {
+  .campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .campanas-edicion {
   grid-column: 1 / -1;
+}
+
+p.campanas-edicion {
+  margin-left: 0;
 }
 
 /* La nota de abajo ocupa su propio renglón y no se encima con el siguiente campo. */
@@ -50,6 +77,10 @@
 
 .campos.horario {
   align-items: center;
+}
+
+.campos.horario mat-checkbox {
+  margin-bottom: 20px; /* a la altura de las cajas (reservan espacio para mensajes) */
 }
 
 .jornada {
@@ -67,7 +98,8 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  padding: 4px 0 8px;
+  bottom: 0;
+  padding: 8px 0 12px;
 }
 
 .encabezado {
@@ -152,16 +184,11 @@ table {
 }
 
 /* Acceso al sistema: aviso de permisos aparte del perfil (de antes del 01/12/2026). */
-.campo-perfil {
-  width: 320px;
-  max-width: 100%;
-}
-
 .ajustes-previos {
   display: flex;
   gap: 8px;
   align-items: flex-start;
-  margin: 8px 0 4px;
+  margin: 4px 0 12px;
   padding: 10px 12px;
   border-radius: 8px;
   background: #f8fafc;

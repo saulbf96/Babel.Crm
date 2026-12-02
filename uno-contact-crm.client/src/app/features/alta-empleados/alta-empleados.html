@@ -91,15 +91,15 @@
     <mat-form-field appearance="outline">
       <mat-label>Perfil de acceso</mat-label>
       <mat-select formControlName="idPerfil">
-        <mat-option [value]="-1" disabled>Selecciona qué podrá hacer en el sistema</mat-option>
+        <mat-option [value]="-1" disabled>Selecciona un perfil</mat-option>
         @for (p of perfiles(); track p.idPerfil) {
           <mat-option [value]="p.idPerfil">{{ p.nombre }}</mat-option>
         }
         <mat-option [value]="0">Sin acceso al sistema</mat-option>
       </mat-select>
-      <mat-hint>Tendrá los permisos de ese perfil (se configuran en Configuración → Perfiles).</mat-hint>
+      <mat-hint>Lo que podrá hacer en el sistema.</mat-hint>
       @if (formulario.controls.idPerfil.hasError('min')) {
-        <mat-error>Elige un perfil (o "Sin acceso al sistema").</mat-error>
+        <mat-error>Selecciona un perfil.</mat-error>
       }
     </mat-form-field>
 

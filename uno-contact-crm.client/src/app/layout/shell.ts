@@ -14,6 +14,7 @@ import { agruparMenu, fusionarMenu, grupoDeRuta, guardarAbiertos, leerAbiertos, 
 import { MatTabsModule } from '@angular/material/tabs';
 import { SesionService } from '../core/sesion/sesion.service';
 import { RecesoService } from '../core/herramientas/receso.service';
+import { RecesoProgramadoService } from '../core/herramientas/receso-programado.service';
 import { SeguimientoCargasService } from '../core/cargas/seguimiento-cargas.service';
 
 /** Estructura principal: barra superior y menú lateral según los perfiles del usuario. */
@@ -40,6 +41,7 @@ export class Shell {
   /** Reloj de inactividad: corre de 30:00 hacia abajo y se reinicia con cualquier actividad. */
   protected readonly inactividad = inject(InactividadService);
   protected readonly receso = inject(RecesoService);
+  protected readonly recesoProgramado = inject(RecesoProgramadoService);
   private readonly cargas = inject(SeguimientoCargasService);
   protected readonly formatoReloj = formatoReloj;
   protected readonly minutosInactividad = MINUTOS_INACTIVIDAD;
@@ -57,7 +59,12 @@ export class Shell {
     const id = setInterval(() => this.ahora.set(new Date()), 1000);
     destroyRef.onDestroy(() => clearInterval(id));
     // Solo quien gestiona tiene recesos (ROOT no es empleado). Si quedó uno abierto, se vuelve a mostrar.
-    if (!this.sesion.esRoot() && this.sesion.menu().some((o) => o.clave === 'gestion-nueva')) void this.receso.cargar();
+    if (!this.sesion.esRoot()) {
+      const gestiona = this.sesion.menu().some((o) => o.clave === 'gestion-nueva');
+      // El programado le puede tocar a cualquier perfil. Va primero: si está en uno, manda sobre el normal.
+      void this.recesoProgramado.iniciar().then(() => (gestiona ? this.receso.cargar() : undefined));
+      destroyRef.onDestroy(() => this.recesoProgramado.detener());
+    }
     // Si dejó una carga de asignaciones sin terminar, se sigue desde cualquier pantalla.
     if (this.sesion.tienePermiso('carga-asignaciones')) void this.cargas.retomar();
   }
@@ -125,6 +132,7 @@ export class Shell {
   protected async salir(): Promise<void> {
     // Cerrar sesión NO termina el receso: sigue contando en el servidor y al volver a entrar
     // reaparece con el tiempo completo (si no, salir y entrar borraba el tiempo fuera).
+    this.recesoProgramado.detener();
     this.receso.olvidar();
     this.inactividad.detener();
     await this.sesion.cerrarSesion();

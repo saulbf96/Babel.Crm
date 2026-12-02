@@ -67,6 +67,7 @@ public static class DependencyInjection
         services.AddSingleton<ILectorArchivoTabular, LectorArchivoTabular>();
         services.AddScoped<IRepositorioGestion, RepositorioGestion>();
         services.AddScoped<IRepositorioHerramientas, RepositorioHerramientas>();
+        services.AddScoped<IRepositorioRecesosProgramados, RepositorioRecesosProgramados>();
         services.AddSingleton<IControlIntentos, ControlIntentosMemoria>();
 
         return services;

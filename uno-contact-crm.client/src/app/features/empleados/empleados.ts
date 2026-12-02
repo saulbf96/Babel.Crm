@@ -154,6 +154,7 @@ export class Empleados {
   private readonly permisosService = inject(PermisosService);
   protected readonly opcionesPermiso = signal<OpcionPermiso[]>([]);
   protected readonly permisosEdicion = signal<PermisosEmpleado | null>(null);
+  protected readonly cargandoPermisos = signal(false);
   protected readonly permisos = signal<string[]>([]);
   protected readonly perfiles = signal<PerfilOpcion[]>([]);
   /** Perfil elegido en Editar (0 = sin acceso). */
@@ -383,6 +384,8 @@ export class Empleados {
       .catch(() => undefined);
     // Permisos actuales (si quien edita es administrador; si es él mismo, se ven bloqueados).
     this.permisosEdicion.set(null);
+    this.ajustes.set(null); // que no se vean los de la persona anterior
+    this.cargandoPermisos.set(this.sesion.puedeAdministrarPermisos());
     if (this.sesion.puedeAdministrarPermisos()) {
       void Promise.all([
         this.permisosService.catalogo(),
@@ -402,15 +405,16 @@ export class Empleados {
             this.ajustes.set(ajustesPrevios(actuales.permisos, delPerfil, opciones));
           }
         })
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => this.cargandoPermisos.set(false));
     }
     // Ventana al centro de la pantalla: no importa en qué renglón esté.
     this.ventana = this.dialogo.open(this.plantillaEditar(), {
-      width: '760px',
+      width: '860px',
       maxWidth: '95vw',
       maxHeight: '90vh',
       disableClose: true, // no se cierra por un clic afuera y se pierdan los cambios
-      autoFocus: 'first-tabbable',
+      autoFocus: 'input', // en Nombre, no en la X
     });
     this.ventana.afterClosed().subscribe(() => {
       this.editando.set(null);

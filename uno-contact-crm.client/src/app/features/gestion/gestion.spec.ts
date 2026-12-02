@@ -54,7 +54,7 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
       providers: [
         { provide: GestionService, useValue: servicio },
         { provide: HerramientasService, useValue: { agenda: lista(), notas: lista() } },
-        { provide: RecesoService, useValue: { activo: signal(null), tipos: signal([]) } },
+        { provide: RecesoService, useValue: { activo: signal(null), tipos: signal([]), ocupado: signal(false) } },
         { provide: SesionService, useValue: { sesion: signal({ cartera: 'PRUEBA' }) } },
         { provide: AvisosService, useValue: avisos },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ id: '1' }) } } },
