@@ -104,6 +104,8 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
     expect(servicio['presencia']).toHaveBeenLastCalledWith(1, 'C', true); // solo busca lo posterior a lo ya visto
   });
 
+
+
   it('si no se pudo actualizar el historial, lo reintenta en el siguiente latido', async () => {
     await abrirCuenta();
     servicio['presencia'].mockResolvedValue(presencia('B', [deAna]));

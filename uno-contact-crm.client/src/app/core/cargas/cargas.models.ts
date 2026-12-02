@@ -5,7 +5,7 @@ export interface ProcesoAsignacion {
   descripcion: string | null;
 }
 
-/** Renglón del historial. Estatus: LEYENDO, PREPARADA, APLICADA, CANCELADA (RECIBIDA = registro viejo). */
+/** Renglón del historial. Estatus: LEYENDO, PREPARADA, APLICADA, CANCELADA, ERROR (RECIBIDA = registro viejo). */
 export interface CargaAsignacion {
   idCarga: number;
   idCartera: number;
@@ -55,6 +55,8 @@ export interface ResumenCarga {
   fechaAplicacion: string | null;
   /** Saldrían más del 30 % de las activas: confirmar dos veces. */
   salidaMasiva: boolean;
+  /** Qué hace el servidor con ella en este momento; null = nada (el estatus ya es el definitivo). */
+  enProceso: 'LEYENDO' | 'APLICANDO' | null;
 }
 
 /** Fila con aviso. Estado: V válida con avisos, R repetida, S sin cuenta, X rechazada. */

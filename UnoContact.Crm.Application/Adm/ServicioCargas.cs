@@ -14,7 +14,8 @@ public sealed class ServicioCargas(
     IRepositorioCampanas campanas,
     IRepositorioCatalogos catalogos,
     ILectorArchivoTabular lector,
-    IUsuarioActual usuario) : IServicioCargas
+    IUsuarioActual usuario,
+    IEjecutorCargas ejecutor) : IServicioCargas
 {
     /// <summary>
     /// En esta versión la carga SIEMPRE es Cuadre (decisión del usuario 30/11/2026): todavía no se sabe
@@ -35,62 +36,119 @@ public sealed class ServicioCargas(
     public async Task<ResumenCarga> PrepararAsync(
         byte idCartera, Stream archivo, string nombreArchivo, CancellationToken cancelacion = default)
     {
-        var campana = await CampanaPermitidaAsync(idCartera, cancelacion);
-        var layout = await campanas.ConsultarLayoutAsync(idCartera, null, cancelacion)
-                     ?? throw new ArgumentException($"{campana.Nombre} todavía no tiene layout. Créalo en Campañas.");
-
-        var nombre = Path.GetFileName(nombreArchivo ?? string.Empty);
-        if (nombre.Length > 260) nombre = nombre[..260];
-
-        // Leer y convertir todo ANTES de tocar la base: si el archivo no coincide, no se registra nada.
-        using var filas = lector.LeerFilas(archivo, nombre).GetEnumerator();
-        if (!filas.MoveNext()) throw new ArgumentException("El archivo está vacío.");
-
-        var encabezados = MapeadorCarga.LimpiarEncabezados(filas.Current);
-        var error = MapeadorCarga.ValidarEncabezados(layout.Campos, encabezados, campana.Nombre, layout.Version);
-        if (error is not null) throw new ArgumentException(error);
-
-        var indices = layout.Campos.ToDictionary(
-            c => c.Columna,
-            c => encabezados.FindIndex(h => string.Equals(h, c.Columna, StringComparison.OrdinalIgnoreCase)),
-            StringComparer.OrdinalIgnoreCase);
-
-        var convertidas = new List<FilaCarga>();
-        var numero = 1; // la fila 1 son los encabezados
-        while (filas.MoveNext())
-        {
-            numero++;
-            if (filas.Current.All(string.IsNullOrWhiteSpace)) continue; // renglones en blanco
-            if (convertidas.Count >= MaximoFilas)
-                throw new ArgumentException($"El archivo pasa de {MaximoFilas:N0} filas.");
-            convertidas.Add(MapeadorCarga.Mapear(numero, filas.Current, layout.Campos, indices));
-        }
-        if (convertidas.Count == 0) throw new ArgumentException("El archivo no trae cuentas (solo encabezados).");
-
-        var idCarga = await repositorio.IniciarAsync(idCartera, layout.Version, nombre, usuario.IdUsuario, usuario.Usuario, cancelacion);
+        IEnumerator<IReadOnlyList<string?>>? filas = null;
+        var entregado = false; // true = el archivo ya es del trabajo en segundo plano y él lo cierra
         try
         {
-            await repositorio.GuardarFilasAsync(idCarga, convertidas, cancelacion);
-            return await repositorio.PrepararAsync(idCarga, cancelacion);
+            var campana = await CampanaPermitidaAsync(idCartera, cancelacion);
+            var layout = await campanas.ConsultarLayoutAsync(idCartera, null, cancelacion)
+                         ?? throw new ArgumentException($"{campana.Nombre} todavía no tiene layout. Créalo en Campañas.");
+
+            var nombre = Path.GetFileName(nombreArchivo ?? string.Empty);
+            if (nombre.Length > 260) nombre = nombre[..260];
+
+            // Lo que se puede saber al momento se revisa ANTES de tocar la base: si no coincide, no se registra nada.
+            filas = lector.LeerFilas(archivo, nombre).GetEnumerator();
+            if (!filas.MoveNext()) throw new ArgumentException("El archivo está vacío.");
+
+            var encabezados = MapeadorCarga.LimpiarEncabezados(filas.Current);
+            var error = MapeadorCarga.ValidarEncabezados(layout.Campos, encabezados, campana.Nombre, layout.Version);
+            if (error is not null) throw new ArgumentException(error);
+
+            var indices = layout.Campos.ToDictionary(
+                c => c.Columna,
+                c => encabezados.FindIndex(h => string.Equals(h, c.Columna, StringComparison.OrdinalIgnoreCase)),
+                StringComparer.OrdinalIgnoreCase);
+
+            var numero = 1; // la fila 1 son los encabezados
+            do
+            {
+                if (!filas.MoveNext()) throw new ArgumentException("El archivo no trae cuentas (solo encabezados).");
+                numero++;
+            } while (filas.Current.All(string.IsNullOrWhiteSpace));
+
+            // Última parte ligada a la petición. El registro ya no se corta aunque el usuario recargue justo aquí.
+            cancelacion.ThrowIfCancellationRequested();
+            var idCarga = await repositorio.IniciarAsync(
+                idCartera, layout.Version, nombre, usuario.IdUsuario, usuario.Usuario, CancellationToken.None);
+
+            var lectura = filas;
+            entregado = ejecutor.Iniciar(idCarga, PasosCarga.Leyendo, async (repo, detener) =>
+            {
+                try
+                {
+                    var convertidas = Convertir(lectura, numero, layout.Campos, indices, detener);
+                    await repo.GuardarFilasAsync(idCarga, convertidas, detener);
+                    await repo.PrepararAsync(idCarga, detener);
+                }
+                finally
+                {
+                    lectura.Dispose();
+                    await archivo.DisposeAsync();
+                }
+            });
+            if (!entregado) throw new InvalidOperationException("No se pudo iniciar la lectura del archivo.");
+
+            return await ConEstadoAsync(idCarga, CancellationToken.None);
         }
-        catch
+        finally
         {
-            // Que no quede una carga a medias como pendiente (sin tapar el error original).
-            try { await repositorio.CancelarAsync(idCarga, usuario.Usuario, CancellationToken.None); }
-            catch { /* ya estaba cerrada */ }
-            throw;
+            if (!entregado)
+            {
+                filas?.Dispose();
+                await archivo.DisposeAsync();
+            }
         }
+    }
+
+    /// <summary>Convierte las filas con el layout; el lector ya está parado en la primera fila con datos.</summary>
+    private static List<FilaCarga> Convertir(
+        IEnumerator<IReadOnlyList<string?>> filas, int numero, IReadOnlyList<CampoLayout> campos,
+        IReadOnlyDictionary<string, int> indices, CancellationToken detener)
+    {
+        var convertidas = new List<FilaCarga>();
+        do
+        {
+            detener.ThrowIfCancellationRequested();
+            if (!filas.Current.All(string.IsNullOrWhiteSpace)) // renglones en blanco
+            {
+                if (convertidas.Count >= MaximoFilas)
+                    throw new ArgumentException($"El archivo pasa de {MaximoFilas:N0} filas.");
+                convertidas.Add(MapeadorCarga.Mapear(numero, filas.Current, campos, indices));
+            }
+            numero++;
+        } while (filas.MoveNext());
+        return convertidas;
+    }
+
+    public async Task<ResumenCarga> ConsultarCargaAsync(int idCarga, CancellationToken cancelacion = default)
+    {
+        var carga = await ConEstadoAsync(idCarga, cancelacion);
+        await CampanaPermitidaAsync(carga.IdCartera, cancelacion);
+        return carga;
     }
 
     public async Task<ResumenCarga> AplicarAsync(int idCarga, bool confirmaSalidaMasiva, CancellationToken cancelacion = default)
     {
-        await CargaPermitidaAsync(idCarga, cancelacion);
-        return await repositorio.AplicarAsync(idCarga, confirmaSalidaMasiva, usuario.IdUsuario, usuario.Usuario, cancelacion);
+        var carga = await CargaPermitidaAsync(idCarga, cancelacion);
+        // Lo evidente se contesta al momento; el SP lo vuelve a validar todo al aplicar.
+        if (carga.Estatus != "PREPARADA") throw new ArgumentException("Esta carga ya fue aplicada o cancelada.");
+        if (carga.SalidaMasiva && !confirmaSalidaMasiva)
+            throw new ArgumentException("Saldrían más del 30 % de las cuentas activas. Confirma que es el archivo correcto.");
+
+        // Se copian aquí: en segundo plano ya no hay sesión.
+        var (idUsuario, nombreUsuario) = (usuario.IdUsuario, usuario.Usuario);
+        if (!ejecutor.Iniciar(idCarga, PasosCarga.Aplicando,
+                (repo, detener) => repo.AplicarAsync(idCarga, confirmaSalidaMasiva, idUsuario, nombreUsuario, detener)))
+            throw new ArgumentException("Esta carga ya se está procesando.");
+        return carga with { EnProceso = PasosCarga.Aplicando };
     }
 
     public async Task CancelarAsync(int idCarga, CancellationToken cancelacion = default)
     {
         await CargaPermitidaAsync(idCarga, cancelacion);
+        if (ejecutor.Paso(idCarga) is not null)
+            throw new ArgumentException("La carga se está procesando. Espera a que termine.");
         await repositorio.CancelarAsync(idCarga, usuario.Usuario, cancelacion);
     }
 
@@ -113,10 +171,23 @@ public sealed class ServicioCargas(
                ?? throw new ArgumentException("Selecciona una campaña válida.");
     }
 
-    private async Task CargaPermitidaAsync(int idCarga, CancellationToken cancelacion)
+    private async Task<ResumenCarga> CargaPermitidaAsync(int idCarga, CancellationToken cancelacion)
     {
         var carga = await repositorio.ConsultarCargaAsync(idCarga, cancelacion)
                     ?? throw new ArgumentException("La carga no existe.");
         await CampanaPermitidaAsync(carga.IdCartera, cancelacion);
+        return carga;
+    }
+
+    /// <summary>
+    /// El paso se lee ANTES que la base: si ya no hay nada corriendo, lo que diga la base es el resultado final.
+    /// Al revés, una carga que termina entre las dos lecturas parecería que falló.
+    /// </summary>
+    private async Task<ResumenCarga> ConEstadoAsync(int idCarga, CancellationToken cancelacion)
+    {
+        var paso = ejecutor.Paso(idCarga);
+        var carga = await repositorio.ConsultarCargaAsync(idCarga, cancelacion)
+                    ?? throw new ArgumentException("La carga no existe.");
+        return carga with { EnProceso = paso };
     }
 }

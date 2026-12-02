@@ -16,6 +16,11 @@ builder.Host.UseSerilog((contexto, configuracion) => configuracion.ReadFrom.Conf
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
+// Cargas de asignaciones en segundo plano: una sola instancia, que además se detiene en orden al apagar el servidor.
+builder.Services.AddSingleton<EjecutorCargas>();
+builder.Services.AddSingleton<UnoContact.Crm.Application.Adm.IEjecutorCargas>(s => s.GetRequiredService<EjecutorCargas>());
+builder.Services.AddHostedService(s => s.GetRequiredService<EjecutorCargas>());
+
 // Sesión con cookie segura después de validar usuario y contraseña de BABEL.
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(opciones =>

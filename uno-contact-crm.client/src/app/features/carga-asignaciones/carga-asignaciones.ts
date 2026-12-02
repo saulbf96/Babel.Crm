@@ -1,6 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -14,6 +14,7 @@ import { MatTableModule } from '@angular/material/table';
 import { PAGINADOR_EN_ESPANOL, Paginacion, TAMANOS_PAGINA } from '../../shared/paginacion/paginacion';
 import { AvisoCarga, CargaAsignacion, ResumenCarga } from '../../core/cargas/cargas.models';
 import { CargasService } from '../../core/cargas/cargas.service';
+import { SeguimientoCargasService } from '../../core/cargas/seguimiento-cargas.service';
 import { Cartera } from '../../core/catalogos/catalogos.models';
 import { CatalogosService } from '../../core/catalogos/catalogos.service';
 import { SesionService } from '../../core/sesion/sesion.service';
@@ -38,12 +39,14 @@ const ESTATUS: Record<string, { texto: string; clase: string }> = {
   PREPARADA: { texto: 'Sin confirmar', clase: 'chip aviso' },
   LEYENDO: { texto: 'Sin terminar', clase: 'chip no' },
   CANCELADA: { texto: 'Cancelada', clase: 'chip no' },
+  ERROR: { texto: 'Con error', clase: 'chip no' },
   RECIBIDA: { texto: 'Solo registrada', clase: 'chip no' },
 };
 
 /**
  * Carga de asignaciones tipo Cuadre (30/11/2026). El archivo diario es la foto completa de la campaña:
  * se valida con su layout, pasa a la temporal, se muestra la vista previa y al confirmar se aplica.
+ * Leer y aplicar los hace el servidor: se puede salir o recargar y al regresar se retoma (02/12/2026).
  */
 @Component({
   selector: 'app-carga-asignaciones',
@@ -68,6 +71,7 @@ const ESTATUS: Record<string, { texto: string; clase: string }> = {
 export class CargaAsignaciones {
   private readonly catalogosService = inject(CatalogosService);
   private readonly cargasService = inject(CargasService);
+  private readonly seguimiento = inject(SeguimientoCargasService);
   private readonly sesion = inject(SesionService);
   private readonly avisos = inject(AvisosService);
 
@@ -75,14 +79,30 @@ export class CargaAsignaciones {
   protected readonly carteraId = signal(0);
   protected readonly archivo = signal<File | null>(null);
   protected readonly cargando = signal(true);
-  protected readonly revisando = signal(false);
-  protected readonly aplicando = signal(false);
+  /** El archivo va en camino: lo único que sí depende de que la página siga abierta. */
+  protected readonly subiendo = signal(false);
+  private readonly confirmando = signal(false);
+
+  /** La carga que se sigue, si es de la campaña elegida. */
+  private readonly carga = computed(() => {
+    const c = this.seguimiento.actual();
+    return c?.idCartera === this.carteraId() ? c : null;
+  });
+  protected readonly leyendo = computed(() => (this.carga()?.enProceso === 'LEYENDO' ? this.carga() : null));
+  protected readonly revisando = computed(() => this.subiendo() || !!this.leyendo());
+  protected readonly aplicando = computed(() => this.confirmando() || this.carga()?.enProceso === 'APLICANDO');
 
   /** Vista previa de la carga subida (null = todavía no se sube nada). */
-  protected readonly previa = signal<ResumenCarga | null>(null);
+  protected readonly previa = computed(() => {
+    const c = this.carga();
+    return c?.enProceso === 'APLICANDO' || (c?.estatus === 'PREPARADA' && !c.enProceso) ? c : null;
+  });
   protected readonly confirmoMasiva = signal(false);
-  /** Resultado de la última carga aplicada en esta pantalla. */
-  protected readonly resultado = signal<ResumenCarga | null>(null);
+  /** Resultado de la carga que se acaba de aplicar. */
+  protected readonly resultado = computed(() => {
+    const c = this.carga();
+    return c?.estatus === 'APLICADA' && !c.enProceso ? c : null;
+  });
 
   protected readonly problemas = computed(() => {
     const p = this.previa();
@@ -120,6 +140,21 @@ export class CargaAsignaciones {
   protected readonly columnas = ['num', 'fecha', 'archivo', 'estatus', 'nuevas', 'actualizadas', 'reactivadas', 'salen', 'usuario'];
 
   constructor() {
+    this.seguimiento.pantallaAbierta = true;
+    inject(DestroyRef).onDestroy(() => (this.seguimiento.pantallaAbierta = false));
+
+    // Cada vez que la carga cambia de paso se refresca el historial (no en cada consulta).   
+    const paso = computed(() => {
+      const c = this.carga();
+      return c ? `${c.idCarga}|${c.estatus}|${c.enProceso ?? ''}` : '';
+    });
+    effect(() => {
+      if (!paso()) return;
+      untracked(() => {
+        if (this.resultado()) this.archivo.set(null);
+        void this.cargarHistorial();
+      });
+    });
     void this.inicializar();
   }
 
@@ -128,9 +163,12 @@ export class CargaAsignaciones {
     try {
       const catalogos = await this.catalogosService.consultar();
       this.carteras.set(catalogos.carteras);
-      const actual = this.sesion.sesion()?.idCartera;
+      // Si dejó una carga a medias, se abre directo en su campaña.
+      await this.seguimiento.retomar();
+      const actual = this.seguimiento.actual()?.idCartera ?? this.sesion.sesion()?.idCartera;
       this.carteraId.set(catalogos.carteras.some((c) => c.idCartera === actual) ? actual! : (catalogos.carteras[0]?.idCartera ?? 0));
       await this.cargarHistorial();
+      await this.retomarDeLaCampana();
     } catch {
       this.avisos.error('No se pudieron cargar las campañas.');
     } finally {
@@ -139,10 +177,28 @@ export class CargaAsignaciones {
   }
 
   protected async cambiarCartera(idCartera: number): Promise<void> {
-    if (this.previa()) await this.cancelar(false);
     this.carteraId.set(idCartera);
-    this.resultado.set(null);
+    this.archivo.set(null);
+    this.confirmoMasiva.set(false);
     await this.cargarHistorial();
+    await this.retomarDeLaCampana();
+  }
+
+  /** Si la última carga de la campaña quedó en proceso o sin confirmar, se muestra donde se quedó. */
+  private async retomarDeLaCampana(): Promise<void> {
+    const ultima = this.cargas()[0]; // vienen de la más nueva a la más vieja
+    const actual = this.carga();
+    if (actual?.enProceso) return;
+    if (ultima && ['LEYENDO', 'PREPARADA'].includes(ultima.estatus)) {
+      try {
+        const c = await this.cargasService.consultarCarga(ultima.idCarga);
+        if (c.idCartera === this.carteraId() && (c.enProceso || c.estatus === 'PREPARADA')) this.seguimiento.seguir(c);
+      } catch {
+        /* queda en el historial */
+      }
+    } else if (actual && (actual.idCarga !== ultima?.idCarga || actual.estatus !== ultima.estatus)) {
+      this.seguimiento.olvidar(); // alguien más ya la aplicó, la canceló o subió otra
+    }
   }
 
   protected async cargarHistorial(): Promise<void> {
@@ -163,62 +219,59 @@ export class CargaAsignaciones {
       return;
     }
     this.archivo.set(archivo);
-    this.resultado.set(null);
+    if (this.resultado()) this.seguimiento.olvidar();
   }
 
   protected quitarArchivo(): void {
     this.archivo.set(null);
   }
 
-  /** Paso 1: sube el archivo y trae la vista previa (no cambia ninguna cuenta). */
+  /** Paso 1: sube el archivo; el servidor lo lee y al terminar sale la vista previa (no cambia ninguna cuenta). */
   protected async revisar(): Promise<void> {
     const archivo = this.archivo();
     if (!archivo || !this.carteraId() || this.revisando()) return;
 
-    this.revisando.set(true);
-    this.resultado.set(null);
+    this.subiendo.set(true);
+    this.confirmoMasiva.set(false);
     try {
-      this.previa.set(await this.cargasService.preparar(this.carteraId(), archivo));
-      this.confirmoMasiva.set(false);
-      await this.cargarHistorial();
+      this.seguimiento.seguir(await this.cargasService.preparar(this.carteraId(), archivo));
     } catch (e) {
       this.avisos.error(this.mensaje(e, 'No se pudo revisar el archivo.'), 12000, 'Archivo no válido');
     } finally {
-      this.revisando.set(false);
+      this.subiendo.set(false);
     }
   }
 
-  /** Paso 2: aplica la carga (todo o nada). */
+  /** Paso 2: el servidor aplica la carga (todo o nada); el aviso al terminar lo da el seguimiento. */
   protected async confirmar(): Promise<void> {
     const p = this.previa();
     if (!p || this.aplicando()) return;
     if (p.salidaMasiva && !this.confirmoMasiva()) return;
 
-    this.aplicando.set(true);
+    this.confirmando.set(true);
     try {
-      const r = await this.cargasService.aplicar(p.idCarga, p.salidaMasiva && this.confirmoMasiva());
-      this.resultado.set(r);
-      this.previa.set(null);
-      this.archivo.set(null);
-      this.avisos.exito(`Carga aplicada en ${r.cartera}.`);
-      await this.cargarHistorial();
+      this.seguimiento.seguir(await this.cargasService.aplicar(p.idCarga, p.salidaMasiva && this.confirmoMasiva()));
     } catch (e) {
       this.avisos.error(this.mensaje(e, 'No se pudo aplicar la carga.'), 10000);
     } finally {
-      this.aplicando.set(false);
+      this.confirmando.set(false);
     }
   }
 
-  protected async cancelar(avisar = true): Promise<void> {
+  protected async cancelar(): Promise<void> {
     const p = this.previa();
-    if (!p) return;
+    if (!p || this.aplicando()) return;
     try {
       await this.cargasService.cancelar(p.idCarga);
-    } catch {
-      /* ya estaba cerrada */
+      this.seguimiento.olvidar();
+      this.avisos.exito('Carga cancelada. No se cambió ninguna cuenta.');
+    } catch (e) {
+      // Pudo aplicarla o cancelarla alguien más: se muestra cómo quedó de verdad.
+      this.avisos.error(this.mensaje(e, 'No se pudo cancelar la carga.'));
+      await this.cargarHistorial();
+      await this.retomarDeLaCampana();
+      return;
     }
-    this.previa.set(null);
-    if (avisar) this.avisos.exito('Carga cancelada. No se cambió ninguna cuenta.');
     await this.cargarHistorial();
   }
 
@@ -246,8 +299,10 @@ export class CargaAsignaciones {
     }
   }
 
-  protected estatus(e: string): { texto: string; clase: string } {
-    return ESTATUS[e] ?? { texto: e, clase: 'chip no' };
+  protected estatus(c: CargaAsignacion): { texto: string; clase: string } {
+    const enCurso = this.carga();
+    if (enCurso?.idCarga === c.idCarga && enCurso.enProceso) return { texto: 'En proceso', clase: 'chip aviso' };
+    return ESTATUS[c.estatus] ?? { texto: c.estatus, clase: 'chip no' };
   }
 
   protected porcentajeSalen(p: ResumenCarga): number {
@@ -258,3 +313,5 @@ export class CargaAsignaciones {
     return e instanceof HttpErrorResponse ? (e.error?.title ?? defecto) : defecto;
   }
 }
+
+

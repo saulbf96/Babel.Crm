@@ -138,6 +138,18 @@ public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor, UnoConta
             ],
             cancelacion);
 
+    public Task RegistrarFallaAsync(int idCarga, string mensaje, CancellationToken cancelacion = default) =>
+        ejecutor.EjecutarAsync(
+            $"{Base}.adm.USP_FALLA_CARGA",
+            [
+                new ParametroSp("IdCarga", idCarga, DbType.Int32),
+                new ParametroSp("Mensaje", mensaje, DbType.String, 1000),
+            ],
+            cancelacion);
+
+    public Task LimpiarAbandonadasAsync(CancellationToken cancelacion = default) =>
+        ejecutor.EjecutarAsync($"{Base}.adm.USP_LIMPIA_CARGAS", [], cancelacion);
+
     public Task<IReadOnlyList<AvisoCarga>> ConsultarAvisosAsync(int idCarga, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
             $"{Base}.adm.USP_CONSULTA_AVISOS_CARGA",
