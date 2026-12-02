@@ -299,6 +299,7 @@ export class LayoutDialogo {
     return DESTINOS.find((x) => x.valor === d)?.texto ?? d;
   }
 
+
   private mensaje(e: unknown, defecto: string): string {
     return e instanceof HttpErrorResponse ? (e.error?.title ?? defecto) : defecto;
   }

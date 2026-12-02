@@ -4,6 +4,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { SesionService } from '../sesion/sesion.service';
+import { EN_SEGUNDO_PLANO } from './segundo-plano';
 
 const MENSAJES: Record<number, string> = {
   0: 'No hay comunicación con el servidor.',
@@ -33,7 +34,7 @@ export const erroresInterceptor: HttpInterceptorFn = (req, next) => {
           sesion.limpiar();
           avisos.aviso('Tu sesión terminó. Vuelve a iniciar sesión.', 6000, 'Sesión terminada');
           void router.navigateByUrl('/acceso');
-        } else if (!esAcceso && error.status !== 400) {
+        } else if (!esAcceso && error.status !== 400 && !req.context.get(EN_SEGUNDO_PLANO)) {
           // 400 = regla de negocio con mensaje propio (title): cada pantalla lo muestra en su ventana;
           // aquí solo los errores generales, para no encimar dos ventanas.
           const mensaje = MENSAJES[error.status] ?? 'Ocurrió un error. Intenta de nuevo o repórtalo a sistemas.';

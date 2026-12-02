@@ -1,6 +1,7 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { EN_SEGUNDO_PLANO } from '../http/segundo-plano';
 import { AvisoCarga, CargaAsignacion, ProcesoAsignacion, ResumenCarga } from './cargas.models';
 
 /** Carga de asignaciones tipo Cuadre contra /api/cargas: preparar → vista previa → aplicar o cancelar. */
@@ -18,7 +19,13 @@ export class CargasService {
     return firstValueFrom(this.http.get<CargaAsignacion[]>('/api/cargas', { params }));
   }
 
-  /** Sube el archivo; regresa la vista previa (todavía no cambia ninguna cuenta). */
+  /** Cómo va una carga. */
+  consultarCarga(idCarga: number, enSegundoPlano = false): Promise<ResumenCarga> {
+    const context = new HttpContext().set(EN_SEGUNDO_PLANO, enSegundoPlano);
+    return firstValueFrom(this.http.get<ResumenCarga>(`/api/cargas/${idCarga}`, { context }));
+  }
+
+  /** Sube el archivo; el servidor lo sigue leyendo aunque se cierre la pantalla (todavía no cambia ninguna cuenta). */
   preparar(idCartera: number, archivo: File): Promise<ResumenCarga> {
     const datos = new FormData();
     datos.append('idCartera', String(idCartera));
@@ -26,6 +33,7 @@ export class CargasService {
     return firstValueFrom(this.http.post<ResumenCarga>('/api/cargas/preparar', datos));
   }
 
+  /** Confirma; el servidor la aplica aunque se cierre la pantalla. */
   aplicar(idCarga: number, confirmaSalidaMasiva: boolean): Promise<ResumenCarga> {
     return firstValueFrom(this.http.post<ResumenCarga>(`/api/cargas/${idCarga}/aplicar`, { confirmaSalidaMasiva }));
   }

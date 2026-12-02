@@ -21,7 +21,7 @@ public sealed class OpcionesBaseDatos
 /// <summary>
 /// Ejecuta procedimientos almacenados con parámetros tipados (CommandType.StoredProcedure).
 /// El nombre del procedimiento se valida contra una lista de caracteres permitidos y los valores
-/// nunca se concatenan al texto SQL.
+/// nunca se concatenan al texto SQL. 
 /// </summary>
 public sealed partial class EjecutorProcedimientosSql(
     UnoContactDbContext contexto,

@@ -50,8 +50,6 @@ export interface SolicitudAltaEmpleado {
   materno: string;
   /** true = el admin confirmó que es OTRA persona con el mismo nombre. */
   confirmarHomonimo?: boolean;
-  /** Permisos que tendrá (claves de menú). Sin enviar = solo lo de su puesto. */
-  permisos?: string[];
   /** Campañas a las que pertenece (1 o más). */
   carteras?: number[];
   /** Con la que entra al iniciar sesión. */
@@ -84,8 +82,6 @@ export interface SolicitudEdicionEmpleado {
   horaEntrada: string | null;
   horaSalida: string | null;
   aplicaHorario: boolean;
-  /** Permisos que quedarán. Sin enviar = no se cambian. */
-  permisos?: string[];
   /** Campañas adicionales que quedarán (sin la principal). Sin enviar = no se cambian. */
   campanasAdicionales?: number[];
 }

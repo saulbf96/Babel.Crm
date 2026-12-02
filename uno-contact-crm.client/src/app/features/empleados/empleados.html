@@ -96,6 +96,26 @@
             }
           </mat-select>
         </mat-form-field>
+        @if (permisosEdicion(); as pe) {
+          @if (pe.tieneUsuario && !pe.esRoot) {
+            <mat-form-field appearance="outline">
+              <mat-label>Perfil de acceso</mat-label>
+              <mat-select [value]="perfilEdicion()" (selectionChange)="perfilEdicion.set($event.value)" [disabled]="!pe.puedeEditar">
+                @for (p of perfiles(); track p.idPerfil) {
+                  <mat-option [value]="p.idPerfil">{{ p.nombre }}</mat-option>
+                }
+                <mat-option [value]="0">Sin acceso al sistema</mat-option>
+              </mat-select>
+              <mat-hint>Lo que podrá hacer en el sistema.</mat-hint>
+            </mat-form-field>
+          }
+        } @else if (cargandoPermisos()) {
+          <!-- Aparta su lugar para que Sexo no se mueva al cargar. -->
+          <mat-form-field appearance="outline">
+            <mat-label>Perfil de acceso</mat-label>
+            <input matInput disabled value="Cargando…" />
+          </mat-form-field>
+        }
         <mat-form-field appearance="outline">
           <mat-label>Sexo</mat-label>
           <mat-select formControlName="idSexo">
@@ -106,6 +126,17 @@
         </mat-form-field>
       }
     </div>
+
+    @if (permisosEdicion(); as pe) {
+      @if (pe.tieneUsuario) {
+        @if (pe.esRoot) {
+          <p class="permisos-aviso"><mat-icon>shield_person</mat-icon> Es ROOT: tiene todos los permisos.</p>
+        }
+        @if (pe.motivo) {
+          <p class="permisos-aviso"><mat-icon>lock</mat-icon> {{ pe.motivo }}</p>
+        }
+      }
+    }
 
     <h3>Horario de acceso</h3>
     <div class="campos horario">
@@ -150,42 +181,6 @@
         <p class="panel-detalle">
           También tiene: {{ campanasAjenasTexto() }} (no las administras; no se modifican).
         </p>
-      }
-    }
-
-    @if (permisosEdicion(); as pe) {
-      @if (pe.tieneUsuario) {
-        <h3>Acceso al sistema{{ pe.esRoot ? ' · ROOT (tiene todo)' : '' }}</h3>
-        @if (pe.motivo) {
-          <p class="permisos-aviso"><mat-icon>lock</mat-icon> {{ pe.motivo }}</p>
-        }
-        @if (!pe.esRoot) {
-          <mat-form-field appearance="outline" class="campo-perfil">
-            <mat-label>Perfil de acceso</mat-label>
-            <mat-select [value]="perfilEdicion()" (selectionChange)="cambiarPerfil($event.value)" [disabled]="!pe.puedeEditar">
-              @for (p of perfiles(); track p.idPerfil) {
-                <mat-option [value]="p.idPerfil">{{ p.nombre }}</mat-option>
-              }
-              <mat-option [value]="0">Sin acceso al sistema</mat-option>
-            </mat-select>
-            <mat-hint>Tendrá los permisos de ese perfil (se configuran en Configuración → Perfiles).</mat-hint>
-          </mat-form-field>
-          @if (ajustes(); as a) {
-            @if (a.extras.length || a.quitados.length) {
-              <div class="ajustes-previos">
-                <mat-icon>info</mat-icon>
-                <div>
-                  Tiene permisos aparte de su perfil (de antes):
-                  @if (a.extras.length) { <strong>de más:</strong> {{ a.extras.join(', ') }}. }
-                  @if (a.quitados.length) { <strong>de menos:</strong> {{ a.quitados.join(', ') }}. }
-                  @if (pe.puedeEditar) {
-                    <button mat-button type="button" (click)="quitarAjustes()">Dejar solo los del perfil</button>
-                  }
-                </div>
-              </div>
-            }
-          }
-        }
       }
     }
 

@@ -55,6 +55,28 @@ public sealed record ResumenCarga(
 
     /// <summary>Saldrían más del 30 % de las activas: hay que confirmar dos veces (posible archivo equivocado).</summary>
     public bool SalidaMasiva => ActivasAntes > 0 && Salen * 100 > ActivasAntes * PorcentajeSalidaMasiva;
+
+    /// <summary>Qué está haciendo el servidor con ella en este momento (<see cref="PasosCarga"/>); null = nada.</summary>
+    public string? EnProceso { get; init; }
+}
+
+public static class PasosCarga
+{
+    public const string Leyendo = "LEYENDO";
+    public const string Aplicando = "APLICANDO";
+}
+
+/// <summary>
+/// Corre el trabajo pesado de una carga en el servidor, sin depender de la petición ni de la pantalla (02/12/2026):
+/// el usuario puede cambiar de pantalla, recargar o cerrar el navegador.
+/// </summary>
+public interface IEjecutorCargas
+{
+    /// <summary>Arranca el trabajo y regresa de inmediato. false = esa carga ya tiene un trabajo corriendo.</summary>
+    bool Iniciar(int idCarga, string paso, Func<IRepositorioCargas, CancellationToken, Task> trabajo);
+
+    /// <summary>Paso que está corriendo, o null si ninguno.</summary>
+    string? Paso(int idCarga);
 }
 
 /// <summary>Fila con aviso (para el Excel de revisión).</summary>
@@ -83,6 +105,12 @@ public interface IRepositorioCargas
 
     Task CancelarAsync(int idCarga, string usuario, CancellationToken cancelacion = default);
 
+    /// <summary>Guarda por qué no terminó: al leer queda en ERROR; al aplicar sigue PREPARADA.</summary>
+    Task RegistrarFallaAsync(int idCarga, string mensaje, CancellationToken cancelacion = default);
+
+    /// <summary>Cierra las cargas abandonadas: sin confirmar en 24 h o leyendo por más de 30 min.</summary>
+    Task LimpiarAbandonadasAsync(CancellationToken cancelacion = default);
+
     Task<IReadOnlyList<AvisoCarga>> ConsultarAvisosAsync(int idCarga, CancellationToken cancelacion = default);
 }
 
@@ -92,9 +120,16 @@ public interface IServicioCargas
 
     Task<IReadOnlyList<CargaAsignacionResumen>> ConsultarAsync(byte? idCartera, CancellationToken cancelacion = default);
 
-    /// <summary>Lee el archivo, lo valida contra el layout, lo pasa a la temporal y regresa la vista previa.</summary>
+    /// <summary>
+    /// Valida los encabezados contra el layout y deja al servidor leyendo el archivo; regresa de inmediato.
+    /// El avance se sigue con <see cref="ConsultarCargaAsync"/>. El servicio se queda con el archivo y lo cierra.
+    /// </summary>
     Task<ResumenCarga> PrepararAsync(byte idCartera, Stream archivo, string nombreArchivo, CancellationToken cancelacion = default);
 
+    /// <summary>Cómo va una carga (EnProceso = null: ya terminó el paso).</summary>
+    Task<ResumenCarga> ConsultarCargaAsync(int idCarga, CancellationToken cancelacion = default);
+
+    /// <summary>Deja al servidor aplicando la carga; regresa de inmediato.</summary>
     Task<ResumenCarga> AplicarAsync(int idCarga, bool confirmaSalidaMasiva, CancellationToken cancelacion = default);
 
     Task CancelarAsync(int idCarga, CancellationToken cancelacion = default);

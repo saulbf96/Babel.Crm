@@ -17,8 +17,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { AvisosService } from '../../shared/avisos/avisos.service';
-import { AjustesPrevios, ajustesPrevios } from './acceso-reglas';
-import { OpcionPermiso, PerfilOpcion, PermisosEmpleado, PermisosService } from '../../core/permisos/permisos.service';
+import { PerfilOpcion, PermisosEmpleado, PermisosService } from '../../core/permisos/permisos.service';
 import { exportarExcel, fechaExcel, marcaArchivo } from '../../shared/exportar/excel';
 import { MatTableModule } from '@angular/material/table';
 import { Catalogos } from '../../core/catalogos/catalogos.models';
@@ -150,35 +149,13 @@ export class Empleados {
     }
   }
 
-  // ---------- Permisos en Editar ----------
+  // ---------- Perfil de acceso en Editar ----------
   private readonly permisosService = inject(PermisosService);
-  protected readonly opcionesPermiso = signal<OpcionPermiso[]>([]);
   protected readonly permisosEdicion = signal<PermisosEmpleado | null>(null);
-  protected readonly permisos = signal<string[]>([]);
+  protected readonly cargandoPermisos = signal(false);
   protected readonly perfiles = signal<PerfilOpcion[]>([]);
   /** Perfil elegido en Editar (0 = sin acceso). */
   protected readonly perfilEdicion = signal(0);
-
-  /** Permisos que tiene aparte de su perfil (ajustes de antes). null = no se revisó. */
-  protected readonly ajustes = signal<AjustesPrevios | null>(null);
-  /** true = al guardar se quitan esos ajustes (queda solo lo del perfil). */
-  private readonly limpiarAjustes = signal(false);
-
-  /** Al cambiar el perfil quedan solo los permisos de ese perfil (se quitan ajustes de antes). */
-  protected async cambiarPerfil(idPerfil: number): Promise<void> {
-    this.perfilEdicion.set(idPerfil);
-    try {
-      this.permisos.set(idPerfil > 0 ? await this.permisosService.delPerfil(idPerfil) : []);
-    } catch {
-      this.permisos.set([]);
-    }
-    this.ajustes.set({ extras: [], quitados: [] });
-  }
-
-  protected async quitarAjustes(): Promise<void> {
-    await this.cambiarPerfil(this.perfilEdicion());
-    this.limpiarAjustes.set(true);
-  }
 
   private perfilCambiado(): boolean {
     const pe = this.permisosEdicion();
@@ -381,36 +358,26 @@ export class Empleados {
         this.formulario.controls.campanas.setValue([...this.campanasIniciales]);
       })
       .catch(() => undefined);
-    // Permisos actuales (si quien edita es administrador; si es él mismo, se ven bloqueados).
+    // Perfil actual (si quien edita puede dar permisos; el propio se ve bloqueado).
     this.permisosEdicion.set(null);
+    this.cargandoPermisos.set(this.sesion.puedeAdministrarPermisos());
     if (this.sesion.puedeAdministrarPermisos()) {
-      void Promise.all([
-        this.permisosService.catalogo(),
-        this.permisosService.deEmpleado(e.idEmpleado),
-        this.permisosService.perfiles(),
-      ])
-        .then(async ([opciones, actuales, perfiles]) => {
-          this.opcionesPermiso.set(opciones);
+      void Promise.all([this.permisosService.deEmpleado(e.idEmpleado), this.permisosService.perfiles()])
+        .then(([actual, perfiles]) => {
           this.perfiles.set(perfiles);
-          this.permisosEdicion.set(actuales);
-          this.perfilEdicion.set(actuales.idPerfil ?? 0);
-          this.permisos.set(actuales.permisos);
-          this.limpiarAjustes.set(false);
-          this.ajustes.set(null);
-          if (!actuales.esRoot) {
-            const delPerfil = actuales.idPerfil ? await this.permisosService.delPerfil(actuales.idPerfil) : [];
-            this.ajustes.set(ajustesPrevios(actuales.permisos, delPerfil, opciones));
-          }
+          this.permisosEdicion.set(actual);
+          this.perfilEdicion.set(actual.idPerfil ?? 0);
         })
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => this.cargandoPermisos.set(false));
     }
     // Ventana al centro de la pantalla: no importa en qué renglón esté.
     this.ventana = this.dialogo.open(this.plantillaEditar(), {
-      width: '760px',
+      width: '860px',
       maxWidth: '95vw',
       maxHeight: '90vh',
       disableClose: true, // no se cierra por un clic afuera y se pierdan los cambios
-      autoFocus: 'first-tabbable',
+      autoFocus: 'input', // en Nombre, no en la X
     });
     this.ventana.afterClosed().subscribe(() => {
       this.editando.set(null);
@@ -451,8 +418,6 @@ export class Empleados {
         horaEntrada: aServidor(v.horaEntrada),
         horaSalida: aServidor(v.horaSalida),
         aplicaHorario: this.estadoHorario().aplica,
-        // Cambiar perfil o "Dejar solo los del perfil" = sus permisos quedan exactamente los del perfil.
-        permisos: this.perfilCambiado() || this.limpiarAjustes() ? this.permisos() : undefined,
         asignaPerfil: this.perfilCambiado(),
         idPerfil: this.perfilEdicion() > 0 ? this.perfilEdicion() : null,
         campanasAdicionales: this.campanasCambiadas() ? v.campanas : undefined,

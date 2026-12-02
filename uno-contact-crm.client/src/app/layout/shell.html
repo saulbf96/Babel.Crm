@@ -1,4 +1,5 @@
-<mat-sidenav-container class="contenedor">
+<!-- En receso nada de atrás responde, ni con el teclado (inert): la captura a medias se conserva. -->
+<mat-sidenav-container class="contenedor" [attr.inert]="receso.activo() ? '' : null">
   <mat-sidenav #menu [mode]="esMovil() ? 'over' : 'side'" [opened]="!esMovil()" class="menu">
     <mat-nav-list>
       @for (seccion of secciones(); track seccion.grupo ?? '_') {
@@ -47,6 +48,11 @@
       </button>
       <span class="titulo">UNO Contact</span>
       <span class="espacio"></span>
+      @if (nota(); as n) {
+        <button mat-button type="button" class="boton-notas" matTooltip="Abrir mi nota" (click)="n.abrir()">
+          <mat-icon>sticky_note_2</mat-icon> Notas
+        </button>
+      }
       <span class="reloj hora" [matTooltip]="fechaHoy()">
         <mat-icon>schedule</mat-icon>{{ horaActual() }}
       </span>
@@ -65,7 +71,7 @@
       </button>
     </mat-toolbar>
 
-    <main class="contenido">
+    <main class="contenido" [class.con-burbuja]="nota()?.estado() === 'minimizada'">
       @if (pestanas(); as p) {
         <nav mat-tab-nav-bar [tabPanel]="panelPestanas" class="pestanas-grupo" mat-stretch-tabs="false" mat-align-tabs="start">
           @for (t of p; track t.ruta) {
@@ -74,10 +80,17 @@
         </nav>
         <mat-tab-nav-panel #panelPestanas />
       }
+      @if (recesoProgramado.aviso(); as t) {
+        <div class="franja-receso" role="status"><mat-icon>free_breakfast</mat-icon> {{ t }}</div>
+      }
       <router-outlet />
     </main>
   </mat-sidenav-content>
 </mat-sidenav-container>
+
+@if (sesion.tienePermiso('herramientas-notas')) {
+  <app-nota-rapida [attr.inert]="receso.activo() ? '' : null" />
+}
 
 <!-- Receso: cubre TODA la app (menú incluido); solo deja regresar o cerrar sesión. -->
 @if (receso.porConfirmar(); as t) {
@@ -101,6 +114,11 @@
     <div class="receso-tarjeta">
       <mat-icon class="receso-icono">free_breakfast</mat-icon>
       <h2 id="receso-titulo">Estás en receso: {{ r.tipo }}</h2>
+      @if (r.finMs) {
+        <!-- Programado por el administrador: sin botón de regresar, se quita solo a su hora. -->
+        <div class="receso-tiempo">{{ formatoReloj(receso.restan()) }}</div>
+        <p class="receso-nota">Regresas a las {{ r.regreso }}</p>
+      } @else {
       <div class="receso-tiempo" [class.excedido]="receso.excedido() > 0">{{ formatoReloj(receso.segundos()) }}</div>
       @if (r.maximo) {
         @if (receso.excedido() > 0) {
@@ -112,6 +130,7 @@
       <button mat-flat-button color="primary" type="button" (click)="receso.terminar()" [disabled]="receso.terminando()">
         <mat-icon>play_arrow</mat-icon> {{ receso.terminando() ? 'Regresando…' : 'Regresar a trabajar' }}
       </button>
+      }
       <button mat-button type="button" class="receso-salir" (click)="salir()" [disabled]="receso.terminando()">
         <mat-icon>logout</mat-icon> Cerrar sesión
       </button>

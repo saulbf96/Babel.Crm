@@ -91,11 +91,10 @@ public sealed class ServicioAcceso(
             return ResultadoAcceso.Rechazado("El usuario no está activo. Repórtalo a tu administrador.");
         }
 
-        // Permisos = los de SU PERFIL (seg.Perfil, configurable) + ajustes que le dio un administrador (ROOT = todo).
+        // Permisos = los de SU PERFIL (seg.Perfil, configurable); ROOT, todos.
         var delPerfil = await perfilesUsuario.DeUsuarioAsync(encontrado.IdUsuario, cancelacion);
         IReadOnlyCollection<string> perfiles = delPerfil.Perfil is { } nombre ? [nombre] : [];
-        var ajustes = await repositorio.PermisosAsync(encontrado.IdUsuario, cancelacion);
-        var permisos = ReglasPermisos.Efectivos(delPerfil.Permisos, encontrado.EsRoot, ajustes);
+        var permisos = ReglasPermisos.Efectivos(delPerfil.Permisos, encontrado.EsRoot);
         if (!permisos.Any(p => p != ReglasPermisos.Inicio))
         {
             return ResultadoAcceso.Rechazado("Tu usuario no tiene un perfil de acceso al sistema. Repórtalo a tu administrador.");

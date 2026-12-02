@@ -17,6 +17,9 @@ export interface RecesoEnCurso {
   tipo: string;
   inicioMs: number;
   maximo: number | null;
+  /** Solo en los programados por el administrador: a qué hora regresa (no puede antes) y cómo se muestra. */
+  finMs?: number;
+  regreso?: string;
 }
 
 /**
@@ -37,6 +40,13 @@ export class RecesoService {
   /** Receso elegido que espera confirmación (un clic por error no debe iniciarlo). */
   readonly porConfirmar = signal<TipoReceso | null>(null);
   readonly iniciando = signal(false);
+  /** Está en llamada o capturando una gestión: el receso programado le espera unos minutos. */
+  readonly ocupado = signal(false);
+  /** Segundos que faltan para regresar (receso programado). */
+  readonly restan = computed(() => {
+    const r = this.actual();
+    return r?.finMs ? Math.max(0, Math.round((r.finMs - r.inicioMs) / 1000) - this.segundos()) : 0;
+  });
   readonly activo = computed(() => this.actual() !== null);
   readonly excedido = computed(() => minutosExcedidos(this.segundos(), this.actual()?.maximo));
 
@@ -47,6 +57,7 @@ export class RecesoService {
     try {
       const [tipos, recesos] = await Promise.all([this.herramientas.tiposReceso(), this.herramientas.recesos()]);
       this.tipos.set(tipos);
+      if (this.actual()?.finMs) return; // receso programado: lo lleva RecesoProgramadoService
       const abierto = recesos.find((r) => !r.fin);
       if (abierto) this.poner(abierto.idReceso, abierto.tipoReceso ?? 'Receso', abierto.inicio, abierto.minutosMaximo);
       else this.limpiar(); // nada de otra sesión anterior en esta pestaña
@@ -100,6 +111,7 @@ export class RecesoService {
   async terminar(silencioso = false): Promise<boolean> {
     const r = this.actual();
     if (!r || this.terminando()) return !r;
+    if (r.finMs) return false; // programado: termina a su hora
     this.terminando.set(true);
     try {
       const excedido = this.excedido();
@@ -121,10 +133,24 @@ export class RecesoService {
     }
   }
 
+  /** Receso programado: cubre la pantalla aunque estuviera en otro receso. */
+  ponerProgramado(r: RecesoEnCurso): void {
+    this.porConfirmar.set(null);
+    this.mostrar({ ...r, inicioMs: Math.min(r.inicioMs, Date.now()) });
+  }
+
+  quitarProgramado(): void {
+    if (this.actual()?.finMs) this.limpiar();
+  }
+
   private poner(id: number, tipo: string, inicio: string, maximo: number | null): void {
     const ms = Date.parse(inicio);
     const inicioMs = Number.isFinite(ms) ? Math.min(ms, Date.now()) : Date.now();
-    this.actual.set({ id, tipo, inicioMs, maximo });
+    this.mostrar({ id, tipo, inicioMs, maximo });
+  }
+
+  private mostrar(r: RecesoEnCurso): void {
+    this.actual.set(r);
     this.tic();
     if (this.reloj) clearInterval(this.reloj);
     this.reloj = setInterval(() => this.tic(), 1000);

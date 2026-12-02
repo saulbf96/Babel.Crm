@@ -169,6 +169,10 @@ a.submenu {
   flex: 1;
 }
 
+.boton-notas {
+  margin-right: 8px;
+}
+
 /* Reloj de inactividad (30:00 hacia abajo) */
 .reloj {
   display: inline-flex;
@@ -215,6 +219,11 @@ a.submenu {
 
 .contenido {
   padding: 24px;
+}
+
+/* Con la nota minimizada se puede bajar lo suficiente para que la burbuja no tape el último botón. */
+.contenido.con-burbuja {
+  padding-bottom: 96px;
 }
 
 /* ---------- Receso: por encima de todo (menú y barra), por debajo de los avisos (1000) ---------- */
@@ -290,6 +299,24 @@ a.submenu {
   display: flex;
   gap: 8px;
   justify-content: center;
+}
+
+/* Receso programado: aviso discreto antes de empezar (no tapa la captura). */
+.franja-receso {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border: 1px solid #f5c26b;
+  border-radius: 8px;
+  background: #fff7e6;
+  color: #7a4b00;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 /* Pestañas de las opciones juntas (Empleados: Consulta · Alta · Bajas…), arriba de la pantalla. */

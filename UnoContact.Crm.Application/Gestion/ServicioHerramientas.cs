@@ -17,28 +17,6 @@ public sealed class ServicioHerramientas(
         return repositorio.ConsultarNotasAsync(Cartera(), idCuenta, cancelacion);
     }
 
-    public Task<ResultadoOperacion> RegistrarNotaAsync(SolicitudNota solicitud, CancellationToken cancelacion = default)
-    {
-        ValidarCuenta(solicitud.IdCuenta);
-        var normalizada = solicitud with
-        {
-            TipoSeguimiento = Normalizar(solicitud.TipoSeguimiento),
-            Telefono = Normalizar(solicitud.Telefono),
-            Texto = Normalizar(solicitud.Texto),
-            FechaSeguimiento = solicitud.FechaSeguimiento ?? DateTime.Now,
-        };
-        if (string.IsNullOrEmpty(normalizada.Texto))
-            throw new ArgumentException("Captura el texto de la nota.", nameof(solicitud));
-
-        return repositorio.RegistrarNotaAsync(normalizada, Cartera(), Empleado(), cancelacion);
-    }
-
-    public Task<BlocNotaDto> ConsultarBlocNotaAsync(CancellationToken cancelacion = default) =>
-        repositorio.ConsultarBlocNotaAsync(Cartera(), Empleado(), cancelacion);
-
-    public Task<ResultadoOperacion> GuardarBlocNotaAsync(string texto, CancellationToken cancelacion = default) =>
-        repositorio.GuardarBlocNotaAsync(Cartera(), Empleado(), texto ?? string.Empty, cancelacion);
-
     public Task<RecesoActivo> IniciarRecesoAsync(string tipoReceso, CancellationToken cancelacion = default) =>
         repositorio.IniciarRecesoAsync(Cartera(), Empleado(), Normalizar(tipoReceso) ?? "Receso", cancelacion);
 
@@ -152,4 +130,5 @@ public sealed class ServicioHerramientas(
 
     private static string? Normalizar(string? valor) =>
         string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
+
 }

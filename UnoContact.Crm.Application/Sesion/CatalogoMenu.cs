@@ -14,9 +14,9 @@ public sealed record OpcionMenu(
     bool EsMenu = true);
 
 /// <summary>
-/// Opciones de menú (= claves de permiso). Qué ve cada quien lo decide su PERFIL (seg.Perfil, configurable) + ajustes. Reemplaza la carga de menú por puesto de FRM_PRINCIPAL (escritorio).
-/// Los grupos "Gestión" y "Herramientas" reproducen el MenuStrip de FRM_GESTION_CARTERA:
-/// Gestión = 4 submenús, Herramientas = 7 submenús.
+/// Opciones de menú (= claves de permiso). Qué ve cada quien lo decide su PERFIL (seg.Perfil, configurable).
+/// Del BABEL GESTION se quitaron (02/12/2026): Buscar, Bloquear (= receso) y Cancelar, que ya están en Nueva gestión;
+/// Softphone (no marcaba: guardaba una gestión falsa) y Bloc de Notas (lo reemplaza la nota rápida).
 /// </summary>
 public static class CatalogoMenu
 {
@@ -25,20 +25,16 @@ public static class CatalogoMenu
     [
         new("inicio", "Inicio", "home", "/inicio"),
 
-        // --- FRM_GESTION_CARTERA: menú "Gestión" (4 submenús) ---
+        // --- Gestión ---
         new("gestion-nueva", "Nueva Gestion", "support_agent", "/gestion/nueva", "Gestión"),
-        new("gestion-bloquear", "Bloquear", "lock", "/gestion/bloquear", "Gestión"),
-        new("gestion-cancelar", "Cancelar", "cancel", "/gestion/cancelar", "Gestión"),
         new("gestion-agendar", "Agendar Llamada", "event", "/gestion/agendar-llamada", "Gestión"),
 
-        // --- FRM_GESTION_CARTERA: menú "Herramientas" (7 submenús) ---
-        new("herramientas-buscar", "Buscar", "search", "/herramientas/buscar", "Herramientas"),
-        new("herramientas-notas", "Notas", "note", "/herramientas/notas", "Herramientas"),
-        new("herramientas-bloc", "Bloc de Notas", "description", "/herramientas/bloc-notas", "Herramientas"),
+        // --- Herramientas ---
+        // "Notas" no es una pantalla: es el botón junto al reloj que abre la nota flotante (layout/nota-rapida).
+        new("herramientas-notas", "Notas", "sticky_note_2", "", "Herramientas", EsMenu: false),
         new("herramientas-calculadora", "Calculadora", "calculate", "/herramientas/calculadora", "Herramientas"),
         new("herramientas-actualiza", "Actualiza Información", "update", "/herramientas/actualiza-informacion", "Herramientas"),
         new("herramientas-expedientes", "Expedientes", "folder", "/herramientas/expedientes", "Herramientas"),
-        new("herramientas-softphone", "Softphone", "phone", "/herramientas/softphone", "Herramientas"),
 
         // --- Área de Administración (las cinco pantallas del BABEL ADMINISTRATIVO) ---
         new("empleados", "Consulta de empleados", "badge", "/administracion/empleados", "Administración"),

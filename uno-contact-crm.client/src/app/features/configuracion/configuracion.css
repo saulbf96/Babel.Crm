@@ -1,6 +1,5 @@
 .pagina {
   padding: 24px;
-  max-width: 1000px;
 }
 
 h1 {
@@ -442,7 +441,8 @@ mat-checkbox {
 
 /* ---------- Un solo ancho para TODO en Configuración ----------
    Encabezado (texto + botón Nuevo), tablas, paneles de edición y barras usan el mismo ancho,
-   para que el botón "Nuevo" quede alineado con el borde derecho de la tabla. */
+   para que el botón "Nuevo" quede alineado con el borde derecho de la tabla.
+   Ocupan toda la pantalla (02/12/2026); solo los campos de captura tienen tope, para que no queden larguísimos. */
 .encabezado-perfiles,
 .tabla.perfiles,
 .tabla.puestos,
@@ -452,8 +452,13 @@ mat-checkbox {
 .barra-pendiente,
 .modo {
   width: 100%;
-  max-width: 1000px;
+  max-width: none;
   box-sizing: border-box;
+}
+
+.campos-perfil,
+.pie-perfil {
+  max-width: 1000px;
 }
 
 /* Panel de Editar dentro de la tabla: la descripción ocupa el espacio y "Activo" queda junto a ella. */
@@ -469,4 +474,53 @@ mat-checkbox {
 
 .panel-perfil .campos-perfil mat-checkbox {
   margin-bottom: 2px;
+}
+
+/* ---------- Recesos programados ---------- */
+.vista-recesos {
+  margin-top: 16px;
+}
+
+.chip.sin-margen {
+  margin-left: 0;
+}
+
+.cuando-receso {
+  margin-top: 14px;
+}
+
+.dias-receso {
+  display: flex;
+  gap: 6px;
+}
+
+.dias-receso button {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #475569;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.dias-receso button.elegido {
+  border-color: #003087;
+  background: rgba(0, 48, 135, 0.1);
+  color: #012169;
+  font-weight: 600;
+}
+
+.perfiles-receso {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.persona-receso {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }

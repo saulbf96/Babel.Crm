@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -34,6 +34,7 @@ import {
   textoConflicto,
   textoGestionadaHoy,
   textoEnUso,
+  textoNovedades,
   pidePromesa,
   comentarioAutomatico,
   dinero,
@@ -175,9 +176,12 @@ export class Gestion {
       else if (f === 'escritura') this.tEscritura.update((n) => n + 1);
       else this.tMuerto.update((n) => n + 1);
     }, 1000);
-    // Latido cada minuto: "la sigo teniendo abierta" y quién más la tiene (01/12/2026).
-    const latido = setInterval(() => void this.latir(), 60_000);
+    // Latido cada 15 s: "la sigo teniendo abierta", quién más la tiene y si otro la acaba de gestionar (02/12/2026).
+    const latido = setInterval(() => void this.latir(), 15_000);
+    // En llamada o capturando: un receso programado le espera unos minutos para que termine y guarde.
+    effect(() => this.recesos.ocupado.set(this.fase() !== 'muerto' || this.guardando()));
     inject(DestroyRef).onDestroy(() => {
+      this.recesos.ocupado.set(false);
       clearInterval(reloj);
       clearInterval(latido);
       clearTimeout(this.busquedaPendiente);
@@ -262,44 +266,80 @@ export class Gestion {
   protected readonly textoEnUso = computed(() => textoEnUso(this.enUsoPor()));
   /** "Ya se gestionó hoy…" (se permite otra gestión; solo se avisa). '' = no. */
   protected readonly textoGestionadaHoy = computed(() => textoGestionadaHoy(this.gestiones(), this.hoy));
-  /** Gestiones de otros mientras yo la tenía abierta (se muestra antes de guardar). */
+  /** Gestiones que otros guardaron mientras la tengo abierta (franja azul; el historial se actualiza solo). */
+  protected readonly novedades = signal<GestionAjena[]>([]);
+  protected readonly textoNovedades = computed(() => textoNovedades(this.novedades()));
+  /** Lo mismo, pero al dar Guardar sin haberlas visto: pide decidir antes de guardar. */
   protected readonly conflicto = signal<GestionAjena[] | null>(null);
   protected readonly textoConflicto = computed(() => textoConflicto(this.conflicto() ?? []));
   /** Cuenta abierta y desde cuándo (hora del SERVIDOR, para comparar con las gestiones de otros). */
   private idAbierta: number | null = null;
-  /** Tras guardar se vuelve a abrir la cuenta: ahí no se repite el aviso de "ya se gestionó hoy". */
-  private reabriendoTrasGuardar = false;
   private abiertaDesde: string | null = null;
 
   /** Marca "la tengo abierta", guarda desde cuándo y avisa si alguien más la tiene. */
-  private async marcarPresencia(idCuenta: number, avisar: boolean): Promise<void> {
+  private async marcarPresencia(idCuenta: number): Promise<void> {
     try {
       const p = await this.servicio.presencia(idCuenta, null);
       this.idAbierta = idCuenta;
       this.abiertaDesde = p.ahora;
+      this.novedades.set([]);
       this.enUsoPor.set(p.abierta);
-      if (avisar && p.abierta.length) this.avisos.aviso(textoEnUso(p.abierta), 7000, 'Cuenta en uso');
+      if (p.abierta.length) this.avisos.aviso(textoEnUso(p.abierta), 7000, 'Cuenta en uso');
     } catch {
       /* si falla, la pantalla sigue funcionando; solo no hay aviso */
     }
   }
 
   private async latir(): Promise<void> {
-    if (!this.idAbierta) return;
+    const id = this.idAbierta;
+    const desde = this.abiertaDesde;
+    if (!id) return;
     try {
-      this.enUsoPor.set((await this.servicio.presencia(this.idAbierta, null)).abierta);
+      const p = await this.servicio.presencia(id, desde, true);
+      // Si mientras respondía cambió de cuenta o ya vio lo nuevo, esta respuesta ya no aplica.
+      if (this.idAbierta !== id || this.abiertaDesde !== desde) return;
+      this.enUsoPor.set(p.abierta);
+      if (p.gestionesDesde.length > this.novedades().length) await this.actualizarHistorial(id, desde);
+      if (this.idAbierta !== id || this.abiertaDesde !== desde) return;
+      this.novedades.set(p.gestionesDesde);
     } catch {
       /* sin red: el siguiente latido lo intenta otra vez */
     }
   }
 
-  /** "Ver lo nuevo": recarga la cuenta SIN borrar lo que estás capturando. */
+  /**
+   * Otro la acaba de gestionar: se actualizan solos historial, promesas, teléfonos y cuenta, SIN tocar la captura
+   * ni mostrar "cargando" (pedido del usuario, 02/12/2026). Si falla, lo reintenta el siguiente latido.
+   */
+  private async actualizarHistorial(idCuenta: number, desde: string | null): Promise<void> {
+    const [cuenta, telefonos, gestiones, promesas] = await Promise.all([
+      this.servicio.cuenta(idCuenta, true),
+      this.servicio.telefonos(idCuenta, true),
+      this.servicio.gestiones(idCuenta, true),
+      this.servicio.promesas(idCuenta, true),
+    ]);
+    if (this.idAbierta !== idCuenta || this.abiertaDesde !== desde) return; // ya cambió de cuenta
+    this.cuenta.set(cuenta);
+    this.telefonos.set(telefonos);
+    this.gestiones.set(gestiones);
+    this.promesas.set(promesas);
+  }
+
+  /** "Enterado" / "Ver lo nuevo": recarga la cuenta SIN borrar la captura y ya no pregunta al guardar. */
   protected async verLoNuevo(): Promise<void> {
     const cuenta = this.cuenta();
     if (!cuenta) return;
-    this.conflicto.set(null);
-    await this.cargarDatos(cuenta.idCuenta);
-    await this.marcarPresencia(cuenta.idCuenta, false);
+    try {
+      // La hora se toma ANTES de recargar: lo que otro guarde mientras recarga se avisa en el siguiente latido.
+      const p = await this.servicio.presencia(cuenta.idCuenta, null);
+      if (!(await this.cargarDatos(cuenta.idCuenta))) return; // no se pudo: el aviso se queda
+      this.abiertaDesde = p.ahora;
+      this.enUsoPor.set(p.abierta);
+      this.novedades.set([]);
+      this.conflicto.set(null);
+    } catch {
+      /* sin conexión: ya se avisó y la franja se queda para intentarlo otra vez */
+    }
   }
 
   protected guardarDeTodosModos(): void {
@@ -314,15 +354,13 @@ export class Gestion {
       this.idAbierta = null;
       this.enUsoPor.set([]);
     }
+    this.novedades.set([]);
     this.conflicto.set(null);
     if (await this.cargarDatos(idCuenta)) {
       this.limpiarCaptura();
       this.tMuerto.set(0);
-      // Si ya se gestionó hoy, se avisa al abrir (se permite gestionarla otra vez).
-      const hoy = this.textoGestionadaHoy();
-      if (hoy && !this.reabriendoTrasGuardar) this.avisos.aviso(hoy, 7000, 'Ya se gestionó hoy');
-      this.reabriendoTrasGuardar = false;
-      await this.marcarPresencia(idCuenta, true);
+      // "Ya se gestionó hoy" se avisa solo con la franja azul, sin ventana (pedido del usuario, 02/12/2026).
+      await this.marcarPresencia(idCuenta);
     }
   }
 
@@ -511,7 +549,6 @@ export class Gestion {
       }
       void this.cargarProductividad();
       this.avisos.exito('Gestión guardada.', 2500);
-      this.reabriendoTrasGuardar = true;
       await this.abrir(cuenta.idCuenta);
     } catch (e) {
       this.avisos.error(this.mensaje(e, 'No se pudo guardar la gestión.'));

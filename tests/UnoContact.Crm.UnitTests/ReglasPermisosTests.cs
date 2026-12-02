@@ -7,9 +7,7 @@ public sealed class ReglasPermisosTests
     // Permisos del perfil "Gestor" sembrado (seg.PerfilPermiso, script 48).
     private static readonly string[] Gestor =
     [
-        "inicio", "gestion-nueva", "gestion-bloquear", "gestion-cancelar", "gestion-agendar", "herramientas-buscar",
-        "herramientas-notas", "herramientas-bloc", "herramientas-calculadora", "herramientas-actualiza",
-        "herramientas-expedientes", "herramientas-softphone",
+        "inicio", "gestion-nueva", "gestion-agendar", "herramientas-calculadora", "herramientas-actualiza", "herramientas-expedientes",
     ];
 
     [Fact]
@@ -29,46 +27,16 @@ public sealed class ReglasPermisosTests
     }
 
     [Fact]
-    public void Root_tiene_todo_y_los_ajustes_le_aplican()
-    {
-        Assert.True(ReglasPermisos.Todas.IsSubsetOf(ReglasPermisos.Efectivos([], esRoot: true, [])));
-
-        var sinBajas = ReglasPermisos.Efectivos([], esRoot: true, [new AjustePermiso("bajas", false)]);
-        Assert.DoesNotContain("bajas", sinBajas); // ROOT sí puede quitarse permisos a sí mismo
-    }
+    public void Root_tiene_todo() =>
+        Assert.True(ReglasPermisos.Todas.SetEquals(ReglasPermisos.Efectivos([], esRoot: true)));
 
     [Fact]
-    public void Efectivos_son_perfil_mas_ajustes_e_inicio_siempre()
-    {
-        var p = ReglasPermisos.Efectivos(Gestor.Where(c => c != "inicio"), false,
-            [new AjustePermiso("empleados", true), new AjustePermiso("gestion-bloquear", false)]);
-
-        Assert.Contains("inicio", p);
-        Assert.Contains("gestion-nueva", p);           // del perfil
-        Assert.Contains("empleados", p);               // agregado a la persona
-        Assert.DoesNotContain("gestion-bloquear", p);  // quitado a la persona
-        Assert.DoesNotContain("bajas", p);
-    }
+    public void Tiene_solo_lo_de_su_perfil_e_inicio_siempre() =>
+        Assert.Equal(["gestion-nueva", "inicio"], ReglasPermisos.Efectivos(["gestion-nueva"], false).Order());
 
     [Fact]
-    public void Sin_perfil_solo_tiene_inicio()
-    {
-        Assert.Equal(["inicio"], ReglasPermisos.Efectivos([], false, []));
-    }
-
-    [Fact]
-    public void Ajustes_guardan_solo_las_diferencias_contra_el_perfil()
-    {
-        var baseGestor = ReglasPermisos.Base(Gestor, false);
-        var deseados = baseGestor.Where(c => c != "gestion-bloquear").Append("empleados");
-
-        var ajustes = ReglasPermisos.Ajustes(baseGestor, deseados);
-
-        Assert.Equal(2, ajustes.Count);
-        Assert.Contains(new AjustePermiso("empleados", true), ajustes);
-        Assert.Contains(new AjustePermiso("gestion-bloquear", false), ajustes);
-        Assert.Equal("empleados:1,gestion-bloquear:0", ReglasPermisos.Serializar(ajustes));
-    }
+    public void Sin_perfil_solo_tiene_inicio() =>
+        Assert.Equal(["inicio"], ReglasPermisos.Efectivos([], false));
 
     [Fact]
     public void Sin_el_permiso_no_da_permisos()

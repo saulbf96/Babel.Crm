@@ -731,6 +731,14 @@
   flex: none;
 }
 
+.aviso-franja .aviso-texto {
+  flex: 1;
+}
+
+.aviso-franja button {
+  flex: none;
+}
+
 /* Ya se gestionó hoy: azul que parpadea suave para llamar la atención. */
 .aviso-franja.gestionada-hoy {
   border: 1px solid rgba(0, 48, 135, 0.25);
