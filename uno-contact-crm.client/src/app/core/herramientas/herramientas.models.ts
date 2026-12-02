@@ -32,6 +32,22 @@ export interface TipoReceso {
   minutosMaximo: number;
 }
 
+/** Receso con sus horas (hora del servidor). */
+export interface RecesoConHoras {
+  id: number;
+  nombre: string;
+  inicio: string;
+  fin: string;
+}
+
+/** Recesos programados de la campaña para el perfil del usuario. aplica = false: nunca se le activan (ROOT). */
+export interface EstadoRecesoProgramado {
+  aplica: boolean;
+  ahora: string;
+  receso: RecesoConHoras | null;
+  programas: RecesoConHoras[];
+}
+
 export interface RecesoActivo {
   idReceso: number;
   inicio: string;

@@ -11,9 +11,8 @@
 
 .formulario {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr)); /* a todo el ancho, con o sin menú */
   gap: 0.75rem 1rem; /* espacio para el mensaje de error bajo cada campo */
-  max-width: 54rem;
   align-items: start; /* ningún campo se estira más que su contenido */
 
   /* Campos compactos: cajas y combos más bajos (Material por defecto mide 56px). */
@@ -29,8 +28,17 @@
   align-items: start;
   margin-bottom: 0.5rem; /* separa la ayuda de "Campaña principal" del renglón de nombre */
   display: grid;
-  grid-template-columns: minmax(16rem, 2fr) minmax(14rem, 1fr);
+  grid-template-columns: subgrid;
   gap: 0 1rem;
+}
+
+.campanas-lista {
+  grid-column: span 2;
+}
+
+/* Con una sola campaña no sale "Campaña principal": ocupa todo el renglón. */
+.campanas-lista:only-child {
+  grid-column: 1 / -1;
 }
 
 .cartera-activa {
@@ -47,14 +55,10 @@
 /* ---- Horario (reemplaza al turno): renglón propio a todo lo ancho ---- */
 .horario {
   grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: center;
   gap: 0 1rem;
-}
-
-.horario .hora {
-  width: 10rem;
 }
 
 .no-aplica {
@@ -62,7 +66,7 @@
 }
 
 .jornada {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   margin: -0.5rem 0 0.25rem;
   font-size: 13px;
   color: #64748b;
@@ -70,6 +74,16 @@
 
 .jornada.error-jornada {
   color: #c20412;
+}
+
+@media (max-width: 800px) {
+  .formulario {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .campanas-lista {
+    grid-column: 1 / -1;
+  }
 }
 
 /* ---- Permisos ---- */
@@ -188,7 +202,6 @@
 /* ---- Historial de altas ---- */
 .historial {
   margin-top: 2rem;
-  max-width: 70rem;
   padding-top: 1.25rem;
   border-top: 1px solid #e3e8ef;
 }

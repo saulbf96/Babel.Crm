@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using UnoContact.Crm.Application.Acceso;
 using UnoContact.Crm.Application.Campanas;
 using UnoContact.Crm.Application.Configuracion;
+using UnoContact.Crm.Application.Gestion;
 using UnoContact.Crm.Server.Infraestructura;
 
 namespace UnoContact.Crm.Server.Controllers;
@@ -14,8 +15,36 @@ public sealed class ConfiguracionController(
     IServicioConfiguracion servicio,
     IServicioCampanas campanas,
     IServicioResultadosCampana resultadosCampana,
-    IServicioPerfiles perfiles) : ControllerBase
+    IServicioPerfiles perfiles,
+    IServicioRecesosProgramados recesosProgramados) : ControllerBase
 {
+    // ---------------- Recesos programados por campaña (solo las que ve el usuario) ----------------
+    [HttpGet("recesos-programados")]
+    public async Task<ActionResult<IReadOnlyList<RecesoProgramadoAdmin>>> RecesosProgramados(CancellationToken cancelacion) =>
+        Ok(await recesosProgramados.ConsultarAsync(cancelacion));
+
+    /// <summary>Alta o edición; si está corriendo, se ajusta a quien ya está en el receso. Regresa la lista actualizada.</summary>
+    [HttpPost("recesos-programados")]
+    public async Task<ActionResult<IReadOnlyList<RecesoProgramadoAdmin>>> GuardarRecesoProgramado(
+        SolicitudRecesoProgramado solicitud, CancellationToken cancelacion) =>
+        Ok(await recesosProgramados.GuardarAsync(solicitud, cancelacion));
+
+    [HttpDelete("recesos-programados/{idProgramado:int}")]
+    public async Task<ActionResult<IReadOnlyList<RecesoProgramadoAdmin>>> EliminarRecesoProgramado(
+        int idProgramado, CancellationToken cancelacion) =>
+        Ok(await recesosProgramados.EliminarAsync(idProgramado, cancelacion));
+
+    /// <summary>Quién está en el receso en este momento.</summary>
+    [HttpGet("recesos-programados/{idProgramado:int}/personas")]
+    public async Task<ActionResult<IReadOnlyList<PersonaEnReceso>>> PersonasEnReceso(int idProgramado, CancellationToken cancelacion) =>
+        Ok(await recesosProgramados.ConsultarPersonasAsync(idProgramado, cancelacion));
+
+    /// <summary>Terminar antes: para todos (sin idReceso; solo esta vez) o para una persona.</summary>
+    [HttpPost("recesos-programados/{idProgramado:int}/terminar")]
+    public async Task<ActionResult<IReadOnlyList<RecesoProgramadoAdmin>>> TerminarRecesoProgramado(
+        int idProgramado, [FromQuery] long? idReceso, CancellationToken cancelacion) =>
+        Ok(await recesosProgramados.TerminarAsync(idProgramado, idReceso, cancelacion));
+
     // ---------------- Puestos (RH) ----------------
     [HttpGet("puestos")]
     public async Task<ActionResult<IReadOnlyList<PuestoAdmin>>> Puestos(CancellationToken cancelacion) =>

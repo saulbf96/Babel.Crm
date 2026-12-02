@@ -15,7 +15,15 @@
     <!-- ============ Recesos ============ -->
     <mat-tab label="Recesos">
       <ng-template matTabContent>
-        <app-recesos-config />
+        <mat-button-toggle-group class="vista-recesos" [value]="vistaRecesos()" (change)="vistaRecesos.set($event.value)" aria-label="Recesos" hideSingleSelectionIndicator>
+          <mat-button-toggle value="tipos">Tipos de receso</mat-button-toggle>
+          <mat-button-toggle value="programados">Programados</mat-button-toggle>
+        </mat-button-toggle-group>
+        @if (vistaRecesos() === 'programados') {
+          <app-recesos-programados />
+        } @else {
+          <app-recesos-config />
+        }
       </ng-template>
     </mat-tab>
 

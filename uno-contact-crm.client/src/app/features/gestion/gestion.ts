@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -178,7 +178,10 @@ export class Gestion {
     }, 1000);
     // Latido cada 15 s: "la sigo teniendo abierta", quién más la tiene y si otro la acaba de gestionar (02/12/2026).
     const latido = setInterval(() => void this.latir(), 15_000);
+    // En llamada o capturando: un receso programado le espera unos minutos para que termine y guarde.
+    effect(() => this.recesos.ocupado.set(this.fase() !== 'muerto' || this.guardando()));
     inject(DestroyRef).onDestroy(() => {
+      this.recesos.ocupado.set(false);
       clearInterval(reloj);
       clearInterval(latido);
       clearTimeout(this.busquedaPendiente);

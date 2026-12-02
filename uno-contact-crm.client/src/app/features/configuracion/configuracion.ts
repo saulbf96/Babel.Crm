@@ -1,9 +1,11 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ListaOpciones } from './lista-opciones';
 import { Perfiles } from './perfiles';
 import { Puestos } from './puestos';
 import { RecesosConfig } from './recesos-config';
+import { RecesosProgramados } from './recesos-programados';
 import { ResultadosGenerales } from './resultados-generales';
 
 /**
@@ -13,8 +15,11 @@ import { ResultadosGenerales } from './resultados-generales';
  */
 @Component({
   selector: 'app-configuracion',
-  imports: [MatTabsModule, ListaOpciones, Perfiles, Puestos, RecesosConfig, ResultadosGenerales],
+  imports: [MatButtonToggleModule, MatTabsModule, ListaOpciones, Perfiles, Puestos, RecesosConfig, RecesosProgramados, ResultadosGenerales],
   templateUrl: './configuracion.html',
   styleUrl: './configuracion.css',
 })
-export class Configuracion {}
+export class Configuracion {
+  /** Dentro de Recesos: los tipos o lo programado por campaña. */
+  protected readonly vistaRecesos = signal<'tipos' | 'programados'>('tipos');
+}

@@ -1,0 +1,163 @@
+<div class="encabezado-perfiles">
+  <p class="explicacion">A la hora indicada se activa a los perfiles que elijas de la campaña y no pueden regresar antes de que termine.</p>
+  <span class="espacio"></span>
+  <button mat-flat-button color="primary" type="button" (click)="nuevo()" [disabled]="cargando() || guardando() || edicion()?.id === null">
+    <mat-icon>add</mat-icon> Programar receso
+  </button>
+</div>
+
+@if (cargando() || guardando()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (edicion(); as e) {
+  @if (e.id === null) {
+    <ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" />
+  }
+}
+
+<table class="tabla perfiles puestos">
+  <thead>
+    <tr>
+      <th>Campaña</th>
+      <th>Receso</th>
+      <th>Horario</th>
+      <th>Cuándo</th>
+      <th>A quién</th>
+      <th>Estatus</th>
+      <th class="col-acciones"></th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (p of lista(); track p.idProgramado) {
+      <tr [class.inactivo]="p.estado === 'INACTIVO' || p.estado === 'VENCIDO'">
+        <td class="nombre-perfil">{{ p.campana }}</td>
+        <td>{{ p.tipoReceso }}</td>
+        <td>{{ textoHorario(p.horaInicio, p.horaFin) }}</td>
+        <td>{{ textoCuando(p.fecha, p.dias) }}</td>
+        <td>{{ aQuien(p) }}</td>
+        <td>
+          <span class="chip sin-margen" [class.propia]="p.estado === 'ACTIVO' || p.estado === 'EN_CURSO'">{{ textoEstado(p) }}</span>
+          @if (p.estado === 'EN_CURSO') {
+            <button mat-button type="button" (click)="alternarPersonas(p)">
+              {{ p.personas }} en receso <mat-icon iconPositionEnd>{{ verPersonas() === p.idProgramado ? 'expand_less' : 'expand_more' }}</mat-icon>
+            </button>
+          }
+        </td>
+        <td class="col-acciones">
+          @if (confirmar()?.id === p.idProgramado) {
+            <span class="tenue">{{ confirmar()?.que === 'terminar' ? '¿Que todos regresen ya?' : '¿Eliminar este receso programado?' }}</span>
+            <button mat-button type="button" (click)="confirmar.set(null)">No</button>
+            @if (confirmar()?.que === 'terminar') {
+              <button mat-flat-button class="boton-suave" type="button" (click)="terminar(p)" [disabled]="guardando()">Sí, terminar</button>
+            } @else {
+              <button mat-flat-button class="boton-suave peligro" type="button" (click)="eliminar(p)" [disabled]="guardando()">Sí, eliminar</button>
+            }
+          } @else {
+            @if (p.estado === 'EN_CURSO') {
+              <button mat-flat-button class="boton-suave" type="button" [disabled]="guardando()"
+                      (click)="confirmar.set({ id: p.idProgramado, que: 'terminar' })">Terminar ahora</button>
+            }
+            <button mat-stroked-button type="button" (click)="editar(p)" [disabled]="guardando()"><mat-icon>edit</mat-icon> Editar</button>
+            <button mat-icon-button class="eliminar" type="button" matTooltip="Eliminar" [disabled]="guardando()"
+                    (click)="confirmar.set({ id: p.idProgramado, que: 'eliminar' })" aria-label="Eliminar receso programado">
+              <mat-icon>delete_outline</mat-icon>
+            </button>
+          }
+        </td>
+      </tr>
+      @if (verPersonas() === p.idProgramado) {
+        <tr class="permisos-perfil">
+          <td colspan="7">
+            @for (x of personas(); track x.idReceso) {
+              <div class="persona-receso">
+                <span>{{ x.nombre }}</span>
+                <span class="tenue">desde las {{ x.inicio | date: 'HH:mm' }}</span>
+                <button mat-button type="button" (click)="liberar(p, x)" [disabled]="guardando()">Que regrese ya</button>
+              </div>
+            } @empty {
+              <span class="tenue">Nadie está en el receso en este momento.</span>
+            }
+          </td>
+        </tr>
+      }
+      @if (edicion(); as e) {
+        @if (e.id === p.idProgramado) {
+          <tr class="permisos-perfil">
+            <td colspan="7"><ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" /></td>
+          </tr>
+        }
+      }
+    } @empty {
+      @if (!cargando()) {
+        <tr><td colspan="7" class="tenue">No hay recesos programados.</td></tr>
+      }
+    }
+  </tbody>
+</table>
+
+<ng-template #panel let-e>
+  <div class="panel-perfil panel-puesto">
+    <h3>{{ e.id === null ? 'Programar receso' : 'Editar receso programado' }}</h3>
+    <div class="campos-perfil">
+      <label>
+        Campaña
+        <select class="celda" [(ngModel)]="e.idCartera" [disabled]="e.id !== null">
+          <option [ngValue]="0" disabled>Elige…</option>
+          @for (c of campanas(); track c.idCartera) {
+            <option [ngValue]="c.idCartera">{{ c.nombre }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Receso
+        <select class="celda" [(ngModel)]="e.idTipoReceso">
+          <option [ngValue]="0" disabled>Elige…</option>
+          @for (t of tipos(); track t.idTipoReceso) {
+            <option [ngValue]="t.idTipoReceso">{{ t.nombre }}</option>
+          }
+        </select>
+      </label>
+      <label>Empieza <input class="celda" type="time" [(ngModel)]="e.horaInicio" /></label>
+      <label>Regresan <input class="celda" type="time" [(ngModel)]="e.horaFin" /></label>
+      <mat-checkbox [(ngModel)]="e.activo">Activo</mat-checkbox>
+    </div>
+
+    <div class="campos-perfil cuando-receso">
+      <label>
+        Cuándo
+        <select class="celda" [(ngModel)]="e.modo">
+          <option value="semana">Cada semana</option>
+          <option value="fecha">Solo una fecha</option>
+        </select>
+      </label>
+      @if (e.modo === 'fecha') {
+        <label>Fecha <input class="celda" type="date" [min]="hoy" [(ngModel)]="e.fecha" /></label>
+      } @else {
+        <div class="dias-receso" role="group" aria-label="Días de la semana">
+          @for (d of diasSemana; track d.valor) {
+            <button type="button" [class.elegido]="tieneDia(e, d.valor)" [attr.aria-pressed]="tieneDia(e, d.valor)" (click)="alternarDia(e, d.valor)">{{ d.corto }}</button>
+          }
+        </div>
+      }
+    </div>
+
+    <h4>¿A quién se le activa?</h4>
+    <div class="perfiles-receso">
+      <mat-checkbox [(ngModel)]="e.todos">Todos</mat-checkbox>
+      @for (p of perfilesElegibles(e); track p.idPerfil) {
+        <mat-checkbox [checked]="e.todos || e.perfiles.includes(p.idPerfil)" [disabled]="e.todos" (change)="alternarPerfil(e, p.idPerfil)">{{ p.nombre }}</mat-checkbox>
+      }
+    </div>
+    @if (seBloquean(e); as nombres) {
+      <p class="nota-perfil"><mat-icon>info</mat-icon> {{ nombres }}: mientras estén en el receso no podrán terminarlo antes.</p>
+    }
+
+    <div class="pie-perfil">
+      <button mat-button type="button" (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
+      <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando()">
+        <mat-icon>save</mat-icon> {{ guardando() ? 'Guardando…' : 'Guardar' }}
+      </button>
+    </div>
+  </div>
+</ng-template>

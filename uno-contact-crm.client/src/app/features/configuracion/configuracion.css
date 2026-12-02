@@ -475,3 +475,52 @@ mat-checkbox {
 .panel-perfil .campos-perfil mat-checkbox {
   margin-bottom: 2px;
 }
+
+/* ---------- Recesos programados ---------- */
+.vista-recesos {
+  margin-top: 16px;
+}
+
+.chip.sin-margen {
+  margin-left: 0;
+}
+
+.cuando-receso {
+  margin-top: 14px;
+}
+
+.dias-receso {
+  display: flex;
+  gap: 6px;
+}
+
+.dias-receso button {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #475569;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.dias-receso button.elegido {
+  border-color: #003087;
+  background: rgba(0, 48, 135, 0.1);
+  color: #012169;
+  font-weight: 600;
+}
+
+.perfiles-receso {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.persona-receso {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
