@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -47,6 +47,7 @@ import {
   telefonoBonito,
   valorDato,
 } from './gestion-reglas';
+import { Bienvenida } from '../../shared/bienvenida/bienvenida';
 import { Plan, textoPlan } from './negociacion-reglas';
 import { DatosNegociar, NegociarDialogo } from './negociar-dialogo';
 
@@ -60,7 +61,7 @@ type Pestana = 'gestiones' | 'promesas' | 'negociaciones' | 'agenda' | 'domicili
  */
 @Component({
   selector: 'app-gestion',
-  imports: [FormsModule, MatButtonModule, MatButtonToggleModule, MatIconModule, MatMenuModule, MatProgressBarModule],
+  imports: [Bienvenida, FormsModule, MatButtonModule, MatButtonToggleModule, MatIconModule, MatMenuModule, MatProgressBarModule],
   templateUrl: './gestion.html',
   styleUrl: './gestion.css',
 })
@@ -91,6 +92,7 @@ export class Gestion {
   protected readonly resultados = signal<CuentaResumen[]>([]);
   protected readonly buscando = signal(false);
   protected readonly mostrarResultados = signal(false);
+  private readonly campoBuscar = viewChild.required<ElementRef<HTMLInputElement>>('campoBuscar');
   private busquedaPendiente?: ReturnType<typeof setTimeout>;
 
   // ---------- Cuenta abierta ----------
@@ -296,6 +298,11 @@ export class Gestion {
   private async marcarPresencia(idCuenta: number): Promise<void> {
     try {
       const p = await this.servicio.presencia(idCuenta, null);
+      if (this.cuenta()?.idCuenta !== idCuenta) {
+        // La cerró mientras respondía: que a los demás no les aparezca en uso.
+        void this.servicio.liberar(idCuenta).catch(() => undefined);
+        return;
+      }
       this.idAbierta = idCuenta;
       this.abiertaDesde = p.ahora;
       this.novedades.set([]);
@@ -348,6 +355,7 @@ export class Gestion {
     try {
       // La hora se toma ANTES de recargar: lo que otro guarde mientras recarga se avisa en el siguiente latido.
       const p = await this.servicio.presencia(cuenta.idCuenta, null);
+      if (this.cuenta()?.idCuenta !== cuenta.idCuenta) return; // la cerró mientras respondía
       if (!(await this.cargarDatos(cuenta.idCuenta))) return; // no se pudo: el aviso se queda
       this.abiertaDesde = p.ahora;
       this.enUsoPor.set(p.abierta);
@@ -378,6 +386,30 @@ export class Gestion {
       // "Ya se gestionó hoy" se avisa solo con la franja azul, sin ventana (pedido del usuario, 02/12/2026).
       await this.marcarPresencia(idCuenta);
     }
+  }
+
+  /** Pregunta antes de cerrar la cuenta con una gestión a medias. */
+  protected readonly confirmandoCierre = signal(false);
+
+  /** X de la cuenta: deja la pantalla como al entrar. "Sin gestionar" sigue contando (pedido del usuario, 03/12/2026). */
+  protected cerrarCuenta(confirmado = false): void {
+    if (this.guardando() || this.cargandoCuenta()) return;
+    if (this.contacto() && !confirmado) {
+      this.confirmandoCierre.set(true);
+      return;
+    }
+    if (this.idAbierta) void this.servicio.liberar(this.idAbierta).catch(() => undefined);
+    this.idAbierta = null;
+    this.abiertaDesde = null;
+    this.enUsoPor.set([]);
+    this.novedades.set([]);
+    this.conflicto.set(null);
+    this.limpiarCaptura();
+    this.agregandoTelefono.set(false);
+    this.telefonoNuevo.set('');
+    this.escribir('');
+    this.cuenta.set(null);
+    this.campoBuscar().nativeElement.focus();
   }
 
   /** Carga los datos de la cuenta (sin tocar la captura). true = se pudo. */
@@ -516,6 +548,7 @@ export class Gestion {
   }
 
   private limpiarCaptura(): void {
+    this.confirmandoCierre.set(false);
     this.idTelefono.set(null);
     this.contacto.set(null);
     this.idTipo.set(null);
@@ -565,6 +598,7 @@ export class Gestion {
     if (!confirmado && this.idAbierta === cuenta.idCuenta && this.abiertaDesde) {
       try {
         const p = await this.servicio.presencia(cuenta.idCuenta, this.abiertaDesde);
+        if (this.cuenta()?.idCuenta !== cuenta.idCuenta) return; // la cerró sin guardar mientras respondía
         this.enUsoPor.set(p.abierta);
         if (p.gestionesDesde.length) {
           this.conflicto.set(p.gestionesDesde);

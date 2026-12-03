@@ -52,6 +52,18 @@ public sealed class ServicioConfiguracionTests
         Assert.Equal("Pago en OXXO", repo.UltimoNombre);
     }
 
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(0, null)] // 0 = la general
+    [InlineData(14, 14)]
+    public async Task Guardar_opcion_en_la_lista_de_la_campana_regresa_esa_misma_lista(int? campana, int? lista)
+    {
+        var repo = new RepositorioFalso();
+        await new ServicioConfiguracion(repo).GuardarOpcionAsync(new SolicitudOpcionGestion(null, "LUGAR_PAGO", "OXXO", true, (byte?)campana));
+        Assert.Equal((byte?)lista, repo.ListaGuardada);
+        Assert.Equal((byte?)lista, repo.ListaConsultada);
+    }
+
     [Fact]
     public async Task Eliminar_opcion_con_tipo_invalido_no_llega_a_la_base()
     {
@@ -145,13 +157,13 @@ public sealed class ServicioConfiguracionTests
 
         public int Eliminados { get; private set; }
 
-        public Task EliminarOpcionAsync(int idOpcion, string tipo, CancellationToken cancelacion = default)
+        public Task EliminarOpcionAsync(int idOpcion, string tipo, byte? idCartera, CancellationToken cancelacion = default)
         {
             Eliminados++;
             return Task.CompletedTask;
         }
 
-        public Task EliminarTipoRecesoAsync(byte idTipoReceso, CancellationToken cancelacion = default)
+        public Task EliminarTipoRecesoAsync(byte idTipoReceso, byte? idCartera, CancellationToken cancelacion = default)
         {
             Eliminados++;
             return Task.CompletedTask;
@@ -159,11 +171,18 @@ public sealed class ServicioConfiguracionTests
 
         public string? UltimoTipo { get; private set; }
 
-        public Task<IReadOnlyList<OpcionGestionAdmin>> ConsultarOpcionesAsync(string tipo, CancellationToken cancelacion = default) =>
-            Task.FromResult<IReadOnlyList<OpcionGestionAdmin>>([]);
+        public byte? ListaConsultada { get; private set; }
+        public byte? ListaGuardada { get; private set; }
 
-        public Task<long> GuardarOpcionAsync(int? idOpcion, string tipo, string nombre, bool activo, CancellationToken cancelacion = default)
+        public Task<IReadOnlyList<OpcionGestionAdmin>> ConsultarOpcionesAsync(string tipo, byte? idCartera, CancellationToken cancelacion = default)
         {
+            ListaConsultada = idCartera;
+            return Task.FromResult<IReadOnlyList<OpcionGestionAdmin>>([]);
+        }
+
+        public Task<long> GuardarOpcionAsync(int? idOpcion, string tipo, string nombre, bool activo, byte? idCartera, CancellationToken cancelacion = default)
+        {
+            ListaGuardada = idCartera;
             Guardados++;
             UltimoTipo = tipo;
             UltimoNombre = nombre;
@@ -173,10 +192,10 @@ public sealed class ServicioConfiguracionTests
         public int Guardados { get; private set; }
         public string? UltimoNombre { get; private set; }
 
-        public Task<IReadOnlyList<TipoRecesoAdmin>> ConsultarTiposRecesoAsync(CancellationToken cancelacion = default) =>
+        public Task<IReadOnlyList<TipoRecesoAdmin>> ConsultarTiposRecesoAsync(byte? idCartera, CancellationToken cancelacion = default) =>
             Task.FromResult<IReadOnlyList<TipoRecesoAdmin>>([new TipoRecesoAdmin(1, UltimoNombre ?? "Break", 15, true, 0)]);
 
-        public Task<long> GuardarTipoRecesoAsync(byte? idTipoReceso, string nombre, int minutosMaximo, bool activo, CancellationToken cancelacion = default)
+        public Task<long> GuardarTipoRecesoAsync(byte? idTipoReceso, string nombre, int minutosMaximo, bool activo, byte? idCartera, CancellationToken cancelacion = default)
         {
             Guardados++;
             UltimoNombre = nombre;

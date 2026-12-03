@@ -4,12 +4,14 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { SesionService } from './sesion.service';
 
-/** Minutos sin actividad antes de cerrar la sesión (igual que la cookie del servidor: ExpireTimeSpan = 30 min). */
-export const MINUTOS_INACTIVIDAD = 30;
-const LIMITE_MS = MINUTOS_INACTIVIDAD * 60_000;
+/** Si el servidor no dice otra cosa. Los de cada campaña se ponen en Configuración → Sesión. */
+const MINUTOS_INACTIVIDAD = 30;
 
-/** Cada cuánto, si hay actividad, se avisa al servidor que el usuario sigue ahí (renueva la cookie). */
-const MANTENER_VIVA_MS = 5 * 60_000;
+/**
+ * Cada cuánto, si hay actividad, se avisa al servidor que el usuario sigue ahí (renueva la cookie).
+ * Debe ser menor al margen de CookieSesion (3 min), o el servidor cerraría antes que este reloj.
+ */
+const MANTENER_VIVA_MS = 2 * 60_000;
 
 /** Clave compartida entre pestañas: la actividad en cualquiera reinicia el reloj de todas. */
 export const CLAVE_ULTIMA_ACTIVIDAD = 'unocontact.ultimaActividad';
@@ -17,7 +19,7 @@ export const CLAVE_ULTIMA_ACTIVIDAD = 'unocontact.ultimaActividad';
 const EVENTOS = ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
 
 /** Segundos que le quedan a la sesión (0 = ya venció). Función pura para poder probarla. */
-export function segundosRestantes(ahoraMs: number, ultimaActividadMs: number, limiteMs = LIMITE_MS): number {
+export function segundosRestantes(ahoraMs: number, ultimaActividadMs: number, limiteMs = MINUTOS_INACTIVIDAD * 60_000): number {
   return Math.max(0, Math.ceil((limiteMs - (ahoraMs - ultimaActividadMs)) / 1000));
 }
 
@@ -28,7 +30,7 @@ export function formatoReloj(segundos: number): string {
 }
 
 /**
- * Cierre de sesión por inactividad (30 min) con reloj visible que corre hacia abajo.
+ * Cierre de sesión por inactividad (los minutos de su campaña) con reloj visible que corre hacia abajo.
  * Independiente del horario de acceso: el horario solo se revisa al INICIAR sesión;
  * este reloj solo cuenta inactividad. Si al cerrarse por inactividad el usuario ya está
  * fuera de su horario, el login no lo deja volver a entrar (regla acordada).
@@ -40,6 +42,8 @@ export class InactividadService {
   private readonly http = inject(HttpClient);
   private readonly zona = inject(NgZone);
 
+  /** Los de la campaña en la que está; al cambiarse, el reloj toma los de la nueva. */
+  readonly minutos = computed(() => this.sesion.sesion()?.minutosInactividad ?? MINUTOS_INACTIVIDAD);
   private readonly restantes = signal(MINUTOS_INACTIVIDAD * 60);
   readonly segundos = this.restantes.asReadonly();
   readonly reloj = computed(() => formatoReloj(this.restantes()));
@@ -52,14 +56,14 @@ export class InactividadService {
   private cerrando = false;
   private readonly alActividad = () => this.registrarActividad();
 
-  /** Arranca el reloj en 30:00 (al entrar a la app). */
+  /** Arranca el reloj completo (al entrar a la app). */
   iniciar(destruir: DestroyRef): void {
     this.detener();
     this.cerrando = false;
     const ahora = Date.now();
     this.ultimoPing = ahora;
     this.guardarActividad(ahora); // nunca hereda la hora de una sesión anterior
-    this.restantes.set(segundosRestantes(ahora, ahora));
+    this.restantes.set(segundosRestantes(ahora, ahora, this.minutos() * 60_000));
 
     this.zona.runOutsideAngular(() => {
       for (const evento of EVENTOS) {
@@ -114,7 +118,7 @@ export class InactividadService {
   }
 
   private tic(): void {
-    const restan = segundosRestantes(Date.now(), this.ultimaActividad());
+    const restan = segundosRestantes(Date.now(), this.ultimaActividad(), this.minutos() * 60_000);
     this.restantes.set(restan);
     if (restan === 0) void this.cerrarPorInactividad();
   }

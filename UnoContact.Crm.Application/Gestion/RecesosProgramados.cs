@@ -1,6 +1,5 @@
 using System.Globalization;
 using UnoContact.Crm.Application.Abstracciones;
-using UnoContact.Crm.Application.Catalogos;
 
 namespace UnoContact.Crm.Application.Gestion;
 
@@ -58,7 +57,7 @@ public interface IServicioRecesosProgramados
     /// <summary>Empieza el receso programado que está corriendo; regresa cómo quedó.</summary>
     Task<EstadoRecesoProgramado> IniciarAsync(int idProgramado, CancellationToken cancelacion = default);
 
-    // ---- Administrador (solo sus campañas) ----
+    // ---- Administrador (solo la campaña en la que está) ----
     Task<IReadOnlyList<RecesoProgramadoAdmin>> ConsultarAsync(CancellationToken cancelacion = default);
     Task<IReadOnlyList<RecesoProgramadoAdmin>> GuardarAsync(SolicitudRecesoProgramado solicitud, CancellationToken cancelacion = default);
     Task<IReadOnlyList<RecesoProgramadoAdmin>> EliminarAsync(int idProgramado, CancellationToken cancelacion = default);
@@ -73,7 +72,7 @@ public interface IServicioRecesosProgramados
 /// y no pueden regresar antes. El perfil lo toma la base del usuario, no de la sesión.
 /// </summary>
 public sealed class ServicioRecesosProgramados(
-    IRepositorioRecesosProgramados repositorio, IRepositorioCatalogos catalogos, IUsuarioActual usuario) : IServicioRecesosProgramados
+    IRepositorioRecesosProgramados repositorio, IUsuarioActual usuario) : IServicioRecesosProgramados
 {
     /// <summary>ROOT no es empleado: siempre queda alguien que puede terminar un receso aunque sea para todos.</summary>
     private bool Aplica => !usuario.EsRoot && usuario.IdEmpleado > 0 && usuario.IdCartera is >= 1 and <= 255;
@@ -90,18 +89,15 @@ public sealed class ServicioRecesosProgramados(
         return await repositorio.ConsultarEstadoAsync((byte)usuario.IdCartera, usuario.IdEmpleado, cancelacion);
     }
 
-    public async Task<IReadOnlyList<RecesoProgramadoAdmin>> ConsultarAsync(CancellationToken cancelacion = default)
-    {
-        var visibles = await CampanasAsync(cancelacion);
-        return (await repositorio.ConsultarAsync(cancelacion)).Where(p => visibles.Contains(p.IdCartera)).ToList();
-    }
+    public async Task<IReadOnlyList<RecesoProgramadoAdmin>> ConsultarAsync(CancellationToken cancelacion = default) =>
+        (await repositorio.ConsultarAsync(cancelacion)).Where(p => p.IdCartera == usuario.IdCartera).ToList();
 
     public async Task<IReadOnlyList<RecesoProgramadoAdmin>> GuardarAsync(
         SolicitudRecesoProgramado solicitud, CancellationToken cancelacion = default)
     {
         ArgumentNullException.ThrowIfNull(solicitud);
-        if (!(await CampanasAsync(cancelacion)).Contains(solicitud.IdCartera))
-            throw new ArgumentException("Selecciona una campaña válida.");
+        if (solicitud.IdCartera == 0 || solicitud.IdCartera != usuario.IdCartera)
+            throw new ArgumentException($"Solo puedes programar en la campaña en la que estás ({usuario.Cartera}). Actualiza la página.");
         if (solicitud.IdProgramado is { } id) await PropioAsync(id, cancelacion);
         if (solicitud.IdTipoReceso == 0) throw new ArgumentException("Elige el receso.");
 
@@ -147,14 +143,7 @@ public sealed class ServicioRecesosProgramados(
         return await repositorio.ConsultarPersonasAsync(idProgramado, cancelacion);
     }
 
-    /// <summary>Misma regla que Carga de asignaciones: ROOT o con permiso "Cambio de cartera" = todas; si no, las suyas.</summary>
-    private async Task<HashSet<byte>> CampanasAsync(CancellationToken cancelacion)
-    {
-        var todas = usuario.EsRoot || usuario.Permisos.Contains(Carteras.ServicioCarteras.PermisoCambiaCartera);
-        return (await catalogos.ConsultarCarterasAsync(todas ? null : usuario.IdUsuario, cancelacion)).Select(c => c.IdCartera).ToHashSet();
-    }
-
-    /// <summary>El programado existe y es de una de sus campañas.</summary>
+    /// <summary>El programado existe y es de la campaña en la que está.</summary>
     private async Task PropioAsync(int idProgramado, CancellationToken cancelacion)
     {
         if ((await ConsultarAsync(cancelacion)).All(p => p.IdProgramado != idProgramado))

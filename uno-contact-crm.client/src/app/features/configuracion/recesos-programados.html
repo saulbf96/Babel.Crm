@@ -19,7 +19,6 @@
 <table class="tabla perfiles puestos">
   <thead>
     <tr>
-      <th>Campaña</th>
       <th>Receso</th>
       <th>Horario</th>
       <th>Cuándo</th>
@@ -31,8 +30,7 @@
   <tbody>
     @for (p of lista(); track p.idProgramado) {
       <tr [class.inactivo]="p.estado === 'INACTIVO' || p.estado === 'VENCIDO'">
-        <td class="nombre-perfil">{{ p.campana }}</td>
-        <td>{{ p.tipoReceso }}</td>
+        <td class="nombre-perfil">{{ p.tipoReceso }}</td>
         <td>{{ textoHorario(p.horaInicio, p.horaFin) }}</td>
         <td>{{ textoCuando(p.fecha, p.dias) }}</td>
         <td>{{ aQuien(p) }}</td>
@@ -68,7 +66,7 @@
       </tr>
       @if (verPersonas() === p.idProgramado) {
         <tr class="permisos-perfil">
-          <td colspan="7">
+          <td colspan="6">
             @for (x of personas(); track x.idReceso) {
               <div class="persona-receso">
                 <span>{{ x.nombre }}</span>
@@ -84,13 +82,13 @@
       @if (edicion(); as e) {
         @if (e.id === p.idProgramado) {
           <tr class="permisos-perfil">
-            <td colspan="7"><ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" /></td>
+            <td colspan="6"><ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" /></td>
           </tr>
         }
       }
     } @empty {
       @if (!cargando()) {
-        <tr><td colspan="7" class="tenue">No hay recesos programados.</td></tr>
+        <tr><td colspan="6" class="tenue">No hay recesos programados.</td></tr>
       }
     }
   </tbody>
@@ -100,15 +98,6 @@
   <div class="panel-perfil panel-puesto">
     <h3>{{ e.id === null ? 'Programar receso' : 'Editar receso programado' }}</h3>
     <div class="campos-perfil">
-      <label>
-        Campaña
-        <select class="celda" [(ngModel)]="e.idCartera" [disabled]="e.id !== null">
-          <option [ngValue]="0" disabled>Elige…</option>
-          @for (c of campanas(); track c.idCartera) {
-            <option [ngValue]="c.idCartera">{{ c.nombre }}</option>
-          }
-        </select>
-      </label>
       <label>
         Receso
         <select class="celda" [(ngModel)]="e.idTipoReceso">

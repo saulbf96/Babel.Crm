@@ -1,6 +1,9 @@
 using System.Security.Claims;
+using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Acceso;
+using UnoContact.Crm.Application.Configuracion;
 using UnoContact.Crm.Infrastructure.Identidad;
+using UnoContact.Crm.Server.Infraestructura;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -21,6 +24,8 @@ public sealed record CambiarContrasenaRequest(string Nueva);
 public sealed class AccesoController(
     IServicioAcceso servicio,
     IServicioCambioContrasena cambioContrasena,
+    IServicioConfiguracionCampana configuracion,
+    IUsuarioActual usuarioActual,
     ILogger<AccesoController> bitacora) : ControllerBase
 {
     public const string PoliticaLimiteAcceso = "acceso";
@@ -61,8 +66,7 @@ public sealed class AccesoController(
         claims.AddRange((resultado.Permisos ?? []).Select(p => new Claim(ClaimsBabel.Permiso, p)));
         claims.Add(new Claim(ClaimsBabel.Root, usuario.EsRoot ? "1" : "0"));
 
-        var identidad = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identidad));
+        await CookieSesion.EmitirAsync(HttpContext, claims, await configuracion.ConsultarMinutosAsync(usuario.IdCartera, cancelacion));
 
         bitacora.LogInformation("Acceso correcto de {Usuario} (empleado {IdEmpleado}) desde {Ip}", usuario.Usuario, usuario.IdEmpleado, ip);
         return Ok(new IniciarSesionResponse(
@@ -93,8 +97,7 @@ public sealed class AccesoController(
             .Where(c => c.Type != ClaimsBabel.DebeCambiarContrasena && c.Type != ClaimsBabel.MotivoCambioContrasena)
             .Append(new Claim(ClaimsBabel.DebeCambiarContrasena, "0"))
             .ToList();
-        var identidad = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identidad));
+        await CookieSesion.EmitirAsync(HttpContext, claims, usuarioActual.MinutosInactividad);
 
         bitacora.LogInformation("Contraseña cambiada por el usuario {Usuario}", User.Identity?.Name);
         return NoContent();

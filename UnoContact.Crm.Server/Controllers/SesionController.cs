@@ -1,9 +1,9 @@
 using System.Security.Claims;
 using UnoContact.Crm.Application.Carteras;
+using UnoContact.Crm.Application.Configuracion;
 using UnoContact.Crm.Application.Sesion;
 using UnoContact.Crm.Infrastructure.Identidad;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
+using UnoContact.Crm.Server.Infraestructura;
 using Microsoft.AspNetCore.Mvc;
 
 namespace UnoContact.Crm.Server.Controllers;
@@ -20,7 +20,8 @@ public sealed record CarteraSesionResponse(byte IdCartera, string Nombre);
 [Route("api/sesion")]
 public sealed class SesionController(
     IServicioSesion servicio,
-    IServicioCarteras carteras) : ControllerBase
+    IServicioCarteras carteras,
+    IServicioConfiguracionCampana configuracion) : ControllerBase
 {
     [HttpGet]
     public ActionResult<SesionDto> Get() => servicio.ObtenerSesion();
@@ -44,10 +45,8 @@ public sealed class SesionController(
         claims.Add(new Claim(ClaimsBabel.IdCartera, cartera.IdCartera.ToString()));
         claims.Add(new Claim(ClaimsBabel.Cartera, cartera.Nombre));
 
-        var identidad = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        await HttpContext.SignInAsync(
-            CookieAuthenticationDefaults.AuthenticationScheme,
-            new ClaimsPrincipal(identidad));
+        // El cierre por inactividad es el de la campaña a la que se cambió.
+        await CookieSesion.EmitirAsync(HttpContext, claims, await configuracion.ConsultarMinutosAsync(cartera.IdCartera, cancelacion));
 
         return Ok(new CarteraSesionResponse(cartera.IdCartera, cartera.Nombre));
     }

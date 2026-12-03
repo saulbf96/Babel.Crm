@@ -1,6 +1,6 @@
 import { OpcionMenu } from '../core/sesion/sesion.models';
 import { agruparMenu, grupoDeRuta, guardarAbiertos, leerAbiertos } from './menu-grupos';
-import { fusionarMenu, pestanasDeRuta } from './menu-grupos';
+import { fusionarMenu, pestanasDeRuta, sinInicio } from './menu-grupos';
 
 const op = (clave: string, ruta: string, grupo?: string): OpcionMenu => ({ clave, titulo: clave, icono: 'x', ruta, grupo });
 
@@ -22,6 +22,12 @@ describe('Menú con grupos que se abren y cierran', () => {
       ['Herramientas', 1],
       ['Administración', 2],
     ]);
+  });
+
+  it('quien tiene Gestión no ve Inicio; los demás sí', () => {
+    expect(sinInicio(menu).map((o) => o.clave)).not.toContain('inicio');
+    const sinGestion = menu.filter((o) => o.clave !== 'gestion-nueva');
+    expect(sinInicio(sinGestion)).toEqual(sinGestion);
   });
 
   it('sabe en qué grupo está la pantalla actual', () => {

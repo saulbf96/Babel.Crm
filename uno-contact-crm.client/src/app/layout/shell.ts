@@ -1,7 +1,7 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { InactividadService, MINUTOS_INACTIVIDAD, formatoReloj } from '../core/sesion/inactividad';
+import { InactividadService, formatoReloj } from '../core/sesion/inactividad';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,7 +10,7 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { agruparMenu, fusionarMenu, grupoDeRuta, guardarAbiertos, leerAbiertos, pestanasDeRuta } from './menu-grupos';
+import { agruparMenu, fusionarMenu, grupoDeRuta, guardarAbiertos, leerAbiertos, pestanasDeRuta, sinInicio } from './menu-grupos';
 import { MatTabsModule } from '@angular/material/tabs';
 import { SesionService } from '../core/sesion/sesion.service';
 import { RecesoService } from '../core/herramientas/receso.service';
@@ -42,13 +42,12 @@ export class Shell {
   protected readonly sesion = inject(SesionService);
   private readonly router = inject(Router);
 
-  /** Reloj de inactividad: corre de 30:00 hacia abajo y se reinicia con cualquier actividad. */
+  /** Reloj de inactividad: corre hacia abajo desde los minutos de su campaña y se reinicia con cualquier actividad. */
   protected readonly inactividad = inject(InactividadService);
   protected readonly receso = inject(RecesoService);
   protected readonly recesoProgramado = inject(RecesoProgramadoService);
   private readonly cargas = inject(SeguimientoCargasService);
   protected readonly formatoReloj = formatoReloj;
-  protected readonly minutosInactividad = MINUTOS_INACTIVIDAD;
 
   /** Hora actual (reloj normal), se refresca cada segundo. */
   private readonly ahora = signal(new Date());
@@ -68,13 +67,23 @@ export class Shell {
       // El programado le puede tocar a cualquier perfil. Va primero: si está en uno, manda sobre el normal.
       void this.recesoProgramado.iniciar().then(() => (gestiona ? this.receso.cargar() : undefined));
       destroyRef.onDestroy(() => this.recesoProgramado.detener());
+      // Cada campaña puede tener sus recesos: al cambiarse, se traen los de la nueva.
+      if (gestiona) {
+        let campana = this.sesion.sesion()?.idCartera;
+        effect(() => {
+          const nueva = this.sesion.sesion()?.idCartera;
+          if (nueva === undefined || nueva === campana) return;
+          campana = nueva;
+          void this.receso.cargarTipos();
+        });
+      }
     }
     // Si dejó una carga de asignaciones sin terminar, se sigue desde cualquier pantalla.
     if (this.sesion.tienePermiso('carga-asignaciones')) void this.cargas.retomar();
   }
 
   // ---------- Menú con grupos que se abren y cierran (30/11/2026) ----------
-  protected readonly secciones = computed(() => agruparMenu(fusionarMenu(this.sesion.menu())));
+  protected readonly secciones = computed(() => agruparMenu(fusionarMenu(sinInicio(this.sesion.menu()))));
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),

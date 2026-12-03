@@ -27,7 +27,7 @@ public sealed class ServicioHerramientas(
     }
 
     public Task<IReadOnlyList<TipoRecesoDto>> ConsultarTiposRecesoAsync(CancellationToken cancelacion = default) =>
-        repositorio.ConsultarTiposRecesoAsync(cancelacion);
+        repositorio.ConsultarTiposRecesoAsync(usuario.IdCartera is > 0 and <= 255 ? (byte)usuario.IdCartera : null, cancelacion);
 
     /// <summary>Usuarios sin empleado o sin cartera (p. ej. ROOT) no tienen recesos: lista vacía, sin error.</summary>
     public Task<IReadOnlyList<RecesoResumen>> ConsultarRecesosAsync(CancellationToken cancelacion = default) =>

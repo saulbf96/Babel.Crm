@@ -1,10 +1,14 @@
 <div class="encabezado-perfiles">
   <p class="explicacion">Los recesos que puede tomar el gestor y cuántos minutos tiene cada uno. Si se pasa, al regresar se le avisa.</p>
   <span class="espacio"></span>
-  <button mat-flat-button color="primary" type="button" (click)="nuevo()" [disabled]="guardando() || edicion()?.id === null">
-    <mat-icon>add</mat-icon> Nuevo receso
-  </button>
+  @if (editable()) {
+    <button mat-flat-button color="primary" type="button" (click)="nuevo()" [disabled]="guardando() || edicion()?.id === null">
+      <mat-icon>add</mat-icon> Nuevo receso
+    </button>
+  }
 </div>
+
+<app-lista-de [tipo]="'RECESO'" [opciones]="paraElegir()" [bloqueado]="cargando() || guardando() || edicion() !== null" (cambio)="abrir($event)" />
 
 @if (cargando() || guardando()) {
   <mat-progress-bar mode="indeterminate" />
@@ -32,16 +36,18 @@
         <td class="col-usos">{{ r.minutosMaximo }}</td>
         <td class="col-activo"><span class="chip" [class.propia]="r.activo">{{ r.activo ? 'Activo' : 'Inactivo' }}</span></td>
         <td class="col-acciones">
-          @if (confirmarEliminar() === r.idTipoReceso) {
-            <span class="tenue">¿Eliminar "{{ r.nombre }}"?</span>
-            <button mat-button type="button" (click)="confirmarEliminar.set(null)">No</button>
-            <button mat-flat-button class="boton-suave peligro" type="button" (click)="eliminar(r)" [disabled]="guardando()">Sí, eliminar</button>
-          } @else {
-            <button mat-stroked-button type="button" (click)="editar(r)" [disabled]="guardando()"><mat-icon>edit</mat-icon> Editar</button>
-            <button mat-icon-button class="eliminar" type="button" matTooltip="Eliminar" [disabled]="guardando()"
-                    (click)="confirmarEliminar.set(r.idTipoReceso)" [attr.aria-label]="'Eliminar ' + r.nombre">
-              <mat-icon>delete_outline</mat-icon>
-            </button>
+          @if (editable()) {
+            @if (confirmarEliminar() === r.idTipoReceso) {
+              <span class="tenue">¿Eliminar "{{ r.nombre }}"?</span>
+              <button mat-button type="button" (click)="confirmarEliminar.set(null)">No</button>
+              <button mat-flat-button class="boton-suave peligro" type="button" (click)="eliminar(r)" [disabled]="guardando()">Sí, eliminar</button>
+            } @else {
+              <button mat-stroked-button type="button" (click)="editar(r)" [disabled]="guardando()"><mat-icon>edit</mat-icon> Editar</button>
+              <button mat-icon-button class="eliminar" type="button" matTooltip="Eliminar" [disabled]="guardando()"
+                      (click)="confirmarEliminar.set(r.idTipoReceso)" [attr.aria-label]="'Eliminar ' + r.nombre">
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            }
           }
         </td>
       </tr>

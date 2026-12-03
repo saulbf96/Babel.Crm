@@ -136,6 +136,72 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
     expect(avisos['error']).not.toHaveBeenCalled();
   });
 
+  describe('Cerrar cuenta (X)', () => {
+    const boton = (texto: string) =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+        (b) => b.getAttribute('aria-label') === texto || b.textContent?.trim() === texto,
+      );
+    const bienvenida = () => (fixture.nativeElement as HTMLElement).querySelector('app-bienvenida');
+    const pantalla = () =>
+      fixture.componentInstance as unknown as {
+        contacto: ReturnType<typeof signal<string | null>>;
+        tMuerto: ReturnType<typeof signal<number>>;
+      };
+
+    beforeEach(() =>
+      TestBed.overrideProvider(SesionService, {
+        useValue: { sesion: signal({ cartera: 'PRUEBA' }), usuario: () => 'LUIS', tienePermiso: () => true, consumirAnimacionInicio: () => false },
+      }),
+    );
+
+    it('sin captura limpia de inmediato, libera la cuenta y deja el cursor en el buscador', async () => {
+      await abrirCuenta();
+      document.body.appendChild(fixture.nativeElement);
+      pantalla().tMuerto.set(40);
+      boton('Cerrar cuenta')!.click();
+      await avanzar(0);
+      expect(bienvenida()).not.toBeNull();
+      expect(servicio['liberar']).toHaveBeenCalledWith(1);
+      expect(document.activeElement?.id).toBe('buscar-cuenta');
+      expect(pantalla().tMuerto()).toBe(40);
+
+      const latidos = servicio['presencia'].mock.calls.length;
+      await avanzar(15_000);
+      expect(servicio['presencia'].mock.calls.length).toBe(latidos);
+    });
+
+    it('con una gestión a medias pregunta antes', async () => {
+      await abrirCuenta();
+      pantalla().contacto.set('titular');
+      boton('Cerrar cuenta')!.click();
+      await avanzar(0);
+      expect(bienvenida()).toBeNull();
+      boton('Seguir aquí')!.click();
+      await avanzar(0);
+      expect(pantalla().contacto()).toBe('titular');
+      expect(boton('Cerrar sin guardar')).toBeUndefined();
+
+      boton('Cerrar cuenta')!.click();
+      await avanzar(0);
+      boton('Cerrar sin guardar')!.click();
+      await avanzar(0);
+      expect(bienvenida()).not.toBeNull();
+      expect(pantalla().contacto()).toBeNull();
+    });
+
+    it('si la cierra antes de que responda "en uso", no queda marcada', async () => {
+      let responder!: (p: unknown) => void;
+      servicio['presencia'].mockReturnValue(new Promise((r) => (responder = r)));
+      await abrirCuenta();
+      boton('Cerrar cuenta')!.click();
+      responder(presencia('A'));
+      await avanzar(0);
+      expect(servicio['liberar']).toHaveBeenCalledWith(1);
+      await avanzar(15_000);
+      expect(servicio['presencia']).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('Negociar', () => {
     const promesa = { idTipoGestion: 2, nombre: 'PROMESA DE PAGO', contacto: 'TITULAR', orden: 1, accion: 'PROMESA' };
     const otro = { idTipoGestion: 6, nombre: 'SIN ACUERDO', contacto: 'TITULAR', orden: 2, accion: 'COMENTARIO' };

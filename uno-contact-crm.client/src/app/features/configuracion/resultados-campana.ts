@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -61,8 +61,6 @@ const aItems = (c: ConfiguracionResultados): ItemResultado[] =>
 export class ResultadosCampana implements OnInit {
   readonly idCartera = input.required<number>();
   readonly nombre = input.required<string>();
-  /** Avisa que cambió (para refrescar "lista propia / usa la general" en el selector). */
-  readonly cambio = output<void>();
 
   private readonly http = inject(HttpClient);
   private readonly avisos = inject(AvisosService);
@@ -231,7 +229,6 @@ export class ResultadosCampana implements OnInit {
       this.tope.set(config.promesaTopeSaldo);
       // Para que "hay cambios" compare contra lo que se ve (mismo orden).
       this.guardado.set({ ...config, resultados: this.lista().map((x) => ({ idTipoGestion: x.id, nombre: x.nombre, contacto: x.grupo, accion: x.accion, calificacion: x.calificacion, esPropio: x.esPropio, incluido: x.incluido })) });
-      this.cambio.emit();
       return true;
     } catch (e) {
       this.avisos.error(this.mensaje(e, 'No se pudo guardar.'));

@@ -1,5 +1,4 @@
 using UnoContact.Crm.Application.Abstracciones;
-using UnoContact.Crm.Application.Catalogos;
 using UnoContact.Crm.Application.Gestion;
 
 namespace UnoContact.Crm.UnitTests;
@@ -15,7 +14,7 @@ public sealed class ServicioRecesosProgramadosTests
     public async Task A_root_nunca_se_le_activa(bool root, bool aplica)
     {
         var repo = new RepositorioFalso();
-        var servicio = new ServicioRecesosProgramados(repo, new CatalogosFalsos(), new UsuarioFalso { Root = root });
+        var servicio = new ServicioRecesosProgramados(repo, new UsuarioFalso { Root = root });
 
         Assert.Equal(aplica, (await servicio.ConsultarEstadoAsync()).Aplica);
         Assert.Equal(aplica, (await servicio.IniciarAsync(5)).Aplica);
@@ -66,9 +65,9 @@ public sealed class ServicioRecesosProgramadosTests
     }
 
     [Fact]
-    public async Task Cada_quien_ve_y_mueve_solo_lo_de_sus_campanas()
+    public async Task Solo_se_ve_y_se_mueve_lo_de_la_campana_en_la_que_esta()
     {
-        var repo = new RepositorioFalso(); // el 1 es de su campaña; el 2, de otra
+        var repo = new RepositorioFalso(); // el 1 es de la campaña en la que está; el 2, de otra
         var servicio = Servicio(repo);
 
         Assert.Equal([1], (await servicio.ConsultarAsync()).Select(p => p.IdProgramado));
@@ -97,7 +96,7 @@ public sealed class ServicioRecesosProgramadosTests
     }
 
     private static ServicioRecesosProgramados Servicio(RepositorioFalso repo) =>
-        new(repo, new CatalogosFalsos(), new UsuarioFalso { Lista = ["configuracion"] });
+        new(repo, new UsuarioFalso { Lista = ["configuracion", "cambiar-cartera"] });
 
     private sealed class RepositorioFalso : IRepositorioRecesosProgramados
     {
@@ -142,17 +141,6 @@ public sealed class ServicioRecesosProgramadosTests
 
         public Task<IReadOnlyList<PersonaEnReceso>> ConsultarPersonasAsync(int idProgramado, CancellationToken cancelacion = default) =>
             Task.FromResult<IReadOnlyList<PersonaEnReceso>>([]);
-    }
-
-    private sealed class CatalogosFalsos : IRepositorioCatalogos
-    {
-        public Task<IReadOnlyList<CarteraDto>> ConsultarCarterasAsync(int? idUsuario, CancellationToken cancelacion = default) =>
-            Task.FromResult<IReadOnlyList<CarteraDto>>([new CarteraDto(1, "LEGAL", 1, "LEGAL", null, null)]);
-
-        public Task<IReadOnlyList<PuestoDto>> ConsultarPuestosAsync(CancellationToken cancelacion = default) => throw new NotSupportedException();
-        public Task<IReadOnlyList<DepartamentoDto>> ConsultarDepartamentosAsync(CancellationToken cancelacion = default) => throw new NotSupportedException();
-        public Task<IReadOnlyList<SexoDto>> ConsultarSexosAsync(CancellationToken cancelacion = default) => throw new NotSupportedException();
-        public Task<IReadOnlyList<TurnoDto>> ConsultarTurnosAsync(CancellationToken cancelacion = default) => throw new NotSupportedException();
     }
 
     private sealed class UsuarioFalso : IUsuarioActual

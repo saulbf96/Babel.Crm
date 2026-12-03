@@ -214,6 +214,7 @@
 }
 
 .saldo {
+  margin-left: auto;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -632,31 +633,9 @@
   border-bottom-color: rgba(0, 48, 135, 0.6);
 }
 
-/* ---------- Sin cuenta ---------- */
-.vacio-inicial {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 6px;
-  padding: 72px 16px;
-  background: #ffffff;
-  border: 1px dashed #cbd5e1;
-  border-radius: 12px;
-}
-
-.vacio-inicial mat-icon {
-  font-size: 44px;
-  width: 44px;
-  height: 44px;
-  color: #94a3b8;
-}
-
-.vacio-inicial h1 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  color: #1f2937;
+/* ---------- Sin cuenta: la bienvenida debajo del buscador ---------- */
+.sin-cuenta {
+  --alto-ocupado: 260px;
 }
 
 @media (max-width: 720px) {

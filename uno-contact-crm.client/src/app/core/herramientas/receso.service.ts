@@ -66,6 +66,15 @@ export class RecesoService {
     }
   }
 
+  /** Al cambiar de campaña: los recesos de la nueva. */
+  async cargarTipos(): Promise<void> {
+    try {
+      this.tipos.set(await this.herramientas.tiposReceso());
+    } catch {
+      /* se quedan los que había */
+    }
+  }
+
   /** Paso 1: el gestor eligió un tipo; se le pide confirmar. */
   pedir(tipo: TipoReceso): void {
     this.porConfirmar.set(tipo);

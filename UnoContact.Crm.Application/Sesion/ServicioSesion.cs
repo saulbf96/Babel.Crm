@@ -13,7 +13,8 @@ public sealed record SesionDto(
     IReadOnlyList<OpcionMenuDto> Menu,
     string? MotivoCambioContrasena = null,
     IReadOnlyList<string>? Permisos = null,
-    bool EsRoot = false);
+    bool EsRoot = false,
+    int MinutosInactividad = 30);
 
 public sealed record OpcionMenuDto(
     string Clave, string Titulo, string Icono, string Ruta, string? Grupo = null);
@@ -45,6 +46,7 @@ public sealed class ServicioSesion(IUsuarioActual usuario) : IServicioSesion
             menu,
             usuario.MotivoCambioContrasena,
             opciones.Select(o => o.Clave).ToList(), // también los especiales (ej. dar permisos a otros)
-            usuario.EsRoot);
+            usuario.EsRoot,
+            usuario.MinutosInactividad);
     }
 }
