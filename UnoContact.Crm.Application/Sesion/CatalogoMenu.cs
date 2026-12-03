@@ -20,19 +20,21 @@ public sealed record OpcionMenu(
 /// </summary>
 public static class CatalogoMenu
 {
+    public const string Calculadora = "herramientas-calculadora";
 
     public static IReadOnlyList<OpcionMenu> Opciones { get; } =
     [
         new("inicio", "Inicio", "home", "/inicio"),
 
         // --- Gestión ---
-        new("gestion-nueva", "Nueva Gestion", "support_agent", "/gestion/nueva", "Gestión"),
+        new("gestion-nueva", "Gestión", "support_agent", "/gestion/nueva", "Gestión"),
         new("gestion-agendar", "Agendar Llamada", "event", "/gestion/agendar-llamada", "Gestión"),
 
         // --- Herramientas ---
         // "Notas" no es una pantalla: es el botón junto al reloj que abre la nota flotante (layout/nota-rapida).
         new("herramientas-notas", "Notas", "sticky_note_2", "", "Herramientas", EsMenu: false),
-        new("herramientas-calculadora", "Calculadora", "calculate", "/herramientas/calculadora", "Herramientas"),
+        // Tampoco es una pantalla (03/12/2026): calculadora flotante junto a Notas y botón Negociar en Nueva gestión.
+        new(Calculadora, "Calculadora y negociaciones", "calculate", "", "Herramientas", EsMenu: false),
         new("herramientas-actualiza", "Actualiza Información", "update", "/herramientas/actualiza-informacion", "Herramientas"),
         new("herramientas-expedientes", "Expedientes", "folder", "/herramientas/expedientes", "Herramientas"),
 

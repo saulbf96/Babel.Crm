@@ -22,20 +22,17 @@ import {
 import { HerramientasService } from '../../core/herramientas/herramientas.service';
 import {
   AgendaResumen,
-  NegociacionResumen,
   SolicitudActualizaDemografico,
   SolicitudAgenda,
-  SolicitudNegociacion,
 } from '../../core/herramientas/herramientas.models';
 
 const TITULOS: Record<string, string> = {
-  calculadora: 'Calculadora / Negociaciones',
   'actualiza-informacion': 'Actualiza Información',
   expedientes: 'Expedientes',
   'agendar-llamada': 'Agendar Llamada',
 };
 
-/** Agendar llamada, Calculadora, Actualiza información y Expedientes. El modo llega desde `data.modo` de la ruta. */
+/** Agendar llamada, Actualiza información y Expedientes. El modo llega desde `data.modo` de la ruta. */
 @Component({
   selector: 'app-herramienta',
   imports: [
@@ -70,14 +67,11 @@ export class Herramienta {
   protected readonly gestiones = signal<GestionResumen[]>([]);
   protected readonly promesas = signal<PromesaResumen[]>([]);
   protected readonly demograficos = signal<DemograficoResumen[]>([]);
-  protected readonly negociaciones = signal<NegociacionResumen[]>([]);
   protected readonly agenda = signal<AgendaResumen[]>([]);
-  protected readonly calculo = signal<{ montoFinal: number; abono: number; total: number } | null>(null);
   protected readonly cargando = signal(true);
   protected readonly guardando = signal(false);
 
   protected agendaForm: SolicitudAgenda = this.nuevaAgenda();
-  protected negociacion: SolicitudNegociacion = this.nuevaNegociacion();
   protected demografico: SolicitudActualizaDemografico = this.nuevoDemografico();
   protected nuevoTelefono = { numero: '', tipo: 'CELULAR', origen: 'Actualiza Información' };
 
@@ -121,7 +115,6 @@ export class Herramienta {
         this.gestion.promesas(id),
         this.gestion.demograficos(id),
       ];
-      if (this.modo() === 'calculadora') promesasBase.push(this.herramientas.negociaciones(id));
       if (this.modo() === 'agendar-llamada') promesasBase.push(this.herramientas.agenda(id));
 
       const resultados = await Promise.all(promesasBase);
@@ -132,13 +125,7 @@ export class Herramienta {
       const demograficos = resultados[4] as DemograficoResumen[];
       this.demograficos.set(demograficos);
 
-      let desplazamiento = 5;
-      if (this.modo() === 'calculadora') {
-        this.negociaciones.set(resultados[desplazamiento++] as NegociacionResumen[]);
-      }
-      if (this.modo() === 'agendar-llamada') {
-        this.agenda.set(resultados[desplazamiento++] as AgendaResumen[]);
-      }
+      if (this.modo() === 'agendar-llamada') this.agenda.set(resultados[5] as AgendaResumen[]);
 
       const d = demograficos[0];
       this.demografico = {
@@ -152,8 +139,6 @@ export class Herramienta {
         email: d?.email ?? '',
       };
       this.agendaForm = this.nuevaAgenda(id, this.telefonos()[0]?.numero ?? '');
-      this.negociacion = this.nuevaNegociacion(id, this.cuenta()?.saldo ?? 0);
-      this.calculo.set(null);
     } catch (e) {
       this.avisos.error(this.mensaje(e, 'No se pudo cargar el detalle de la cuenta.'));
     }
@@ -191,40 +176,6 @@ export class Herramienta {
       `Llamada ${estatus.toLowerCase()}.`,
       async () => {
         this.agenda.set(await this.herramientas.agenda());
-      },
-    );
-  }
-
-  // -------------------------- Calculadora ----------------------------------
-  protected calcular(): void {
-    const original = Number(this.negociacion.montoOriginal) || this.cuenta()?.saldo || 0;
-    const descuento = Number(this.negociacion.porcentajeDescuento) || 0;
-    const pagos = Math.max(1, Number(this.negociacion.numeroPagos) || 1);
-    const montoFinal = Math.round((original * (1 - descuento / 100)) * 100) / 100;
-    const abono = Math.round((montoFinal / pagos) * 100) / 100;
-    this.negociacion.montoOriginal = original;
-    this.negociacion.montoFinal = montoFinal;
-    this.calculo.set({ montoFinal, abono, total: Math.round(abono * pagos * 100) / 100 });
-  }
-
-  protected async guardarNegociacion(): Promise<void> {
-    const simulacion = this.calculo();
-    const id = this.idCuenta();
-    if (!id || !simulacion) {
-      this.avisos.aviso('Simula primero la negociación.');
-      return;
-    }
-    const solicitud: SolicitudNegociacion = {
-      ...this.negociacion,
-      idCuenta: id,
-      montoFinal: simulacion.montoFinal,
-      fechaPrimerPago: this.negociacion.fechaPrimerPago || null,
-    };
-    await this.ejecutar(
-      () => this.herramientas.registrarNegociacion(solicitud),
-      'Negociación guardada.',
-      async () => {
-        this.negociaciones.set(await this.herramientas.negociaciones(id));
       },
     );
   }
@@ -291,20 +242,6 @@ export class Herramienta {
       fechaHora: this.localIso(new Date(Date.now() + 3600000)),
       telefono,
       asunto: '',
-    };
-  }
-
-  private nuevaNegociacion(idCuenta = 0, saldo = 0): SolicitudNegociacion {
-    return {
-      idCuenta,
-      tipoNegociacion: 'DESCUENTO',
-      tipoPago: 'PLAN DE PAGOS',
-      montoOriginal: Math.round(saldo * 100) / 100,
-      porcentajeDescuento: 0,
-      montoFinal: Math.round(saldo * 100) / 100,
-      numeroPagos: 1,
-      fechaPrimerPago: new Date().toISOString().slice(0, 10),
-      comentario: '',
     };
   }
 

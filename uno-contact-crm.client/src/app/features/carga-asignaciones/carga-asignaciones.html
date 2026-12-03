@@ -1,7 +1,7 @@
 <section class="encabezado">
   <h1>Carga de asignaciones</h1>
   <p class="subtitulo">
-    Sube el archivo del día. Antes de guardar verás qué cuentas entran, se actualizan o salen.
+    Sube el archivo del día. Antes de guardar verás cuántos registros se asignan.
   </p>
 </section>
 
@@ -76,30 +76,12 @@
     </div>
     <p class="tarjeta-detalle">
       {{ p.nombreArchivo }} · {{ p.cartera }} · layout v{{ p.versionLayout }} ·
-      {{ p.totalRegistros | number }} filas en el archivo · subido por {{ p.usuario }} el {{ p.fechaInicio | date: 'dd/MM/yyyy HH:mm' }}
+      subido por {{ p.usuario }} el {{ p.fechaInicio | date: 'dd/MM/yyyy HH:mm' }}
     </p>
 
-    <div class="cifras">
-      <div class="cifra">
-        <span class="valor">{{ p.nuevas | number }}</span>
-        <span class="etiqueta">Nuevas</span>
-      </div>
-      <div class="cifra">
-        <span class="valor">{{ p.actualizadas | number }}</span>
-        <span class="etiqueta">Se actualizan</span>
-      </div>
-      <div class="cifra">
-        <span class="valor">{{ p.reactivadas | number }}</span>
-        <span class="etiqueta">Regresan</span>
-      </div>
-      <div class="cifra" [class.alerta]="p.salidaMasiva">
-        <span class="valor">{{ p.salen | number }}</span>
-        <span class="etiqueta">Dejan de verse ({{ porcentajeSalen(p) }} %)</span>
-      </div>
-      <div class="cifra tenue">
-        <span class="valor">{{ p.activasAntes | number }}</span>
-        <span class="etiqueta">Activas hoy</span>
-      </div>
+    <div class="cambio">
+      <div><span class="etiqueta">Se subieron</span><span class="valor">{{ p.totalRegistros | number }}</span></div>
+      <div><span class="etiqueta">Total de registros asignados</span><span class="valor asignados">{{ asignados(p) | number }}</span></div>
     </div>
 
     @if (problemas() > 0) {
@@ -121,7 +103,7 @@
       <div class="nota alerta">
         <mat-icon>warning</mat-icon>
         <span>
-          Dejarían de verse <strong>{{ p.salen | number }}</strong> de {{ p.activasAntes | number }} cuentas
+          Faltan en el archivo <strong>{{ p.salen | number }}</strong> de las {{ p.activasAntes | number }} cuentas de la campaña
           ({{ porcentajeSalen(p) }} %). Revisa que sea el archivo correcto de <strong>{{ p.cartera }}</strong>.
         </span>
         <mat-checkbox [checked]="confirmoMasiva()" (change)="confirmoMasiva.set($event.checked)">
@@ -159,8 +141,8 @@
       {{ r.nombreArchivo }} · {{ r.cartera }} · {{ r.fechaAplicacion | date: 'dd/MM/yyyy HH:mm' }} · {{ r.usuarioAplica }}
     </p>
     <p class="resumen">
-      <strong>{{ r.nuevas | number }}</strong> nuevas · <strong>{{ r.actualizadas | number }}</strong> actualizadas ·
-      <strong>{{ r.reactivadas | number }}</strong> regresan · <strong>{{ r.salen | number }}</strong> dejan de verse.
+      Se subieron <strong>{{ r.totalRegistros | number }}</strong> · Total de registros asignados
+      <strong>{{ asignados(r) | number }}</strong>
     </p>
   </section>
 }
@@ -218,24 +200,14 @@
         </td>
       </ng-container>
 
-      <ng-container matColumnDef="nuevas">
-        <th mat-header-cell *matHeaderCellDef class="numero">Nuevas</th>
-        <td mat-cell *matCellDef="let c" class="numero">{{ c.estatus === 'APLICADA' ? (c.nuevas | number) : '—' }}</td>
+      <ng-container matColumnDef="subieron">
+        <th mat-header-cell *matHeaderCellDef class="numero">Se subieron</th>
+        <td mat-cell *matCellDef="let c" class="numero">{{ c.estatus === 'APLICADA' ? (c.totalRegistros | number) : '—' }}</td>
       </ng-container>
 
-      <ng-container matColumnDef="actualizadas">
-        <th mat-header-cell *matHeaderCellDef class="numero">Actualizadas</th>
-        <td mat-cell *matCellDef="let c" class="numero">{{ c.estatus === 'APLICADA' ? (c.actualizadas | number) : '—' }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="reactivadas">
-        <th mat-header-cell *matHeaderCellDef class="numero">Regresan</th>
-        <td mat-cell *matCellDef="let c" class="numero">{{ c.estatus === 'APLICADA' ? (c.reactivadas | number) : '—' }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="salen">
-        <th mat-header-cell *matHeaderCellDef class="numero">Dejan de verse</th>
-        <td mat-cell *matCellDef="let c" class="numero">{{ c.estatus === 'APLICADA' ? (c.salen | number) : '—' }}</td>
+      <ng-container matColumnDef="asignados">
+        <th mat-header-cell *matHeaderCellDef class="numero">Total asignados</th>
+        <td mat-cell *matCellDef="let c" class="numero">{{ c.estatus === 'APLICADA' ? (asignados(c) | number) : '—' }}</td>
       </ng-container>
 
       <ng-container matColumnDef="usuario">

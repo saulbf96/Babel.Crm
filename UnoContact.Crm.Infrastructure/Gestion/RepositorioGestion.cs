@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json;
 using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Gestion;
 
@@ -234,7 +235,7 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
             cancelacion);
 
     public async Task<ResultadoOperacion> RegistrarPromesaAsync(
-        SolicitudPromesa solicitud, byte idCartera, string usuario,
+        SolicitudPromesa solicitud, byte idCartera, int idEmpleado, string usuario,
         CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
@@ -250,6 +251,7 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 new ParametroSp("RazonMora", solicitud.RazonMora, DbType.AnsiString, 100),
                 new ParametroSp("Notas", solicitud.Notas, DbType.String, -1),
                 new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
+                .. ParametrosNegociacion(solicitud.Negociacion, idEmpleado),
             ],
             MapearResultado,
             cancelacion);
@@ -323,6 +325,15 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
             cancelacion);
         return filas.Count > 0 ? filas[0] : new ProductividadDia(0, 0, 0, 0, 0, 0);
     }
+
+    private static ParametroSp[] ParametrosNegociacion(SolicitudNegociacion? n, int idEmpleado) => n is null ? [] :
+    [
+        new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32),
+        new ParametroSp("SaldoNegociado", n.Saldo, DbType.Decimal),
+        new ParametroSp("PorcentajeDescuento", n.PorcentajeDescuento, DbType.Decimal),
+        new ParametroSp("Frecuencia", n.Frecuencia, DbType.AnsiString, 50),
+        new ParametroSp("Pagos", JsonSerializer.Serialize(n.Pagos, JsonSerializerOptions.Web), DbType.String, -1),
+    ];
 
     private static ParametroSp[] ParametrosCuenta(byte idCartera, long idCuenta) =>
     [

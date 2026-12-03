@@ -41,7 +41,10 @@ public sealed record SolicitudAgenda(
     [StringLength(30)] string? Telefono,
     [StringLength(200)] string? Asunto);
 
-/// <summary>Simulador de descuentos y planes de pago (FRM_NEGOCIACIONES / "Calculadora").</summary>
+/// <summary>Un pago del calendario de la negociación. Numero 0 = pago inicial.</summary>
+public sealed record PagoNegociacion(int Numero, DateOnly Fecha, decimal Monto);
+
+/// <summary>Negociación guardada de la cuenta. Las de BABEL no traen calendario de pagos.</summary>
 public sealed record NegociacionResumen(
     long IdNegociacion,
     string? TipoNegociacion,
@@ -53,18 +56,18 @@ public sealed record NegociacionResumen(
     DateOnly? FechaPrimerPago,
     string? Comentario,
     DateTime FechaRegistro,
-    string? Empleado);
+    string? Empleado,
+    IReadOnlyList<PagoNegociacion> Pagos);
 
+/// <summary>
+/// Negociación que acompaña a la promesa (la promesa ES el primer pago). El descuento lo pone el gestor, sin tope.
+/// Saldo: manda el de la cuenta; este solo cuenta si la cuenta no trae saldo.
+/// </summary>
 public sealed record SolicitudNegociacion(
-    long IdCuenta,
-    [StringLength(50)] string? TipoNegociacion,
-    [StringLength(50)] string? TipoPago,
-    [Range(0.01, double.MaxValue)] decimal MontoOriginal,
-    [Range(0, 100)] decimal PorcentajeDescuento,
-    [Range(0.01, double.MaxValue)] decimal MontoFinal,
-    [Range(1, 360)] int NumeroPagos,
-    DateOnly? FechaPrimerPago,
-    [StringLength(4000)] string? Comentario);
+    decimal Saldo,
+    decimal PorcentajeDescuento,
+    [StringLength(50)] string? Frecuencia,
+    IReadOnlyList<PagoNegociacion> Pagos);
 
 public sealed record SolicitudActualizaDemografico(
     long IdCuenta,
@@ -90,7 +93,6 @@ public interface IRepositorioHerramientas
     Task<ResultadoOperacion> CambiarEstatusAgendaAsync(long idAgenda, byte idCartera, string estatus, CancellationToken cancelacion = default);
 
     Task<IReadOnlyList<NegociacionResumen>> ConsultarNegociacionesAsync(byte idCartera, long idCuenta, CancellationToken cancelacion = default);
-    Task<ResultadoOperacion> RegistrarNegociacionAsync(SolicitudNegociacion solicitud, byte idCartera, int idEmpleado, CancellationToken cancelacion = default);
 
     Task<ResultadoOperacion> ActualizarDemograficoAsync(
         SolicitudActualizaDemografico solicitud, byte idCartera, string usuario, CancellationToken cancelacion = default);
@@ -110,7 +112,6 @@ public interface IServicioHerramientas
     Task<ResultadoOperacion> CambiarEstatusAgendaAsync(long idAgenda, string estatus, CancellationToken cancelacion = default);
 
     Task<IReadOnlyList<NegociacionResumen>> ConsultarNegociacionesAsync(long idCuenta, CancellationToken cancelacion = default);
-    Task<ResultadoOperacion> RegistrarNegociacionAsync(SolicitudNegociacion solicitud, CancellationToken cancelacion = default);
 
     Task<ResultadoOperacion> ActualizarDemograficoAsync(
         SolicitudActualizaDemografico solicitud, CancellationToken cancelacion = default);

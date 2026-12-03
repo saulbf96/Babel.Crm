@@ -97,7 +97,7 @@ main.contenido table.tabla {
   border-radius: 8px;
   border-collapse: separate;
   border-spacing: 0;
-  overflow: hidden;
+  overflow: clip; /* no hidden: anularía la columna fija de botones */
   background-color: #ffffff;
 }
 
@@ -105,4 +105,27 @@ main.contenido table.mat-mdc-table .mat-mdc-header-row,
 main.contenido table.mat-mdc-table .mat-mdc-header-cell,
 main.contenido table.tabla thead th {
   background-color: #f6f8fb;
+}
+
+/* Tablas anchas (03/12/2026): con el menú abierto los botones del final no se cortan.
+   Si la tabla no cabe, se desliza y la columna de botones se queda a la vista. */
+main.contenido table.mat-mdc-table .mat-mdc-header-cell,
+main.contenido table.mat-mdc-table .mat-mdc-cell {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+main.contenido table.mat-mdc-table .mat-column-acciones {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  white-space: nowrap;
+}
+
+main.contenido table.mat-mdc-table td.mat-column-acciones {
+  background: #ffffff;
+}
+
+main.contenido table.mat-mdc-table .mat-column-fechaIngreso {
+  white-space: nowrap;
 }

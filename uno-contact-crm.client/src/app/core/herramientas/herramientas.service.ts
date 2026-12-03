@@ -11,7 +11,6 @@ import {
   ResultadoOperacion,
   SolicitudActualizaDemografico,
   SolicitudAgenda,
-  SolicitudNegociacion,
   TipoReceso,
 } from './herramientas.models';
 import { EN_SEGUNDO_PLANO } from '../http/segundo-plano';
@@ -79,15 +78,6 @@ export class HerramientasService {
   negociaciones(idCuenta: number): Promise<NegociacionResumen[]> {
     return firstValueFrom(
       this.http.get<NegociacionResumen[]>(`/api/herramientas/negociaciones/${idCuenta}`),
-    );
-  }
-
-  registrarNegociacion(solicitud: SolicitudNegociacion): Promise<ResultadoOperacion> {
-    return firstValueFrom(
-      this.http.post<ResultadoOperacion>(
-        `/api/herramientas/negociaciones/${solicitud.idCuenta}`,
-        solicitud,
-      ),
     );
   }
 

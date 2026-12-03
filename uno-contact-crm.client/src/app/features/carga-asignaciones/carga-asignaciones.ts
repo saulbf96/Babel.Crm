@@ -137,7 +137,7 @@ export class CargaAsignaciones {
 
   protected readonly pag = new Paginacion(this.cargasFiltradas);
   protected readonly tamanos = TAMANOS_PAGINA;
-  protected readonly columnas = ['num', 'fecha', 'archivo', 'estatus', 'nuevas', 'actualizadas', 'reactivadas', 'salen', 'usuario'];
+  protected readonly columnas = ['num', 'fecha', 'archivo', 'estatus', 'subieron', 'asignados', 'usuario'];
 
   constructor() {
     this.seguimiento.pantallaAbierta = true;
@@ -303,6 +303,11 @@ export class CargaAsignaciones {
     const enCurso = this.carga();
     if (enCurso?.idCarga === c.idCarga && enCurso.enProceso) return { texto: 'En proceso', clase: 'chip aviso' };
     return ESTATUS[c.estatus] ?? { texto: c.estatus, clase: 'chip no' };
+  }
+
+  /** Cuentas válidas del archivo: las que se ven en la campaña al confirmar. */
+  protected asignados(c: { nuevas: number; actualizadas: number; reactivadas: number }): number {
+    return c.nuevas + c.actualizadas + c.reactivadas;
   }
 
   protected porcentajeSalen(p: ResumenCarga): number {

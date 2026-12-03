@@ -48,6 +48,8 @@ export interface DatosComentario {
   fecha: string; // yyyy-MM-dd
   lugar: string;
   razonMora: string;
+  /** Plan de la negociación en una línea (textoPlan). */
+  negociacion?: string;
 }
 
 const TEXTO_CONTACTO: Record<Contacto, string> = {
@@ -65,6 +67,7 @@ export function comentarioAutomatico(d: DatosComentario): string {
   if (d.fecha) partes.push(`EL ${fechaCorta(d.fecha)}`);
   if (d.lugar) partes.push(`EN ${d.lugar.toUpperCase()}`);
   let texto = partes.join(' ') + '.';
+  if (d.negociacion) texto += ` NEGOCIACIÓN: ${d.negociacion.toUpperCase()}.`;
   if (d.razonMora) texto += ` RAZÓN DE MORA: ${d.razonMora.toUpperCase()}.`;
   return texto;
 }

@@ -72,23 +72,6 @@ public sealed class ServicioHerramientas(
         return repositorio.ConsultarNegociacionesAsync(Cartera(), idCuenta, cancelacion);
     }
 
-    public Task<ResultadoOperacion> RegistrarNegociacionAsync(SolicitudNegociacion solicitud, CancellationToken cancelacion = default)
-    {
-        ValidarCuenta(solicitud.IdCuenta);
-        if (solicitud.MontoFinal <= 0)
-            throw new ArgumentException("El monto final debe ser mayor a cero.", nameof(solicitud));
-        if (solicitud.PorcentajeDescuento is < 0 or > 100)
-            throw new ArgumentException("El descuento debe estar entre 0 y 100.", nameof(solicitud));
-
-        var normalizada = solicitud with
-        {
-            TipoNegociacion = Normalizar(solicitud.TipoNegociacion) ?? "DESCUENTO",
-            TipoPago = Normalizar(solicitud.TipoPago) ?? "PLAN DE PAGOS",
-            Comentario = Normalizar(solicitud.Comentario),
-        };
-        return repositorio.RegistrarNegociacionAsync(normalizada, Cartera(), Empleado(), cancelacion);
-    }
-
     public Task<ResultadoOperacion> ActualizarDemograficoAsync(
         SolicitudActualizaDemografico solicitud, CancellationToken cancelacion = default)
     {

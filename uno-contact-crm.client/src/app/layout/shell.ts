@@ -15,6 +15,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { SesionService } from '../core/sesion/sesion.service';
 import { RecesoService } from '../core/herramientas/receso.service';
 import { RecesoProgramadoService } from '../core/herramientas/receso-programado.service';
+import { Calculadora } from './calculadora';
 import { NotaRapida } from './nota-rapida';
 import { SeguimientoCargasService } from '../core/cargas/seguimiento-cargas.service';
 
@@ -31,6 +32,7 @@ import { SeguimientoCargasService } from '../core/cargas/seguimiento-cargas.serv
     MatTooltipModule,
     RouterLink,
     RouterOutlet,
+    Calculadora,
     NotaRapida,
   ],
   templateUrl: './shell.html',
@@ -133,6 +135,8 @@ export class Shell {
 
   /** Nota flotante (botón Notas junto al reloj): vive aquí, fuera de las rutas. */
   protected readonly nota = viewChild(NotaRapida);
+  /** Calculadora flotante (botón junto a Notas). */
+  protected readonly calculadora = viewChild(Calculadora);
 
   protected async salir(): Promise<void> {
     // Cerrar sesión NO termina el receso: sigue contando en el servidor y al volver a entrar

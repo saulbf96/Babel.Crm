@@ -32,7 +32,6 @@ export const erroresInterceptor: HttpInterceptorFn = (req, next) => {
         const esAcceso = req.url.startsWith('/api/acceso') || req.url === '/api/sesion';
         if (error.status === 401 && !esAcceso) {
           sesion.limpiar();
-          avisos.aviso('Tu sesión terminó. Vuelve a iniciar sesión.', 6000, 'Sesión terminada');
           void router.navigateByUrl('/acceso');
         } else if (!esAcceso && error.status !== 400 && !req.context.get(EN_SEGUNDO_PLANO)) {
           // 400 = regla de negocio con mensaje propio (title): cada pantalla lo muestra en su ventana;

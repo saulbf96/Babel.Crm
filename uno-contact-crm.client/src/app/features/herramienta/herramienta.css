@@ -105,7 +105,6 @@ tbody tr.activo {
 }
 
 .seleccionada,
-.resultado,
 .receso,
 .llamada {
   display: flex;
@@ -114,10 +113,6 @@ tbody tr.activo {
   background: #f1f8e9;
   padding: 0.6rem 0.8rem;
   border-radius: 8px;
-}
-
-.resultado p {
-  margin: 0.15rem 0;
 }
 
 .teclado {

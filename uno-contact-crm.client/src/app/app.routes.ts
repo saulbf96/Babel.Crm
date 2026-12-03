@@ -30,7 +30,7 @@ export const routes: Routes = [
         canMatch: [permisoGuard('gestion-nueva')],
         loadComponent: () =>
           import('./features/gestion/gestion').then((m) => m.Gestion),
-        title: 'Nueva Gestion · UNO Contact',
+        title: 'Gestión · UNO Contact',
       },
       {
         path: 'gestion/agendar-llamada',
@@ -41,13 +41,6 @@ export const routes: Routes = [
       },
 
       // --- Herramientas ---
-      {
-        path: 'herramientas/calculadora',
-        canMatch: [permisoGuard('herramientas-calculadora')],
-        loadComponent: () => import('./features/herramienta/herramienta').then((m) => m.Herramienta),
-        data: { modo: 'calculadora' },
-        title: 'Calculadora · UNO Contact',
-      },
       {
         path: 'herramientas/actualiza-informacion',
         canMatch: [permisoGuard('herramientas-actualiza')],

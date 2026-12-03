@@ -176,7 +176,8 @@ public sealed record SolicitudPromesa(
     [StringLength(100)] string? LugarPago,
     [StringLength(100)] string? FuenteIngreso,
     [StringLength(100)] string? RazonMora,
-    [StringLength(4000)] string? Notas);
+    [StringLength(4000)] string? Notas,
+    SolicitudNegociacion? Negociacion = null);
 
 public sealed record ResultadoOperacion(long Id, string Mensaje);
 
@@ -218,7 +219,7 @@ public interface IRepositorioGestion
         byte idCartera, long idCuenta, CancellationToken cancelacion = default);
 
     Task<ResultadoOperacion> RegistrarPromesaAsync(
-        SolicitudPromesa solicitud, byte idCartera, string usuario,
+        SolicitudPromesa solicitud, byte idCartera, int idEmpleado, string usuario,
         CancellationToken cancelacion = default);
 
     Task<IReadOnlyList<DemograficoResumen>> ConsultarDemograficosAsync(

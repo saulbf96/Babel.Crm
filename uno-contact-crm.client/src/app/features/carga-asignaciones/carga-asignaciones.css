@@ -153,43 +153,36 @@ h1 {
   font-size: 13px;
 }
 
-.cifras {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.cifra {
+.cambio {
   display: flex;
-  flex-direction: column;
-  padding: 12px 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 48px;
+  margin-bottom: 12px;
+  padding: 14px 16px;
   border-radius: 8px;
   background: #f1f5f9;
 }
 
-.cifra .valor {
-  font-size: 24px;
-  font-weight: 700;
-  color: #003087;
-  font-variant-numeric: tabular-nums;
+.cambio > div {
+  display: flex;
+  flex-direction: column;
 }
 
-.cifra .etiqueta {
+.cambio .etiqueta {
   font-size: 13px;
   color: #475569;
 }
 
-.cifra.tenue .valor {
-  color: #64748b;
+.cambio .valor {
+  font-size: 26px;
+  font-weight: 700;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
 }
 
-.cifra.alerta {
-  background: #fce4e6;
-}
-
-.cifra.alerta .valor {
-  color: #c20412;
+.cambio .valor.asignados {
+  color: #003087;
 }
 
 .nota {

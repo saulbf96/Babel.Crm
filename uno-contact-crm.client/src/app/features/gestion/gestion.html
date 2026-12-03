@@ -83,47 +83,68 @@
   }
 
   @if (cuenta(); as c) {
-    <div class="cuerpo">
-      <!-- ============ Izquierda: cuenta y teléfonos ============ -->
-      <div class="columna">
-        <section class="tarjeta" aria-label="Datos de la cuenta">
-          <div class="cuenta-encabezado">
-            <div>
-              <span class="etiqueta-mayus">Cuenta {{ c.numeroCuenta }}</span>
-              <h1>{{ c.nombreCliente || 'Sin nombre' }}</h1>
-            </div>
-            <div class="saldo">
-              <span class="tenue">Saldo total</span>
-              <strong>{{ c.saldo !== null ? dinero(c.saldo) : '—' }}</strong>
-            </div>
-          </div>
-          <div class="chips">
-            <span class="chip destacado">Status cuenta: {{ c.situacionCuenta || 'Sin status' }}</span>
-            <span class="chip">Razón de mora: {{ c.razonMora || 'Sin dato' }}</span>
-            @if (promesaActiva(); as pa) {
-              <span class="chip promesa-activa">Promesa activa: {{ dinero(pa.monto) }} para el {{ fechaCorta(pa.fechaPromesa) }}</span>
-            }
-            @if (ultimaGestion(); as u) {
-              <span class="chip">Última gestión: {{ fechaCorta(u.fechaInicio) }} · {{ nombreBonito(u.tipoGestion) }}</span>
-            } @else {
-              <span class="chip">Sin gestiones</span>
-            }
-          </div>
-          @if (datosCampana().length) {
-            <div class="datos-campana">
-              <span class="etiqueta-mayus">Datos de la campaña</span>
-              <div class="rejilla">
-                @for (d of datosCampana(); track d.orden) {
-                  <div class="dato">
-                    <span class="tenue">{{ d.etiqueta }}</span>
-                    <span class="valor" [class.vacio]="!d.valor">{{ valorDato(d.valor, d.tipoDato) }}</span>
-                  </div>
-                }
-              </div>
-            </div>
+    <!-- ============ Cuenta: a todo lo ancho ============ -->
+    <section class="tarjeta" aria-label="Datos de la cuenta">
+      <div class="cuenta-encabezado">
+        <div>
+          <span class="etiqueta-mayus">Cuenta {{ c.numeroCuenta }}</span>
+          <h1>{{ c.nombreCliente || 'Sin nombre' }}</h1>
+        </div>
+        <div class="saldo">
+          <span class="tenue">Saldo total</span>
+          <strong>{{ c.saldo !== null ? dinero(c.saldo) : '—' }}</strong>
+          @if (puedeNegociar()) {
+            <button mat-stroked-button type="button" class="boton-negociar" (click)="negociar()" [disabled]="guardando()">
+              <mat-icon>handshake</mat-icon> Negociar
+            </button>
           }
-        </section>
+        </div>
+      </div>
+      <div class="chips">
+        <span class="chip destacado">Status cuenta: {{ c.situacionCuenta || 'Sin status' }}</span>
+        <span class="chip">Razón de mora: {{ c.razonMora || 'Sin dato' }}</span>
+        @if (promesaActiva(); as pa) {
+          <span class="chip promesa-activa">Promesa activa: {{ dinero(pa.monto) }} para el {{ fechaCorta(pa.fechaPromesa) }}</span>
+        }
+        @if (ultimaGestion(); as u) {
+          <span class="chip">Última gestión: {{ fechaCorta(u.fechaInicio) }} · {{ nombreBonito(u.tipoGestion) }}</span>
+        } @else {
+          <span class="chip">Sin gestiones</span>
+        }
+      </div>
+      @if (datosCampana().length) {
+        <div class="datos-campana">
+          <div class="titulo-seccion">
+            <span class="etiqueta-mayus">Datos de la campaña</span>
+            @if (muchosDatos()) {
+              <button mat-button type="button" [attr.aria-expanded]="verTodosDatos()" (click)="verTodosDatos.set(!verTodosDatos())">
+                {{ verTodosDatos() ? 'Ver menos' : 'Ver todos (' + datosCampana().length + ')' }}
+              </button>
+            }
+          </div>
+          <div
+            class="rejilla"
+            [class.recortada]="muchosDatos() && !verTodosDatos()"
+            [attr.tabindex]="muchosDatos() && !verTodosDatos() ? 0 : null"
+            role="group"
+            aria-label="Datos de la campaña"
+          >
+            @for (d of datosVisibles(); track d.orden) {
+              <div class="dato">
+                <span class="tenue">{{ d.etiqueta }}</span>
+                <span class="valor" [class.vacio]="!d.valor">{{ valorDato(d.valor, d.tipoDato) }}</span>
+              </div>
+            } @empty {
+              <span class="tenue">La cuenta no trae estos datos.</span>
+            }
+          </div>
+        </div>
+      }
+    </section>
 
+    <div class="cuerpo">
+      <!-- ============ Izquierda: teléfonos ============ -->
+      <div class="columna">
         <section class="tarjeta" aria-label="Teléfonos">
           <div class="titulo-seccion">
             <h2>Teléfonos</h2>
@@ -240,12 +261,19 @@
         } @else if (esPromesa()) {
           <div class="promesa">
             <span class="paso">Promesa de pago</span>
+            @if (negociacion(); as n) {
+              <div class="negociacion">
+                <span><strong>Negociación.</strong> {{ textoPlan(n) }}. La promesa es el primer pago.</span>
+                <button mat-button type="button" (click)="negociar()">Cambiar</button>
+                <button mat-button type="button" (click)="quitarNegociacion()">Quitar</button>
+              </div>
+            }
             <div class="rejilla-2">
               <label class="campo">Monto
-                <input type="number" min="0.5" step="0.01" placeholder="$0.00" [ngModel]="monto()" (ngModelChange)="monto.set($event)" />
+                <input type="number" min="0.5" step="0.01" placeholder="$0.00" [readonly]="!!negociacion()" [ngModel]="monto()" (ngModelChange)="monto.set($event)" />
               </label>
               <label class="campo">Fecha de pago
-                <input type="date" [min]="hoy" [max]="maxPromesa()" [ngModel]="fechaPromesa()" (ngModelChange)="fechaPromesa.set($event)" />
+                <input type="date" [min]="hoy" [max]="maxPromesa()" [readonly]="!!negociacion()" [ngModel]="fechaPromesa()" (ngModelChange)="fechaPromesa.set($event)" />
               </label>
               <label class="campo">Dónde va a pagar
                 <select [ngModel]="lugar()" (ngModelChange)="lugar.set($event)">
@@ -324,6 +352,7 @@
       <div class="pestanas" role="tablist">
         <button type="button" role="tab" [class.activa]="pestana() === 'gestiones'" [attr.aria-selected]="pestana() === 'gestiones'" (click)="pestana.set('gestiones')">Gestiones ({{ gestiones().length }})</button>
         <button type="button" role="tab" [class.activa]="pestana() === 'promesas'" [attr.aria-selected]="pestana() === 'promesas'" (click)="pestana.set('promesas')">Promesas ({{ promesas().length }})</button>
+        <button type="button" role="tab" [class.activa]="pestana() === 'negociaciones'" [attr.aria-selected]="pestana() === 'negociaciones'" (click)="pestana.set('negociaciones')">Negociaciones ({{ negociaciones().length }})</button>
         <button type="button" role="tab" [class.activa]="pestana() === 'agenda'" [attr.aria-selected]="pestana() === 'agenda'" (click)="pestana.set('agenda')">Próximas llamadas ({{ agenda().length }})</button>
         <button type="button" role="tab" [class.activa]="pestana() === 'domicilios'" [attr.aria-selected]="pestana() === 'domicilios'" (click)="pestana.set('domicilios')">Domicilios y correo</button>
         <button type="button" role="tab" [class.activa]="pestana() === 'notas'" [attr.aria-selected]="pestana() === 'notas'" (click)="pestana.set('notas')">Notas ({{ notas().length }})</button>
@@ -363,6 +392,31 @@
                   </tr>
                 } @empty {
                   <tr><td colspan="5" class="tenue">Sin promesas.</td></tr>
+                }
+              </tbody>
+            </table>
+          }
+          @case ('negociaciones') {
+            <table class="tabla">
+              <thead><tr><th>Fecha</th><th class="num">Debía</th><th class="num">Descuento</th><th class="num">Paga</th><th>Pagos</th><th>Gestor</th></tr></thead>
+              <tbody>
+                @for (n of negociaciones(); track n.idNegociacion) {
+                  <tr>
+                    <td class="nowrap">{{ fechaCorta(n.fechaRegistro) }}</td>
+                    <td class="num">{{ dinero(n.montoOriginal) }}</td>
+                    <td class="num">{{ n.porcentajeDescuento }} %</td>
+                    <td class="num">{{ dinero(n.montoFinal) }}</td>
+                    <td>
+                      @for (p of n.pagos; track p.numero) {
+                        <div class="nowrap">{{ p.numero === 0 ? 'Inicial' : p.numero }}: {{ fechaCorta(p.fecha) }} · {{ dinero(p.monto) }}</div>
+                      } @empty {
+                        {{ n.numeroPagos }}
+                      }
+                    </td>
+                    <td>{{ n.empleado || '—' }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="6" class="tenue">Sin negociaciones.</td></tr>
                 }
               </tbody>
             </table>

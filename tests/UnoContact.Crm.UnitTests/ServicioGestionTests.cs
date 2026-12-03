@@ -137,6 +137,52 @@ public sealed class ServicioGestionTests
         public int IdCartera { get; } = idCartera;
         public string Cartera => "BANCO_AZTECA";
         public IReadOnlyCollection<string> Perfiles => ["Gestor"];
+        public IReadOnlyCollection<string> Permisos { get; init; } = ["herramientas-calculadora"];
+    }
+
+    // ---------- Negociación (03/12/2026): la promesa es su primer pago ----------
+    private static readonly DateOnly Hoy = DateOnly.FromDateTime(DateTime.Today);
+
+    private static SolicitudPromesa ConNegociacion(
+        decimal descuento = 20, string frecuencia = "MENSUAL", decimal monto = 40, int diasSegundo = 30, decimal segundo = 40) =>
+        new(10, 1, monto, Hoy, null, null, "DESEMPLEO", null, new SolicitudNegociacion(
+            100, descuento, frecuencia, [new(1, Hoy, 40), new(2, Hoy.AddDays(diasSegundo), segundo)]));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(20)]
+    [InlineData(99.99)] // sin tope
+    public async Task Negociacion_acepta_el_descuento_que_ponga_el_gestor(double descuento)
+    {
+        var repositorio = new RepositorioFalso();
+        await new ServicioGestion(repositorio, Usuario(42, 5)).RegistrarPromesaAsync(ConNegociacion((decimal)descuento));
+        Assert.True(repositorio.PromesaRegistrada);
+    }
+
+    [Fact]
+    public async Task Negociacion_rechaza_lo_imposible()
+    {
+        var repositorio = new RepositorioFalso();
+        var servicio = new ServicioGestion(repositorio, Usuario(42, 5));
+        foreach (var mala in new[]
+        {
+            ConNegociacion(descuento: 100), ConNegociacion(descuento: -1), ConNegociacion(frecuencia: "DIARIO"),
+            ConNegociacion(monto: 30), ConNegociacion(diasSegundo: 0), ConNegociacion(segundo: 0),
+            ConNegociacion() with { Negociacion = new SolicitudNegociacion(100, 20, "MENSUAL", []) },
+            ConNegociacion() with { Negociacion = ConNegociacion().Negociacion! with { Saldo = 0 } },
+        })
+            await Assert.ThrowsAsync<ArgumentException>(() => servicio.RegistrarPromesaAsync(mala));
+        Assert.False(repositorio.PromesaRegistrada);
+    }
+
+    [Fact]
+    public async Task Negociar_pide_el_permiso_pero_la_promesa_sola_no()
+    {
+        var repositorio = new RepositorioFalso();
+        var servicio = new ServicioGestion(repositorio, new UsuarioFalso(42, 5) { Permisos = ["gestion-nueva"] });
+        await Assert.ThrowsAsync<ArgumentException>(() => servicio.RegistrarPromesaAsync(ConNegociacion()));
+        await servicio.RegistrarPromesaAsync(ConNegociacion() with { Negociacion = null });
+        Assert.True(repositorio.PromesaRegistrada);
     }
 
     [Fact]
@@ -251,7 +297,7 @@ public sealed class ServicioGestionTests
             Task.FromResult<IReadOnlyList<PromesaResumen>>([]);
 
         public Task<ResultadoOperacion> RegistrarPromesaAsync(
-            SolicitudPromesa solicitud, byte idCartera, string usuario,
+            SolicitudPromesa solicitud, byte idCartera, int idEmpleado, string usuario,
             CancellationToken cancelacion = default)
         {
             PromesaRegistrada = true;

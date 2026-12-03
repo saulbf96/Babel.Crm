@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { of } from 'rxjs';
 import { GestionService } from '../../core/gestion/gestion.service';
 import { HerramientasService } from '../../core/herramientas/herramientas.service';
 import { RecesoService } from '../../core/herramientas/receso.service';
@@ -53,9 +55,9 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: GestionService, useValue: servicio },
-        { provide: HerramientasService, useValue: { agenda: lista(), notas: lista() } },
+        { provide: HerramientasService, useValue: { agenda: lista(), notas: lista(), negociaciones: lista() } },
         { provide: RecesoService, useValue: { activo: signal(null), tipos: signal([]), ocupado: signal(false) } },
-        { provide: SesionService, useValue: { sesion: signal({ cartera: 'PRUEBA' }) } },
+        { provide: SesionService, useValue: { sesion: signal({ cartera: 'PRUEBA' }), tienePermiso: () => true } },
         { provide: AvisosService, useValue: avisos },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ id: '1' }) } } },
       ],
@@ -132,5 +134,78 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
     await avanzar(15_000);
     expect(franja()?.textContent).toContain('ANA a las 10:05');
     expect(avisos['error']).not.toHaveBeenCalled();
+  });
+
+  describe('Negociar', () => {
+    const promesa = { idTipoGestion: 2, nombre: 'PROMESA DE PAGO', contacto: 'TITULAR', orden: 1, accion: 'PROMESA' };
+    const otro = { idTipoGestion: 6, nombre: 'SIN ACUERDO', contacto: 'TITULAR', orden: 2, accion: 'COMENTARIO' };
+    const plan = {
+      saldo: 100,
+      descuento: 20,
+      final: 80,
+      frecuencia: 'SEMANAL',
+      pagos: [
+        { numero: 1, fecha: hoy, monto: 40 },
+        { numero: 2, fecha: '2099-01-01', monto: 40 },
+      ],
+    };
+    interface Pantalla {
+      negociar(): void;
+      guardar(): Promise<void>;
+      elegirResultado(t: unknown): void;
+      idTelefono: ReturnType<typeof signal<number | null>>;
+      razonMora: ReturnType<typeof signal<string>>;
+      comentario(): string;
+      monto(): number | null;
+      negociacion(): unknown;
+      error(): string;
+    }
+
+    async function conPlan(): Promise<Pantalla> {
+      servicio['tipos'].mockResolvedValue([promesa, otro]);
+      servicio['telefonos'].mockResolvedValue([{ idTelefono: 7, numero: '5512345678' }]);
+      servicio['registrarGestion'] = vi.fn().mockResolvedValue({ id: 55, mensaje: '' });
+      servicio['registrarPromesa'] = vi.fn().mockResolvedValue({ id: 9, mensaje: '' });
+      await abrirCuenta();
+      vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of(plan) } as never);
+      const p = fixture.componentInstance as unknown as Pantalla;
+      p.idTelefono.set(7);
+      p.razonMora.set('DESEMPLEO');
+      p.negociar();
+      await avanzar(0);
+      return p;
+    }
+
+    it('llena la promesa con el primer pago y se guarda todo con la gestión', async () => {
+      const p = await conPlan();
+      expect(p.monto()).toBe(40);
+      expect(p.comentario()).toContain('20 % DE DESCUENTO: PAGA $80.00 DE $100.00 EN 2 PAGOS');
+
+      await p.guardar();
+      expect(p.error()).toBe('');
+      expect(servicio['registrarPromesa']).toHaveBeenCalledWith(
+        expect.objectContaining({
+          idGestion: 55,
+          monto: 40,
+          fechaPromesa: hoy,
+          negociacion: { saldo: 100, porcentajeDescuento: 20, frecuencia: 'SEMANAL', pagos: plan.pagos },
+        }),
+      );
+    });
+
+    it('si el saldo cambió, no guarda ni la gestión', async () => {
+      const p = await conPlan();
+      servicio['cuenta'].mockResolvedValue({ idCuenta: 1, numeroCuenta: 'PRUEBA-1', saldo: 150 });
+      await p.guardar();
+      expect(p.error()).toContain('El saldo de la cuenta cambió');
+      expect(servicio['registrarGestion']).not.toHaveBeenCalled();
+    });
+
+    it('si al final el cliente no acepta (otro resultado), se quita la negociación', async () => {
+      const p = await conPlan();
+      p.elegirResultado(otro);
+      expect(p.negociacion()).toBeNull();
+      expect(p.monto()).toBeNull();
+    });
   });
 });
