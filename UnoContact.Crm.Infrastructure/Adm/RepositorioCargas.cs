@@ -56,6 +56,7 @@ public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor, UnoConta
                 FechaAplicacion: r["FechaAplicacion"] is DBNull ? null : Convert.ToDateTime(r["FechaAplicacion"])),
             cancelacion);
 
+
     public async Task<int> IniciarAsync(
         byte idCartera, int versionLayout, string nombreArchivo, int idUsuario, string usuario, CancellationToken cancelacion = default)
     {

@@ -32,4 +32,7 @@ public interface IUsuarioActual
     /// <summary>ROOT: tiene todo y puede cambiarse sus propios permisos.</summary>
     bool EsRoot => false;
 
+    /// <summary>Minutos sin actividad para cerrar la sesión (los de su campaña al entrar o cambiarse).</summary>
+    int MinutosInactividad => 30;
+
 }

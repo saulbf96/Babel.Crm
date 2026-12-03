@@ -8,8 +8,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { firstValueFrom } from 'rxjs';
-import { Cartera } from '../../core/catalogos/catalogos.models';
-import { CatalogosService } from '../../core/catalogos/catalogos.service';
 import { EN_SEGUNDO_PLANO } from '../../core/http/segundo-plano';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { AvisosService } from '../../shared/avisos/avisos.service';
@@ -65,7 +63,7 @@ const URL = '/api/configuracion/recesos-programados';
 
 /**
  * Configuración → Recesos → Programados (02/12/2026): a la hora se activa a los perfiles elegidos de la campaña y no
- * pueden regresar antes. Cada quien programa en sus campañas. Mismo patrón de Configuración: Nuevo / Editar con Guardar.
+ * pueden regresar antes. Solo se programa en la campaña en la que se está. Mismo patrón de Configuración: Nuevo / Editar con Guardar.
  */
 @Component({
   selector: 'app-recesos-programados',
@@ -75,8 +73,7 @@ const URL = '/api/configuracion/recesos-programados';
 })
 export class RecesosProgramados implements OnInit {
   private readonly http = inject(HttpClient);
-  private readonly catalogos = inject(CatalogosService);
-  private readonly sesion = inject(SesionService);
+  private readonly idCartera = inject(SesionService).sesion()?.idCartera ?? 0;
   private readonly avisos = inject(AvisosService);
 
   protected readonly diasSemana = DIAS;
@@ -87,7 +84,7 @@ export class RecesosProgramados implements OnInit {
   protected readonly cargando = signal(true);
   protected readonly guardando = signal(false);
   protected readonly lista = signal<Programado[]>([]);
-  protected readonly campanas = signal<Cartera[]>([]);
+  /** Los recesos que usa la campaña. */
   protected readonly tipos = signal<Tipo[]>([]);
   protected readonly perfiles = signal<Perfil[]>([]);
   protected readonly edicion = signal<EdicionPrograma | null>(null);
@@ -110,14 +107,12 @@ export class RecesosProgramados implements OnInit {
   private async cargar(): Promise<void> {
     this.cargando.set(true);
     try {
-      const [lista, catalogos, tipos, perfiles] = await Promise.all([
+      const [lista, tipos, perfiles] = await Promise.all([
         firstValueFrom(this.http.get<Programado[]>(URL)),
-        this.catalogos.consultar(),
-        firstValueFrom(this.http.get<Tipo[]>('/api/configuracion/tipos-receso')),
+        firstValueFrom(this.http.get<Tipo[]>('/api/configuracion/tipos-receso', { params: { idCartera: this.idCartera } })),
         firstValueFrom(this.http.get<Perfil[]>('/api/configuracion/perfiles')),
       ]);
       this.lista.set(lista);
-      this.campanas.set(catalogos.carteras);
       this.tipos.set(tipos.filter((t) => t.activo));
       this.perfiles.set(perfiles);
     } catch (e) {
@@ -149,10 +144,9 @@ export class RecesosProgramados implements OnInit {
 
   protected nuevo(): void {
     this.confirmar.set(null);
-    const actual = this.sesion.sesion()?.idCartera;
     this.edicion.set({
       id: null,
-      idCartera: this.campanas().find((c) => c.idCartera === actual)?.idCartera ?? 0,
+      idCartera: this.idCartera,
       idTipoReceso: this.tipos().find((t) => t.nombre.toLowerCase() === 'comida')?.idTipoReceso ?? 0,
       horaInicio: '',
       horaFin: '',

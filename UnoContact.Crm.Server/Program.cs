@@ -29,8 +29,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         opciones.Cookie.HttpOnly = true;
         opciones.Cookie.SecurePolicy = CookieSecurePolicy.Always;
         opciones.Cookie.SameSite = SameSiteMode.Strict;
-        opciones.ExpireTimeSpan = TimeSpan.FromMinutes(30); // cierre por inactividad
+        opciones.ExpireTimeSpan = TimeSpan.FromMinutes(30); // cierre por inactividad; el de cada campaña lo pone CookieSesion
         opciones.SlidingExpiration = true;
+        opciones.Events.OnCheckSlidingExpiration = CookieSesion.AlRevisarVigencia;
         // Es una API: responde 401/403 en lugar de redirigir a una página de login.
         opciones.Events.OnRedirectToLogin = c => { c.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
         opciones.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };

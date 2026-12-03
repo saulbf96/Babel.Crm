@@ -9,6 +9,11 @@ export interface SeccionMenu {
 /** Clave en el navegador donde se recuerda qué grupos dejó abiertos el usuario. */
 export const CLAVE_MENU_ABIERTO = 'unocontact.menuAbierto';
 
+/** Quien tiene Gestión entra directo ahí y no usa Inicio (03/12/2026). */
+export function sinInicio(opciones: OpcionMenu[]): OpcionMenu[] {
+  return opciones.some((o) => o.clave === 'gestion-nueva') ? opciones.filter((o) => o.clave !== 'inicio') : opciones;
+}
+
 /** Agrupa las opciones en el orden en que llegan (Inicio, Gestión, Herramientas, Administración…). */
 export function agruparMenu(opciones: OpcionMenu[]): SeccionMenu[] {
   const secciones: SeccionMenu[] = [];

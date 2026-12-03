@@ -1,23 +1,16 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { firstValueFrom } from 'rxjs';
+import { ConfiguracionService, ListaCampana, TipoRecesoAdmin } from '../../core/configuracion/configuracion.service';
 import { AvisosService } from '../../shared/avisos/avisos.service';
 import { errorAntesDeGuardar } from './configuracion-reglas';
-
-interface TipoReceso {
-  idTipoReceso: number;
-  nombre: string;
-  minutosMaximo: number;
-  activo: boolean;
-  usos: number;
-}
+import { ListaDe } from './lista-de';
 
 interface Edicion {
   id: number | null; // null = nuevo
@@ -27,37 +20,50 @@ interface Edicion {
 }
 
 /**
- * Configuración → Recesos. Patrón de Configuración (regla del usuario 01/12/2026: nada se guarda solo):
+ * Configuración → Recesos de la campaña en la que se está. Patrón de Configuración (regla del usuario 01/12/2026: nada se guarda solo):
  * lista de solo lectura + Nuevo / Editar en panel con Cancelar y Guardar + Eliminar con confirmación + avisos.
  */
 @Component({
   selector: 'app-recesos-config',
-  imports: [FormsModule, MatButtonModule, MatCheckboxModule, MatIconModule, MatProgressBarModule, MatTooltipModule, NgTemplateOutlet],
+  imports: [FormsModule, ListaDe, MatButtonModule, MatCheckboxModule, MatIconModule, MatProgressBarModule, MatTooltipModule, NgTemplateOutlet],
   templateUrl: './recesos-config.html',
   styleUrl: './configuracion.css',
 })
-export class RecesosConfig implements OnInit {
-  private readonly http = inject(HttpClient);
+export class RecesosConfig {
+  private readonly servicio = inject(ConfiguracionService);
   private readonly avisos = inject(AvisosService);
 
   protected readonly cargando = signal(true);
   protected readonly guardando = signal(false);
-  protected readonly lista = signal<TipoReceso[]>([]);
+  protected readonly lista = signal<TipoRecesoAdmin[]>([]);
+  /** La campaña en la que se está; solo se edita si la lista es suya. */
+  protected readonly de = signal<ListaCampana | null>(null);
+  protected readonly editable = computed(() => this.de()?.propia ?? false);
+  protected readonly paraElegir = computed(() =>
+    this.lista().map((r) => ({ id: r.idTipoReceso, nombre: `${r.nombre} (${r.minutosMaximo} min)`, activo: r.activo })),
+  );
   protected readonly edicion = signal<Edicion | null>(null);
   protected readonly confirmarEliminar = signal<number | null>(null);
 
-  ngOnInit(): void {
+  protected abrir(lista: ListaCampana): void {
+    this.lista.set([]);
+    this.edicion.set(null);
+    this.confirmarEliminar.set(null);
+    this.de.set(lista);
     void this.cargar();
   }
 
   private async cargar(): Promise<void> {
+    const de = this.de();
+    if (!de) return;
     this.cargando.set(true);
     try {
-      this.lista.set(await firstValueFrom(this.http.get<TipoReceso[]>('/api/configuracion/tipos-receso')));
+      const lista = await this.servicio.tiposReceso(de.idCartera);
+      if (de === this.de()) this.lista.set(lista); // por si ya eligió otra
     } catch (e) {
       this.avisos.error(this.mensaje(e, 'No se pudieron cargar los recesos.'));
     } finally {
-      this.cargando.set(false);
+      if (de === this.de()) this.cargando.set(false);
     }
   }
 
@@ -66,7 +72,7 @@ export class RecesosConfig implements OnInit {
     this.edicion.set({ id: null, nombre: '', minutos: 15, activo: true });
   }
 
-  protected editar(r: TipoReceso): void {
+  protected editar(r: TipoRecesoAdmin): void {
     this.confirmarEliminar.set(null);
     this.edicion.set({ id: r.idTipoReceso, nombre: r.nombre, minutos: r.minutosMaximo, activo: r.activo });
   }
@@ -90,14 +96,13 @@ export class RecesosConfig implements OnInit {
     this.guardando.set(true);
     try {
       this.lista.set(
-        await firstValueFrom(
-          this.http.post<TipoReceso[]>('/api/configuracion/tipos-receso', {
-            idTipoReceso: e.id,
-            nombre,
-            minutosMaximo: Number(e.minutos),
-            activo: e.activo,
-          }),
-        ),
+        await this.servicio.guardarTipoReceso({
+          idTipoReceso: e.id,
+          nombre,
+          minutosMaximo: Number(e.minutos),
+          activo: e.activo,
+          idCartera: this.de()!.idCartera,
+        }),
       );
       this.edicion.set(null);
       this.avisos.exito(e.id === null ? `Receso "${nombre}" creado.` : `Receso "${nombre}" actualizado.`);
@@ -108,11 +113,11 @@ export class RecesosConfig implements OnInit {
     }
   }
 
-  protected async eliminar(r: TipoReceso): Promise<void> {
+  protected async eliminar(r: TipoRecesoAdmin): Promise<void> {
     if (this.guardando()) return;
     this.guardando.set(true);
     try {
-      this.lista.set(await firstValueFrom(this.http.delete<TipoReceso[]>(`/api/configuracion/tipos-receso/${r.idTipoReceso}`)));
+      this.lista.set(await this.servicio.eliminarTipoReceso(r.idTipoReceso, this.de()!.idCartera));
       if (this.edicion()?.id === r.idTipoReceso) this.edicion.set(null);
       this.avisos.exito(`Receso "${r.nombre}" eliminado.`);
     } catch (e) {

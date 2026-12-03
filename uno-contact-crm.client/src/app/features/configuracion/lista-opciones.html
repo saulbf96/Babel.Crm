@@ -1,10 +1,14 @@
 <div class="encabezado-perfiles">
   <p class="explicacion">{{ explicacion() }}</p>
   <span class="espacio"></span>
-  <button mat-flat-button color="primary" type="button" (click)="nuevo()" [disabled]="guardando() || edicion()?.id === null">
-    <mat-icon>add</mat-icon> Agregar
-  </button>
+  @if (editable()) {
+    <button mat-flat-button color="primary" type="button" (click)="nuevo()" [disabled]="guardando() || edicion()?.id === null">
+      <mat-icon>add</mat-icon> Agregar
+    </button>
+  }
 </div>
+
+<app-lista-de [tipo]="tipo()" [opciones]="paraElegir()" [bloqueado]="cargando() || guardando() || edicion() !== null" (cambio)="abrir($event)" />
 
 @if (cargando() || guardando()) {
   <mat-progress-bar mode="indeterminate" />
@@ -30,16 +34,18 @@
         <td class="nombre-perfil">{{ o.nombre }}</td>
         <td class="col-activo"><span class="chip" [class.propia]="o.activo">{{ o.activo ? 'Activo' : 'Inactivo' }}</span></td>
         <td class="col-acciones">
-          @if (confirmarEliminar() === o.idOpcion) {
-            <span class="tenue">¿Eliminar "{{ o.nombre }}"?</span>
-            <button mat-button type="button" (click)="confirmarEliminar.set(null)">No</button>
-            <button mat-flat-button class="boton-suave peligro" type="button" (click)="eliminar(o)" [disabled]="guardando()">Sí, eliminar</button>
-          } @else {
-            <button mat-stroked-button type="button" (click)="editar(o)" [disabled]="guardando()"><mat-icon>edit</mat-icon> Editar</button>
-            <button mat-icon-button class="eliminar" type="button" matTooltip="Eliminar" [disabled]="guardando()"
-                    (click)="confirmarEliminar.set(o.idOpcion)" [attr.aria-label]="'Eliminar ' + o.nombre">
-              <mat-icon>delete_outline</mat-icon>
-            </button>
+          @if (editable()) {
+            @if (confirmarEliminar() === o.idOpcion) {
+              <span class="tenue">¿Eliminar "{{ o.nombre }}"?</span>
+              <button mat-button type="button" (click)="confirmarEliminar.set(null)">No</button>
+              <button mat-flat-button class="boton-suave peligro" type="button" (click)="eliminar(o)" [disabled]="guardando()">Sí, eliminar</button>
+            } @else {
+              <button mat-stroked-button type="button" (click)="editar(o)" [disabled]="guardando()"><mat-icon>edit</mat-icon> Editar</button>
+              <button mat-icon-button class="eliminar" type="button" matTooltip="Eliminar" [disabled]="guardando()"
+                      (click)="confirmarEliminar.set(o.idOpcion)" [attr.aria-label]="'Eliminar ' + o.nombre">
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            }
           }
         </td>
       </tr>

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Acceso;
 using UnoContact.Crm.Application.Campanas;
 using UnoContact.Crm.Application.Configuracion;
@@ -13,12 +14,22 @@ namespace UnoContact.Crm.Server.Controllers;
 [Permiso("configuracion")]
 public sealed class ConfiguracionController(
     IServicioConfiguracion servicio,
-    IServicioCampanas campanas,
+    IServicioConfiguracionCampana porCampana,
+    IUsuarioActual usuario,
     IServicioResultadosCampana resultadosCampana,
     IServicioPerfiles perfiles,
     IServicioRecesosProgramados recesosProgramados) : ControllerBase
 {
-    // ---------------- Recesos programados por campaña (solo las que ve el usuario) ----------------
+    /// <summary>
+    /// Solo se configura la campaña en la que se está (03/12/2026). La pantalla manda la que está mostrando:
+    /// si se cambió de campaña en otra pestaña, no se guarda en la equivocada.
+    /// </summary>
+    private byte DeLaSesion(byte? idCartera) =>
+        idCartera is > 0 && idCartera == usuario.IdCartera
+            ? idCartera.Value
+            : throw new ArgumentException($"Solo puedes configurar la campaña en la que estás ({usuario.Cartera}). Actualiza la página.");
+
+    // ---------------- Recesos programados por campaña (solo los de la campaña en la que se está) ----------------
     [HttpGet("recesos-programados")]
     public async Task<ActionResult<IReadOnlyList<RecesoProgramadoAdmin>>> RecesosProgramados(CancellationToken cancelacion) =>
         Ok(await recesosProgramados.ConsultarAsync(cancelacion));
@@ -81,79 +92,86 @@ public sealed class ConfiguracionController(
         Ok(await perfiles.EliminarAsync(idPerfil, cancelacion));
 
     // ---------------- Resultados por campaña (#7): todo en la pestaña "Resultados de llamada" ----------------
-    /// <summary>Campañas para elegir en la pestaña (nombre y si usa lista propia).</summary>
-    [HttpGet("campanas")]
-    public async Task<ActionResult<IEnumerable<object>>> Campanas(CancellationToken cancelacion) =>
-        Ok((await campanas.ConsultarAsync(cancelacion))
-            .Where(c => c.Activo)
-            .OrderBy(c => c.Nombre, StringComparer.OrdinalIgnoreCase)
-            .Select(c => new { c.IdCartera, c.Nombre, c.ResultadosPropios, c.ResultadosEnLista, c.PromesaDiasMaximo }));
-
     [HttpGet("campanas/{idCartera:int}/resultados")]
     public async Task<ActionResult<ConfiguracionResultados>> ResultadosCampana(byte idCartera, CancellationToken cancelacion) =>
-        Ok(await resultadosCampana.ConsultarAsync(idCartera, cancelacion));
+        Ok(await resultadosCampana.ConsultarAsync(DeLaSesion(idCartera), cancelacion));
 
     [HttpPut("campanas/{idCartera:int}/resultados")]
     public async Task<ActionResult<ConfiguracionResultados>> GuardarResultadosCampana(
         byte idCartera, SolicitudResultados solicitud, CancellationToken cancelacion) =>
-        Ok(await resultadosCampana.GuardarAsync(idCartera, solicitud, cancelacion));
+        Ok(await resultadosCampana.GuardarAsync(DeLaSesion(idCartera), solicitud, cancelacion));
 
     [HttpPost("campanas/{idCartera:int}/resultados/propios")]
     public async Task<ActionResult<ConfiguracionResultados>> GuardarResultadoPropio(
         byte idCartera, SolicitudResultadoPropio solicitud, CancellationToken cancelacion) =>
-        Ok(await resultadosCampana.GuardarPropioAsync(idCartera, solicitud, cancelacion));
+        Ok(await resultadosCampana.GuardarPropioAsync(DeLaSesion(idCartera), solicitud, cancelacion));
 
-    /// <summary>Lista de la captura: LUGAR_PAGO, RAZON_MORA o FUENTE_INGRESO.</summary>
+    // ---------------- ¿La campaña usa la lista general o la suya? (LUGAR_PAGO, RAZON_MORA, FUENTE_INGRESO, RECESO) ----------------
+    [HttpGet("listas/{tipo}/{idCartera:int}")]
+    public async Task<ActionResult<ListaCampana>> Lista(string tipo, byte idCartera, CancellationToken cancelacion) =>
+        Ok(await porCampana.ConsultarListaAsync(tipo, DeLaSesion(idCartera), cancelacion));
+
+    /// <summary>Crea la lista propia con lo elegido de la general.</summary>
+    [HttpPost("listas/{tipo}/{idCartera:int}")]
+    public async Task<ActionResult<ListaCampana>> CrearLista(
+        string tipo, byte idCartera, SolicitudListaCampana solicitud, CancellationToken cancelacion) =>
+        Ok(await porCampana.CrearListaAsync(tipo, DeLaSesion(idCartera), solicitud, cancelacion));
+
+    /// <summary>Vuelve a la lista general.</summary>
+    [HttpDelete("listas/{tipo}/{idCartera:int}")]
+    public async Task<ActionResult<ListaCampana>> QuitarLista(string tipo, byte idCartera, CancellationToken cancelacion) =>
+        Ok(await porCampana.QuitarListaAsync(tipo, DeLaSesion(idCartera), cancelacion));
+
+    // ---------------- Cierre de sesión por inactividad ----------------
+    [HttpGet("inactividad/{idCartera:int}")]
+    public async Task<ActionResult<MinutosSesion>> Inactividad(byte idCartera, CancellationToken cancelacion) =>
+        Ok(new MinutosSesion(await porCampana.ConsultarMinutosAsync(DeLaSesion(idCartera), cancelacion)));
+
+    [HttpPut("inactividad/{idCartera:int}")]
+    public async Task<ActionResult<MinutosSesion>> GuardarInactividad(
+        byte idCartera, MinutosSesion solicitud, CancellationToken cancelacion)
+    {
+        var minutos = await porCampana.GuardarMinutosAsync(DeLaSesion(idCartera), solicitud.Minutos, cancelacion);
+        // A quien lo cambia le aplica en ese momento; a los demás, al volver a entrar o cambiar de campaña.
+        await CookieSesion.EmitirAsync(HttpContext, User.Claims, minutos);
+        return Ok(new MinutosSesion(minutos));
+    }
+
+    /// <summary>Lista de la captura: LUGAR_PAGO, RAZON_MORA o FUENTE_INGRESO. Con idCartera, la que usa esa campaña.</summary>
     [HttpGet("opciones/{tipo}")]
-    public async Task<ActionResult<IReadOnlyList<OpcionGestionAdmin>>> Opciones(string tipo, CancellationToken cancelacion) =>
-        Ok(await servicio.ConsultarOpcionesAsync(tipo, cancelacion));
+    public async Task<ActionResult<IReadOnlyList<OpcionGestionAdmin>>> Opciones(
+        string tipo, [FromQuery] byte? idCartera, CancellationToken cancelacion) =>
+        Ok(await servicio.ConsultarOpcionesAsync(tipo, DeLaSesion(idCartera), cancelacion));
 
     /// <summary>Alta o edición de una opción; regresa la lista actualizada.</summary>
     [HttpPost("opciones")]
     public async Task<ActionResult<IReadOnlyList<OpcionGestionAdmin>>> GuardarOpcion(
         SolicitudOpcionGestion solicitud, CancellationToken cancelacion) =>
-        Ok(await servicio.GuardarOpcionAsync(solicitud, cancelacion));
+        Ok(await servicio.GuardarOpcionAsync(solicitud with { IdCartera = DeLaSesion(solicitud.IdCartera) }, cancelacion));
 
     /// <summary>Elimina una opción que nunca se usó; regresa la lista actualizada.</summary>
     [HttpDelete("opciones/{tipo}/{idOpcion:int}")]
     public async Task<ActionResult<IReadOnlyList<OpcionGestionAdmin>>> EliminarOpcion(
-        string tipo, int idOpcion, CancellationToken cancelacion) =>
-        Ok(await servicio.EliminarOpcionAsync(tipo, idOpcion, cancelacion));
+        string tipo, int idOpcion, [FromQuery] byte? idCartera, CancellationToken cancelacion) =>
+        Ok(await servicio.EliminarOpcionAsync(tipo, idOpcion, DeLaSesion(idCartera), cancelacion));
 
     /// <summary>Elimina un tipo de receso que nunca se usó; regresa la lista actualizada.</summary>
     [HttpDelete("tipos-receso/{idTipoReceso:int}")]
     public async Task<ActionResult<IReadOnlyList<TipoRecesoAdmin>>> EliminarTipoReceso(
-        byte idTipoReceso, CancellationToken cancelacion) =>
-        Ok(await servicio.EliminarTipoRecesoAsync(idTipoReceso, cancelacion));
-
-    // ---------------- Resultados de llamada (lista general, #7) ----------------
-    [HttpGet("resultados")]
-    public async Task<ActionResult<IReadOnlyList<ResultadoGeneral>>> Resultados(CancellationToken cancelacion) =>
-        Ok(await servicio.ConsultarResultadosGeneralesAsync(cancelacion));
-
-    /// <summary>Alta o edición de un resultado general; regresa la lista actualizada.</summary>
-    [HttpPost("resultados")]
-    public async Task<ActionResult<IReadOnlyList<ResultadoGeneral>>> GuardarResultado(
-        SolicitudResultadoGeneral solicitud, CancellationToken cancelacion) =>
-        Ok(await servicio.GuardarResultadoGeneralAsync(solicitud, cancelacion));
-
-    /// <summary>Orden de los resultados de una pregunta; regresa la lista actualizada.</summary>
-    [HttpPut("resultados/orden")]
-    public async Task<ActionResult<IReadOnlyList<ResultadoGeneral>>> OrdenarResultados(
-        SolicitudOrdenResultados solicitud, CancellationToken cancelacion) =>
-        Ok(await servicio.OrdenarResultadosGeneralesAsync(solicitud, cancelacion));
+        byte idTipoReceso, [FromQuery] byte? idCartera, CancellationToken cancelacion) =>
+        Ok(await servicio.EliminarTipoRecesoAsync(idTipoReceso, DeLaSesion(idCartera), cancelacion));
 
     [HttpGet("calificaciones-telefono")]
     public async Task<ActionResult<IReadOnlyList<CalificacionTelefonoConfig>>> Calificaciones(CancellationToken cancelacion) =>
         Ok(await servicio.ConsultarCalificacionesAsync(cancelacion));
 
     [HttpGet("tipos-receso")]
-    public async Task<ActionResult<IReadOnlyList<TipoRecesoAdmin>>> TiposReceso(CancellationToken cancelacion) =>
-        Ok(await servicio.ConsultarTiposRecesoAsync(cancelacion));
+    public async Task<ActionResult<IReadOnlyList<TipoRecesoAdmin>>> TiposReceso([FromQuery] byte? idCartera, CancellationToken cancelacion) =>
+        Ok(await servicio.ConsultarTiposRecesoAsync(DeLaSesion(idCartera), cancelacion));
 
     /// <summary>Alta o edición; regresa la lista actualizada.</summary>
     [HttpPost("tipos-receso")]
     public async Task<ActionResult<IReadOnlyList<TipoRecesoAdmin>>> GuardarTipoReceso(
         SolicitudTipoReceso solicitud, CancellationToken cancelacion) =>
-        Ok(await servicio.GuardarTipoRecesoAsync(solicitud, cancelacion));
+        Ok(await servicio.GuardarTipoRecesoAsync(solicitud with { IdCartera = DeLaSesion(solicitud.IdCartera) }, cancelacion));
 }

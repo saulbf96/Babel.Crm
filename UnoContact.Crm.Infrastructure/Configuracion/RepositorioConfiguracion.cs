@@ -9,10 +9,10 @@ public sealed class RepositorioConfiguracion(IEjecutorProcedimientos ejecutor) :
 {
     private const string Base = "BABEL_UNIFICADA.ope.";
 
-    public Task<IReadOnlyList<TipoRecesoAdmin>> ConsultarTiposRecesoAsync(CancellationToken cancelacion = default) =>
+    public Task<IReadOnlyList<TipoRecesoAdmin>> ConsultarTiposRecesoAsync(byte? idCartera, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
             Base + "USP_CONSULTA_TIPOS_RECESO_ADMIN",
-            [],
+            [new ParametroSp("IdCartera", idCartera, DbType.Byte)],
             r => new TipoRecesoAdmin(
                 Convert.ToByte(r["IdTipoReceso"]),
                 Convert.ToString(r["Nombre"]) ?? string.Empty,
@@ -21,10 +21,10 @@ public sealed class RepositorioConfiguracion(IEjecutorProcedimientos ejecutor) :
                 Convert.ToInt32(r["Usos"])),
             cancelacion);
 
-    public Task<IReadOnlyList<OpcionGestionAdmin>> ConsultarOpcionesAsync(string tipo, CancellationToken cancelacion = default) =>
+    public Task<IReadOnlyList<OpcionGestionAdmin>> ConsultarOpcionesAsync(string tipo, byte? idCartera, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
             Base + "USP_CONSULTA_OPCIONES_GESTION_ADMIN",
-            [new ParametroSp("Tipo", tipo, DbType.AnsiString, 20)],
+            [new ParametroSp("Tipo", tipo, DbType.AnsiString, 20), new ParametroSp("IdCartera", idCartera, DbType.Byte)],
             r => new OpcionGestionAdmin(
                 Convert.ToInt32(r["IdOpcion"]),
                 Convert.ToString(r["Nombre"]) ?? string.Empty,
@@ -33,7 +33,7 @@ public sealed class RepositorioConfiguracion(IEjecutorProcedimientos ejecutor) :
             cancelacion);
 
     public async Task<long> GuardarOpcionAsync(
-        int? idOpcion, string tipo, string nombre, bool activo, CancellationToken cancelacion = default)
+        int? idOpcion, string tipo, string nombre, bool activo, byte? idCartera, CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
             Base + "USP_GUARDA_OPCION_GESTION",
@@ -42,23 +42,24 @@ public sealed class RepositorioConfiguracion(IEjecutorProcedimientos ejecutor) :
                 new ParametroSp("Tipo", tipo, DbType.AnsiString, 20),
                 new ParametroSp("Nombre", nombre, DbType.AnsiString, 100),
                 new ParametroSp("Activo", activo, DbType.Boolean),
+                new ParametroSp("IdCartera", idCartera, DbType.Byte),
             ],
             r => Convert.ToInt64(r.GetValue(0)),
             cancelacion);
         return filas.Count > 0 ? filas[0] : throw new InvalidOperationException("El guardado de la opción no devolvió resultado.");
     }
 
-    public Task EliminarOpcionAsync(int idOpcion, string tipo, CancellationToken cancelacion = default) =>
+    public Task EliminarOpcionAsync(int idOpcion, string tipo, byte? idCartera, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
             Base + "USP_ELIMINA_OPCION_GESTION",
-            [new ParametroSp("IdOpcion", idOpcion, DbType.Int32), new ParametroSp("Tipo", tipo, DbType.AnsiString, 20)],
+            [new ParametroSp("IdOpcion", idOpcion, DbType.Int32), new ParametroSp("Tipo", tipo, DbType.AnsiString, 20), new ParametroSp("IdCartera", idCartera, DbType.Byte)],
             r => Convert.ToInt64(r.GetValue(0)),
             cancelacion);
 
-    public Task EliminarTipoRecesoAsync(byte idTipoReceso, CancellationToken cancelacion = default) =>
+    public Task EliminarTipoRecesoAsync(byte idTipoReceso, byte? idCartera, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
             Base + "USP_ELIMINA_TIPO_RECESO",
-            [new ParametroSp("IdTipoReceso", idTipoReceso, DbType.Byte)],
+            [new ParametroSp("IdTipoReceso", idTipoReceso, DbType.Byte), new ParametroSp("IdCartera", idCartera, DbType.Byte)],
             r => Convert.ToInt64(r.GetValue(0)),
             cancelacion);
 
@@ -145,7 +146,7 @@ public sealed class RepositorioConfiguracion(IEjecutorProcedimientos ejecutor) :
             cancelacion);
 
     public async Task<long> GuardarTipoRecesoAsync(
-        byte? idTipoReceso, string nombre, int minutosMaximo, bool activo, CancellationToken cancelacion = default)
+        byte? idTipoReceso, string nombre, int minutosMaximo, bool activo, byte? idCartera, CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
             Base + "USP_GUARDA_TIPO_RECESO",
@@ -154,6 +155,7 @@ public sealed class RepositorioConfiguracion(IEjecutorProcedimientos ejecutor) :
                 new ParametroSp("Nombre", nombre, DbType.AnsiString, 50),
                 new ParametroSp("MinutosMaximo", (short)minutosMaximo, DbType.Int16),
                 new ParametroSp("Activo", activo, DbType.Boolean),
+                new ParametroSp("IdCartera", idCartera, DbType.Byte),
             ],
             r => Convert.ToInt64(r.GetValue(0)),
             cancelacion);

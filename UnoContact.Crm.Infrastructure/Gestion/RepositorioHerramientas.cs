@@ -77,10 +77,10 @@ public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : 
                 LeerEnteroNulo(r, "MinutosMaximo")),
             cancelacion);
 
-    public Task<IReadOnlyList<TipoRecesoDto>> ConsultarTiposRecesoAsync(CancellationToken cancelacion = default) =>
+    public Task<IReadOnlyList<TipoRecesoDto>> ConsultarTiposRecesoAsync(byte? idCartera, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
             Base + "USP_CONSULTA_TIPOS_RECESO",
-            [],
+            [new ParametroSp("IdCartera", idCartera, DbType.Byte)],
             r => new TipoRecesoDto(
                 Convert.ToByte(r["IdTipoReceso"]),
                 Convert.ToString(r["Nombre"]) ?? string.Empty,

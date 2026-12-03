@@ -5,6 +5,7 @@
       <mat-icon aria-hidden="true">search</mat-icon>
       <label class="oculto" for="buscar-cuenta">Buscar cuenta</label>
       <input
+        #campoBuscar
         id="buscar-cuenta"
         type="search"
         autocomplete="off"
@@ -82,6 +83,14 @@
     }
   }
 
+  @if (confirmandoCierre()) {
+    <div class="aviso-franja en-uso" role="alert">
+      <mat-icon>warning_amber</mat-icon> <span class="aviso-texto">Tienes una gestión sin guardar. ¿Cerrar la cuenta?</span>
+      <button mat-stroked-button type="button" (click)="confirmandoCierre.set(false)">Seguir aquí</button>
+      <button mat-flat-button color="primary" type="button" (click)="cerrarCuenta(true)" [disabled]="guardando() || cargandoCuenta()">Cerrar sin guardar</button>
+    </div>
+  }
+
   @if (cuenta(); as c) {
     <!-- ============ Cuenta: a todo lo ancho ============ -->
     <section class="tarjeta" aria-label="Datos de la cuenta">
@@ -99,6 +108,9 @@
             </button>
           }
         </div>
+        <button mat-icon-button type="button" title="Cerrar cuenta" aria-label="Cerrar cuenta" (click)="cerrarCuenta()" [disabled]="guardando() || cargandoCuenta()">
+          <mat-icon>close</mat-icon>
+        </button>
       </div>
       <div class="chips">
         <span class="chip destacado">Status cuenta: {{ c.situacionCuenta || 'Sin status' }}</span>
@@ -478,10 +490,6 @@
       </div>
     </section>
   } @else if (!cargandoCuenta()) {
-    <div class="vacio-inicial">
-      <mat-icon aria-hidden="true">manage_search</mat-icon>
-      <h1>Busca una cuenta para empezar</h1>
-      <p class="tenue">Escribe arriba el número de cuenta, el nombre del cliente o un teléfono. Campaña: <strong>{{ campana() }}</strong>.</p>
-    </div>
+    <app-bienvenida class="sin-cuenta" ayuda="Para empezar, busca arriba una cuenta, un nombre o un teléfono." />
   }
 </div>

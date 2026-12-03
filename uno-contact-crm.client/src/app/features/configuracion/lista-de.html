@@ -1,0 +1,41 @@
+@if (campana(); as c) {
+  <div class="modo">
+    @if (c.propia) {
+      <span class="chip propia">Lista de {{ c.nombre }}</span>
+      <span>Lo que cambies aquí es solo para esta campaña.</span>
+      <span class="espacio"></span>
+      @if (confirmarGeneral()) {
+        <span class="tenue">¿Volver a la lista general? Se pierde esta lista.</span>
+        <button mat-button type="button" (click)="confirmarGeneral.set(false)">No</button>
+        <button mat-flat-button class="boton-suave peligro" type="button" (click)="volverAGeneral(c)" [disabled]="guardando()">Sí, volver</button>
+      } @else {
+        <button mat-stroked-button type="button" (click)="confirmarGeneral.set(true)" [disabled]="bloqueado() || guardando()">Volver a la lista general</button>
+      }
+    } @else {
+      <span class="chip">Usa la lista general</span>
+      <span>Para cambiarla en {{ c.nombre }}, crea su propia lista.</span>
+      <span class="espacio"></span>
+      @if (marcados() === null) {
+        <button mat-flat-button color="primary" type="button" (click)="abrirCrear()" [disabled]="bloqueado() || guardando()">Crear lista propia</button>
+      }
+    }
+  </div>
+
+  @if (marcados(); as m) {
+    <div class="panel-perfil panel-puesto">
+      <h3>¿Qué usa {{ c.nombre }}?</h3>
+      <div class="perfiles-receso">
+        @for (o of activas(); track o.id) {
+          <mat-checkbox [checked]="m.has(o.id)" (change)="marcar(o.id, $event.checked)">{{ o.nombre }}</mat-checkbox>
+        }
+      </div>
+      <p class="nota-perfil"><mat-icon>info</mat-icon> Después puedes agregar, cambiar o quitar opciones solo para esta campaña.</p>
+      <div class="pie-perfil">
+        <button mat-button type="button" (click)="marcados.set(null)" [disabled]="guardando()">Cancelar</button>
+        <button mat-flat-button color="primary" type="button" (click)="crear(c)" [disabled]="guardando()">
+          <mat-icon>save</mat-icon> {{ guardando() ? 'Guardando…' : 'Guardar' }}
+        </button>
+      </div>
+    </div>
+  }
+}

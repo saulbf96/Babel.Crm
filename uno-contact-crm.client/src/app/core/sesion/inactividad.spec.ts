@@ -18,6 +18,11 @@ describe('Reloj de inactividad', () => {
     expect(segundosRestantes(base + 45 * MIN, base)).toBe(0);
   });
 
+  it('usa los minutos de la campaña', () => {
+    expect(formatoReloj(segundosRestantes(base, base, 45 * MIN))).toBe('45:00');
+    expect(segundosRestantes(base + 15 * MIN, base, 15 * MIN)).toBe(0);
+  });
+
   it('la actividad reinicia el conteo', () => {
     const actividad = base + 20 * MIN; // se movió a los 20 min
     expect(formatoReloj(segundosRestantes(base + 20 * MIN, actividad))).toBe('30:00');

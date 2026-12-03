@@ -25,6 +25,8 @@ export interface Sesion {
   permisos?: string[];
   /** ROOT: tiene todo y puede cambiarse sus propios permisos. */
   esRoot?: boolean;
+  /** Minutos sin actividad para cerrar la sesión (los de su campaña). */
+  minutosInactividad?: number;
 }
 
 export type MotivoCambioContrasena = 'Forzado' | 'Vencida';

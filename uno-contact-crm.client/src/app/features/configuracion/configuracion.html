@@ -1,14 +1,16 @@
 <section class="pagina">
   <header>
     <h1>Configuración</h1>
-    <p class="subtitulo">Ajusta cómo trabaja el sistema: los resultados de la llamada, los recesos, las listas de la promesa de pago, los puestos y los perfiles de acceso de cada persona.</p>
+    <p class="subtitulo">Estás configurando <strong>{{ sesion()?.cartera }}</strong>. Para configurar otra campaña, cámbiate a ella.</p>
   </header>
 
   <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false" mat-align-tabs="start">
-    <!-- ============ Resultados de llamada (lista general, #7) ============ -->
+    <!-- ============ Resultados de llamada (#7) ============ -->
     <mat-tab label="Resultados de llamada">
       <ng-template matTabContent>
-        <app-resultados-generales />
+        @if (sesion(); as s) {
+          <app-resultados-campana [idCartera]="s.idCartera" [nombre]="s.cartera" />
+        }
       </ng-template>
     </mat-tab>
 
@@ -56,6 +58,13 @@
           ejemplo="Remesas"
           explicacion="De qué vive el cliente."
         />
+      </ng-template>
+    </mat-tab>
+
+    <!-- ============ Cierre de sesión por inactividad ============ -->
+    <mat-tab label="Sesión">
+      <ng-template matTabContent>
+        <app-sesion-config />
       </ng-template>
     </mat-tab>
 

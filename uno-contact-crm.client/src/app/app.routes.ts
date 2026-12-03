@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { cambioContrasenaGuard, permisoGuard, requiereCambioGuard, sesionGuard } from './core/sesion/perfil.guard';
+import { cambioContrasenaGuard, inicioGuard, permisoGuard, requiereCambioGuard, sesionGuard } from './core/sesion/perfil.guard';
 import { Acceso } from './features/acceso/acceso';
 import { AccesoDenegado } from './features/acceso-denegado/acceso-denegado';
 import { Inicio } from './features/inicio/inicio';
@@ -20,7 +20,7 @@ export const routes: Routes = [
     canActivate: [sesionGuard, cambioContrasenaGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
-      { path: 'inicio', component: Inicio, title: 'Inicio · UNO Contact' },
+      { path: 'inicio', canActivate: [inicioGuard], component: Inicio, title: 'Inicio · UNO Contact' },
 
       // --- Gestión ---
       // La dirección vieja /asesor manda a la nueva (con su ?id= si traía cuenta).

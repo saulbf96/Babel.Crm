@@ -21,6 +21,12 @@ export const requiereCambioGuard: CanActivateFn = () => {
   return sesion.debeCambiarContrasena() ? true : inject(Router).parseUrl('/inicio');
 };
 
+/** Quien tiene Gestión entra directo ahí (la bienvenida se ve en esa pantalla); los demás, a Inicio. */
+export const inicioGuard: CanActivateFn = () => {
+  const sesion = inject(SesionService);
+  return !sesion.tienePermiso('gestion-nueva') || inject(Router).parseUrl('/gestion/nueva');
+};
+
 /**
  * Oculta rutas a quien no tiene el permiso (opción de menú). Solo experiencia de usuario:
  * la API valida el mismo permiso con [Permiso("…")].

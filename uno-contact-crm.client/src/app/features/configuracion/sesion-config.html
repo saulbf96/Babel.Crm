@@ -1,0 +1,27 @@
+<p class="explicacion">Cuánto tiempo puede pasar sin actividad antes de que se cierre la sesión de quien trabaja en {{ nombre }}.</p>
+
+@if (cargando() || guardando()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (minutos() !== null) {
+  <label class="selector">
+    Se cierra después de
+    <select class="celda minutos" [ngModel]="minutos()" (ngModelChange)="minutos.set($event)" [disabled]="guardando()" aria-label="Minutos sin actividad">
+      @for (m of opciones; track m) {
+        <option [ngValue]="m">{{ m }} minutos</option>
+      }
+    </select>
+  </label>
+}
+
+@if (minutos() !== guardado()) {
+  <div class="barra-pendiente">
+    <mat-icon>edit_note</mat-icon> Tienes cambios sin guardar.
+    <span class="espacio"></span>
+    <button mat-button type="button" (click)="minutos.set(guardado())" [disabled]="guardando()">Descartar</button>
+    <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando()">
+      <mat-icon>save</mat-icon> {{ guardando() ? 'Guardando…' : 'Guardar cambios' }}
+    </button>
+  </div>
+}
