@@ -1,0 +1,102 @@
+<form class="panel" (ngSubmit)="usar()">
+  <div class="titulo">
+    <mat-icon aria-hidden="true">handshake</mat-icon>
+    <h2>Negociar</h2>
+    <app-cerrar-ventana />
+  </div>
+  <p class="cuenta">{{ datos.cliente }} · Cuenta {{ datos.numeroCuenta }}</p>
+
+  <div class="campos">
+    @if (!traeSaldo) {
+      <label class="campo ancho">Cuánto debe (la cuenta no trae saldo)
+        <input type="number" name="saldo" min="0.01" step="0.01" placeholder="$0.00" [ngModel]="saldo()" (ngModelChange)="cambiarTotal('saldo', $event)" />
+      </label>
+    }
+    <label class="campo">Descuento (%)
+      <input type="number" name="descuento" min="0" max="99.99" step="0.01" placeholder="0" [ngModel]="descuento()" (ngModelChange)="cambiarTotal('descuento', $event)" />
+    </label>
+    <label class="campo">Cada cuándo paga
+      <select name="frecuencia" [ngModel]="frecuencia()" (ngModelChange)="cambiarFrecuencia($event)">
+        @for (f of frecuencias; track f.valor) {
+          <option [value]="f.valor">{{ f.texto }}</option>
+        }
+      </select>
+    </label>
+    @if (frecuencia() !== 'UN SOLO PAGO') {
+      <label class="campo">Qué día paga
+        <select name="dia" [ngModel]="dia()" (ngModelChange)="cambiarDia($event)">
+          @if (frecuencia() === 'MENSUAL') {
+            @for (d of diasMes; track d) {
+              <option [ngValue]="d">Día {{ d }}</option>
+            }
+          } @else {
+            @if (frecuencia() === 'QUINCENAL') {
+              <option [ngValue]="quinceYUltimo">15 y último de mes</option>
+            }
+            @for (d of diasSemana; track d.valor) {
+              <option [ngValue]="d.valor">{{ d.texto }}{{ frecuencia() === 'QUINCENAL' ? ', cada 2 semanas' : '' }}</option>
+            }
+          }
+        </select>
+      </label>
+      <label class="campo">Número de pagos
+        <input type="number" name="pagos" min="1" [max]="pagosMaximos" step="1" [ngModel]="numeroPagos()" (ngModelChange)="cambiarNumero($event)" />
+      </label>
+      <label class="campo">Pago inicial (opcional)
+        <input type="number" name="inicial" min="0" step="0.01" placeholder="$0.00" [ngModel]="inicial()" (ngModelChange)="cambiarInicial($event)" />
+      </label>
+    }
+    <label class="campo">{{ conInicial() ? 'Fecha del pago inicial' : 'Fecha del primer pago' }}
+      <input type="date" name="primero" [min]="datos.hoy" [max]="datos.maxPromesa" [ngModel]="primerPago()" (ngModelChange)="cambiarPrimerPago($event)" />
+    </label>
+  </div>
+
+  @if (plan(); as p) {
+    <div class="resumen">
+      <span>Debe <strong>{{ dinero(p.saldo) }}</strong></span>
+      <span>Paga <strong class="paga">{{ dinero(p.final) }}</strong></span>
+      <span>Se ahorra <strong>{{ dinero(p.saldo - p.final) }}</strong></span>
+    </div>
+    <div class="calendario">
+      <table>
+        <thead><tr><th>Pago</th><th>Fecha</th><th class="num">Monto</th></tr></thead>
+        <tbody>
+          @for (x of pagos(); track x.numero; let primero = $first, ultimo = $last) {
+            @let cual = x.numero === 0 ? 'pago inicial' : 'pago ' + x.numero;
+            <tr>
+              <td>{{ x.numero === 0 ? 'Inicial' : x.numero }}</td>
+              <td>
+                <span class="dia">{{ diaCorto(x.fecha) }}</span>
+                <input type="date" [attr.aria-label]="'Fecha del ' + cual" [min]="datos.hoy" [ngModelOptions]="{ standalone: true }" [ngModel]="x.fecha" (ngModelChange)="editarFecha(x, primero, $event)" />
+              </td>
+              <td class="num">
+                @if (ultimo || x.numero === 0) {
+                  {{ dinero(x.monto ?? 0) }}
+                } @else {
+                  <input type="number" min="0.01" step="0.01" [attr.aria-label]="'Cantidad del ' + cual" [ngModelOptions]="{ standalone: true }" [ngModel]="x.monto" (ngModelChange)="editarMonto(x, $event)" />
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (pagos().length > 1) {
+      <div class="pie">
+        <span>El último pago se ajusta solo para completar {{ dinero(p.final) }}.</span>
+        @if (hayCambios()) {
+          <button mat-button type="button" (click)="deshacerCambios()">Deshacer cambios</button>
+        }
+      </div>
+    }
+  }
+
+  @if (error() || datos.impedimento) {
+    <p class="error" role="alert">{{ error() || datos.impedimento }}</p>
+  }
+
+  <div class="botones">
+    <button mat-button type="button" mat-dialog-close>Cancelar</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="!!error() || !!datos.impedimento">Usar en la gestión</button>
+  </div>
+</form>

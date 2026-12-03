@@ -55,16 +55,11 @@ public sealed class HerramientasController(IServicioHerramientas servicio) : Con
         long idAgenda, [FromBody] GuardarTextoDto solicitud, CancellationToken cancelacion) =>
         Ok(await servicio.CambiarEstatusAgendaAsync(idAgenda, solicitud.Texto ?? "PENDIENTE", cancelacion));
 
-    // --- Calculadora = FRM_NEGOCIACIONES (F9) ---
+    // --- Negociaciones de la cuenta (solo consulta: se guardan con la promesa, en GestionController) ---
     [HttpGet("negociaciones/{idCuenta:long}")]
     public async Task<ActionResult<IReadOnlyList<NegociacionResumen>>> Negociaciones(
         long idCuenta, CancellationToken cancelacion) =>
         Ok(await servicio.ConsultarNegociacionesAsync(idCuenta, cancelacion));
-
-    [HttpPost("negociaciones/{idCuenta:long}")]
-    public async Task<ActionResult<ResultadoOperacion>> RegistrarNegociacion(
-        long idCuenta, SolicitudNegociacion solicitud, CancellationToken cancelacion) =>
-        Ok(await servicio.RegistrarNegociacionAsync(solicitud with { IdCuenta = idCuenta }, cancelacion));
 
     // --- Actualiza información (F10) ---
     [HttpPut("demograficos/{idCuenta:long}")]

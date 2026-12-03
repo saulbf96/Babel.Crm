@@ -1,5 +1,9 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { SesionService } from '../../core/sesion/sesion.service';
+
+/** Lo que se queda el saludo antes de abrir Gestión (la animación dura ~2.5 s). */
+export const ESPERA_SALUDO_MS = 3500;
 
 /** Saludo según la hora: días 05:00–11:59, tardes 12:00–18:59, noches el resto. */
 export function saludoPorHora(hora: number): string {
@@ -19,7 +23,7 @@ export function saludoPorHora(hora: number): string {
         <p class="campana">Campaña: <strong>{{ cartera }}</strong></p>
       }
       <!-- Solo al llegar después del login (igual que la animación): ni con F5 ni al regresar. -->
-      @if (animar) {
+      @if (animar && !abreGestion) {
         <p class="ayuda">Elige un módulo en el menú de la izquierda.</p>
       }
     </section>
@@ -107,12 +111,20 @@ export class Inicio {
   /** Solo después de un login exitoso (no con F5 ni al regresar desde otro módulo). */
   protected readonly animar = this.sesion.consumirAnimacionInicio();
 
+  /** Quien tiene permiso de Gestión pasa solo a esa pantalla después del saludo (pedido del usuario, 03/12/2026). */
+  protected readonly abreGestion = this.animar && this.sesion.tienePermiso('gestion-nueva');
+
   private readonly hora = signal(new Date().getHours());
   protected readonly saludo = computed(() => saludoPorHora(this.hora()));
 
   constructor() {
     // Si la pantalla se queda abierta, el saludo cambia solo (p. ej. de "días" a "tardes").
     const id = setInterval(() => this.hora.set(new Date().getHours()), 60_000);
-    inject(DestroyRef).onDestroy(() => clearInterval(id));
+    const router = inject(Router);
+    const salto = this.abreGestion ? setTimeout(() => void router.navigateByUrl('/gestion/nueva'), ESPERA_SALUDO_MS) : undefined;
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(id);
+      clearTimeout(salto); // si ya eligió otro módulo, no se le cambia la pantalla
+    });
   }
 }

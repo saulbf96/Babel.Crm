@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json;
 using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Gestion;
 
@@ -156,30 +157,11 @@ public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : 
                 LeerFechaNulo(r, "FechaPrimerPago") is { } fecha ? DateOnly.FromDateTime(fecha) : null,
                 LeerTextoNulo(r, "Comentario"),
                 Convert.ToDateTime(r["FechaRegistro"]),
-                LeerTextoNulo(r, "Empleado")),
+                LeerTextoNulo(r, "Empleado"),
+                LeerTextoNulo(r, "Pagos") is { } pagos
+                    ? JsonSerializer.Deserialize<List<PagoNegociacion>>(pagos, JsonSerializerOptions.Web) ?? []
+                    : []),
             cancelacion);
-
-    public async Task<ResultadoOperacion> RegistrarNegociacionAsync(
-        SolicitudNegociacion solicitud, byte idCartera, int idEmpleado, CancellationToken cancelacion = default)
-    {
-        var filas = await ejecutor.ConsultarAsync(
-            Base + "USP_REGISTRA_NEGOCIACION",
-            [
-                .. ParametrosCuenta(idCartera, solicitud.IdCuenta),
-                new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32),
-                new ParametroSp("TipoNegociacion", solicitud.TipoNegociacion, DbType.AnsiString, 50),
-                new ParametroSp("TipoPago", solicitud.TipoPago, DbType.AnsiString, 50),
-                new ParametroSp("MontoOriginal", solicitud.MontoOriginal, DbType.Decimal),
-                new ParametroSp("PorcentajeDescuento", solicitud.PorcentajeDescuento, DbType.Decimal),
-                new ParametroSp("MontoFinal", solicitud.MontoFinal, DbType.Decimal),
-                new ParametroSp("NumeroPagos", solicitud.NumeroPagos, DbType.Int32),
-                new ParametroSp("FechaPrimerPago", solicitud.FechaPrimerPago?.ToDateTime(TimeOnly.MinValue), DbType.Date),
-                new ParametroSp("Comentario", solicitud.Comentario, DbType.String, -1),
-            ],
-            MapearResultado,
-            cancelacion);
-        return Unico(filas, "El registro de la negociación no devolvió resultado.");
-    }
 
     // ------------------------ Actualiza información -------------------------
     public async Task<ResultadoOperacion> ActualizarDemograficoAsync(

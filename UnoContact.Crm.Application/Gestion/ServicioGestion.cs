@@ -1,4 +1,5 @@
 using UnoContact.Crm.Application.Abstracciones;
+using UnoContact.Crm.Application.Sesion;
 
 namespace UnoContact.Crm.Application.Gestion;
 
@@ -12,6 +13,8 @@ public sealed class ServicioGestion(
 {
     public const decimal MontoMinimoPromesa = 0.5m;
     public const int DiasMaximosPromesa = 30;
+    public const int PagosMaximosNegociacion = 61; // 60 + el inicial
+    private static readonly string[] Frecuencias = ["UN SOLO PAGO", "SEMANAL", "QUINCENAL", "MENSUAL"];
 
     public Task<IReadOnlyList<TipoGestionDto>> ConsultarTiposAsync(CancellationToken cancelacion = default) =>
         repositorio.ConsultarTiposAsync(Cartera(), cancelacion);
@@ -134,6 +137,7 @@ public sealed class ServicioGestion(
         // Días máximos de la campaña (#7); el tope = saldo lo valida la base, que tiene el saldo.
         if (solicitud.FechaPromesa > hoy.AddDays(reglas.PromesaDiasMaximo))
             throw new ArgumentException($"La fecha de promesa no puede pasar de {reglas.PromesaDiasMaximo} días.", nameof(solicitud));
+        if (solicitud.Negociacion is { } negociacion) ValidarNegociacion(solicitud, negociacion);
 
         var normalizada = solicitud with
         {
@@ -142,7 +146,30 @@ public sealed class ServicioGestion(
             RazonMora = Normalizar(solicitud.RazonMora),
             Notas = Normalizar(solicitud.Notas),
         };
-        return await repositorio.RegistrarPromesaAsync(normalizada, Cartera(), usuario.Usuario, cancelacion);
+        return await repositorio.RegistrarPromesaAsync(normalizada, Cartera(), usuario.IdEmpleado, usuario.Usuario, cancelacion);
+    }
+
+    /// <summary>Sin tope de descuento (decisión del usuario, 03/12/2026): solo se rechaza lo imposible.</summary>
+    private void ValidarNegociacion(SolicitudPromesa promesa, SolicitudNegociacion n)
+    {
+        if (!usuario.EsRoot && !usuario.Permisos.Contains(CatalogoMenu.Calculadora))
+            throw new ArgumentException("No tienes permiso para negociar.");
+        if (usuario.IdEmpleado <= 0)
+            throw new ArgumentException("Tu usuario no tiene un empleado: no puede guardar negociaciones.");
+        if (n.Saldo <= 0)
+            throw new ArgumentException("Escribe cuánto debe el cliente.");
+        if (n.PorcentajeDescuento is < 0 or >= 100)
+            throw new ArgumentException("El descuento debe ser de 0 a menos de 100 %.");
+        if (!Frecuencias.Contains(n.Frecuencia))
+            throw new ArgumentException("Elige cada cuándo va a pagar.");
+        if (n.Pagos is not { Count: > 0 and <= PagosMaximosNegociacion })
+            throw new ArgumentException("La negociación debe tener de 1 a 60 pagos.");
+        if (n.Pagos.Any(p => p.Monto < 0.01m || decimal.Round(p.Monto, 2) != p.Monto))
+            throw new ArgumentException("Hay un pago con monto inválido.");
+        if (n.Pagos.Zip(n.Pagos.Skip(1)).Any(x => x.Second.Fecha <= x.First.Fecha || x.Second.Numero != x.First.Numero + 1))
+            throw new ArgumentException("Las fechas de los pagos no están en orden.");
+        if (n.Pagos[0].Numero is not (0 or 1) || n.Pagos[0].Monto != promesa.Monto || n.Pagos[0].Fecha != promesa.FechaPromesa)
+            throw new ArgumentException("La promesa debe ser el primer pago de la negociación.");
     }
 
     public Task<IReadOnlyList<DemograficoResumen>> ConsultarDemograficosAsync(

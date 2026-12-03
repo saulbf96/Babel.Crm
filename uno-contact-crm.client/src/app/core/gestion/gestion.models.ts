@@ -1,3 +1,5 @@
+import { SolicitudNegociacion } from '../herramientas/herramientas.models';
+
 /** Modelos del módulo de Gestión (equivalente a FRM_GESTION_CARTERA). */
 export interface CuentaResumen {
   idCuenta: number;
@@ -188,6 +190,7 @@ export interface SolicitudPromesa {
   fuenteIngreso?: string | null;
   razonMora?: string | null;
   notas?: string | null;
+  negociacion?: SolicitudNegociacion | null;
 }
 
 export interface ResultadoOperacion {

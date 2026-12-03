@@ -61,6 +61,13 @@ export interface AgendaResumen {
   empleado: string | null;
 }
 
+/** Un pago del calendario de la negociación. numero 0 = pago inicial. */
+export interface PagoNegociacion {
+  numero: number;
+  fecha: string;
+  monto: number;
+}
+
 export interface NegociacionResumen {
   idNegociacion: number;
   tipoNegociacion: string | null;
@@ -73,6 +80,8 @@ export interface NegociacionResumen {
   comentario: string | null;
   fechaRegistro: string;
   empleado: string | null;
+  /** Vacío en las que vienen de BABEL. */
+  pagos: PagoNegociacion[];
 }
 
 export interface SolicitudAgenda {
@@ -82,16 +91,12 @@ export interface SolicitudAgenda {
   asunto: string | null;
 }
 
+/** Va dentro de la promesa, que es su primer pago. El saldo solo cuenta si la cuenta no trae. */
 export interface SolicitudNegociacion {
-  idCuenta: number;
-  tipoNegociacion: string;
-  tipoPago: string;
-  montoOriginal: number;
+  saldo: number;
   porcentajeDescuento: number;
-  montoFinal: number;
-  numeroPagos: number;
-  fechaPrimerPago: string | null;
-  comentario: string | null;
+  frecuencia: string;
+  pagos: PagoNegociacion[];
 }
 
 export interface SolicitudActualizaDemografico {

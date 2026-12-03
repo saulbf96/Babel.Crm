@@ -58,65 +58,6 @@
 </mat-card>
 
 @switch (modo()) {
-  @case ('calculadora') {
-    <div class="columnas">
-      <mat-card class="tarjeta">
-        <h2><mat-icon>calculate</mat-icon> Simulador de negociación</h2>
-        <mat-form-field appearance="outline">
-          <mat-label>Monto original</mat-label>
-          <input matInput type="number" [(ngModel)]="negociacion.montoOriginal" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Porcentaje de descuento</mat-label>
-          <input matInput type="number" [(ngModel)]="negociacion.porcentajeDescuento" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Número de pagos</mat-label>
-          <input matInput type="number" [(ngModel)]="negociacion.numeroPagos" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Fecha del primer pago</mat-label>
-          <input matInput type="date" [(ngModel)]="negociacion.fechaPrimerPago" />
-        </mat-form-field>
-        <button mat-flat-button color="primary" (click)="calcular()">
-          <mat-icon>sum_calculate</mat-icon> Calcular
-        </button>
-        @if (calculo(); as c) {
-          <div class="resultado">
-            <p>Monto con descuento: <strong>{{ c.montoFinal }}</strong></p>
-            <p>Abono por pago: <strong>{{ c.abono }}</strong></p>
-            <p>Total del plan: <strong>{{ c.total }}</strong></p>
-          </div>
-          <button mat-flat-button color="accent" [disabled]="guardando()" (click)="guardarNegociacion()">
-            <mat-icon>save</mat-icon> Guardar negociación
-          </button>
-        }
-      </mat-card>
-
-      <mat-card class="tarjeta">
-        <h2><mat-icon>history</mat-icon> Negociaciones guardadas</h2>
-        <div class="tabla">
-          <table>
-            <thead><tr><th>Fecha</th><th>Tipo</th><th>Descuento</th><th>Final</th><th>Pagos</th></tr></thead>
-            <tbody>
-              @for (n of negociaciones(); track n.idNegociacion) {
-                <tr>
-                  <td>{{ n.fechaRegistro }}</td>
-                  <td>{{ n.tipoNegociacion || '—' }}</td>
-                  <td>{{ n.porcentajeDescuento }}%</td>
-                  <td>{{ n.montoFinal }}</td>
-                  <td>{{ n.numeroPagos }}</td>
-                </tr>
-              } @empty {
-                <tr><td colspan="5">Sin negociaciones guardadas.</td></tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </mat-card>
-    </div>
-  }
-
   @case ('actualiza-informacion') {
     <div class="columnas">
       <mat-card class="tarjeta">

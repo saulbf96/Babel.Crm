@@ -1,4 +1,3 @@
-import { AvisosService } from '../../shared/avisos/avisos.service';
 import { DestroyRef, Injectable, NgZone, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -39,7 +38,6 @@ export class InactividadService {
   private readonly sesion = inject(SesionService);
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
-  private readonly avisos = inject(AvisosService);
   private readonly zona = inject(NgZone);
 
   private readonly restantes = signal(MINUTOS_INACTIVIDAD * 60);
@@ -127,6 +125,5 @@ export class InactividadService {
     this.detener();
     await this.sesion.cerrarSesion(); // aunque el servidor ya la haya vencido, limpia la sesión local
     await this.router.navigateByUrl('/acceso');
-    this.avisos.aviso(`Tu sesión se cerró por ${MINUTOS_INACTIVIDAD} minutos sin actividad. Vuelve a iniciar sesión.`, 10000, 'Sesión cerrada');
   }
 }

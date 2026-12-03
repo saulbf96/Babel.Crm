@@ -48,6 +48,11 @@
       </button>
       <span class="titulo">UNO Contact</span>
       <span class="espacio"></span>
+      @if (calculadora(); as c) {
+        <button mat-button type="button" matTooltip="Abrir calculadora" (click)="c.abrir()">
+          <mat-icon>calculate</mat-icon> Calculadora
+        </button>
+      }
       @if (nota(); as n) {
         <button mat-button type="button" class="boton-notas" matTooltip="Abrir mi nota" (click)="n.abrir()">
           <mat-icon>sticky_note_2</mat-icon> Notas
@@ -71,7 +76,7 @@
       </button>
     </mat-toolbar>
 
-    <main class="contenido" [class.con-burbuja]="nota()?.estado() === 'minimizada'">
+    <main class="contenido" [class.con-burbuja]="nota()?.estado() === 'minimizada' || calculadora()?.estado() === 'minimizada'">
       @if (pestanas(); as p) {
         <nav mat-tab-nav-bar [tabPanel]="panelPestanas" class="pestanas-grupo" mat-stretch-tabs="false" mat-align-tabs="start">
           @for (t of p; track t.ruta) {
@@ -88,6 +93,9 @@
   </mat-sidenav-content>
 </mat-sidenav-container>
 
+@if (sesion.tienePermiso('herramientas-calculadora')) {
+  <app-calculadora [attr.inert]="receso.activo() ? '' : null" />
+}
 @if (sesion.tienePermiso('herramientas-notas')) {
   <app-nota-rapida [attr.inert]="receso.activo() ? '' : null" />
 }

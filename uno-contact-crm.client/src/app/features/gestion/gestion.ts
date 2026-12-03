@@ -3,6 +3,7 @@ import { Component, DestroyRef, computed, effect, inject, signal } from '@angula
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -23,7 +24,7 @@ import {
   UsoCuenta,
 } from '../../core/gestion/gestion.models';
 import { GestionService } from '../../core/gestion/gestion.service';
-import { AgendaResumen, NotaResumen, TipoReceso } from '../../core/herramientas/herramientas.models';
+import { AgendaResumen, NegociacionResumen, NotaResumen, TipoReceso } from '../../core/herramientas/herramientas.models';
 import { HerramientasService } from '../../core/herramientas/herramientas.service';
 import { RecesoService } from '../../core/herramientas/receso.service';
 import { SesionService } from '../../core/sesion/sesion.service';
@@ -46,8 +47,10 @@ import {
   telefonoBonito,
   valorDato,
 } from './gestion-reglas';
+import { Plan, textoPlan } from './negociacion-reglas';
+import { DatosNegociar, NegociarDialogo } from './negociar-dialogo';
 
-type Pestana = 'gestiones' | 'promesas' | 'agenda' | 'domicilios' | 'notas';
+type Pestana = 'gestiones' | 'promesas' | 'negociaciones' | 'agenda' | 'domicilios' | 'notas';
 
 /**
  * Gestión en UNA sola pantalla (30/11/2026; reemplaza a FRM_GESTION_CARTERA y sus ventanas).
@@ -66,6 +69,7 @@ export class Gestion {
   private readonly herramientas = inject(HerramientasService);
   private readonly sesion = inject(SesionService);
   private readonly avisos = inject(AvisosService);
+  private readonly dialogo = inject(MatDialog);
   protected readonly recesos = inject(RecesoService);
   private readonly ruta = inject(ActivatedRoute);
 
@@ -92,12 +96,19 @@ export class Gestion {
   // ---------- Cuenta abierta ----------
   protected readonly cuenta = signal<CuentaDetalle | null>(null);
   protected readonly datosCampana = signal<DatoCampana[]>([]);
+  /** Con muchos datos (ej. 93) se ven solo los que traen valor, en pocos renglones; "Ver todos" abre el resto. */
+  protected readonly muchosDatos = computed(() => this.datosCampana().length > 18);
+  protected readonly verTodosDatos = signal(false);
+  protected readonly datosVisibles = computed(() =>
+    this.muchosDatos() && !this.verTodosDatos() ? this.datosCampana().filter((d) => d.valor) : this.datosCampana(),
+  );
   protected readonly telefonos = signal<TelefonoResumen[]>([]);
   protected readonly gestiones = signal<GestionResumen[]>([]);
   protected readonly promesas = signal<PromesaResumen[]>([]);
   protected readonly agenda = signal<AgendaResumen[]>([]);
   protected readonly domicilios = signal<DemograficoResumen[]>([]);
   protected readonly notas = signal<NotaResumen[]>([]);
+  protected readonly negociaciones = signal<NegociacionResumen[]>([]);
   protected readonly cargandoCuenta = signal(false);
   protected readonly ultimaGestion = computed(() => this.gestiones()[0] ?? null);
   /** Promesa ACTIVA (pendiente con fecha de hoy en adelante): solo puede haber una por cuenta, como BABEL. */
@@ -122,6 +133,10 @@ export class Gestion {
   protected readonly monto = signal<number | null>(null);
   protected readonly fechaPromesa = signal('');
   protected readonly lugar = signal('');
+  /** Negociación hecha en la ventana Negociar: su primer pago es la promesa. Se guarda con la gestión. */
+  protected readonly negociacion = signal<Plan | null>(null);
+  protected readonly textoPlan = textoPlan;
+  protected readonly puedeNegociar = computed(() => this.sesion.tienePermiso('herramientas-calculadora'));
   protected readonly razonMora = signal('');
   protected readonly fuenteIngreso = signal('');
   protected readonly comentarioEditado = signal<string | null>(null);
@@ -146,6 +161,7 @@ export class Gestion {
       fecha: this.fechaPromesa(),
       lugar: this.lugar(),
       razonMora: this.razonMora(),
+      negociacion: this.negociacion() ? textoPlan(this.negociacion()!) : '',
     }),
   );
   /** Lo que se ve en el comentario: lo que escribió el gestor o el automático. */
@@ -384,6 +400,7 @@ export class Gestion {
       this.domicilios.set(domicilios);
       // Agenda y notas no detienen la pantalla si fallan (son de Herramientas).
       this.herramientas.agenda(idCuenta).then((a) => this.agenda.set(a)).catch(() => this.agenda.set([]));
+      this.herramientas.negociaciones(idCuenta).then((n) => this.negociaciones.set(n)).catch(() => this.negociaciones.set([]));
       this.herramientas.notas(idCuenta).then((n) => this.notas.set(n)).catch(() => this.notas.set([]));
       return true;
     } catch (e) {
@@ -420,6 +437,48 @@ export class Gestion {
     }
   }
 
+  // ================= Negociar =================
+  /** Con la cuenta ya abierta: simula descuento y pagos, y los pasa a la captura como promesa. */
+  protected negociar(): void {
+    const cuenta = this.cuenta();
+    if (!cuenta) return;
+    const tipo = resultadosPara('titular', this.tipos()).find(pidePromesa);
+    const activa = this.promesaActiva();
+    const datos: DatosNegociar = {
+      numeroCuenta: cuenta.numeroCuenta,
+      cliente: cuenta.nombreCliente || 'Sin nombre',
+      saldo: cuenta.saldo,
+      hoy: this.hoy,
+      maxPromesa: this.maxPromesa(),
+      reglas: this.reglas(),
+      impedimento: activa
+        ? `Solo para hacer cuentas: ya tiene una promesa activa por ${dinero(activa.monto)} para el ${fechaCorta(activa.fechaPromesa)}.`
+        : tipo
+          ? ''
+          : 'Solo para hacer cuentas: esta campaña no tiene un resultado de promesa de pago.',
+      plan: this.negociacion(),
+    };
+    this.dialogo
+      .open<NegociarDialogo, DatosNegociar, Plan>(NegociarDialogo, { data: datos, width: '560px', maxWidth: '95vw', disableClose: true, autoFocus: 'input' })
+      .afterClosed()
+      .subscribe((plan) => {
+        if (!plan || !tipo || this.cuenta()?.idCuenta !== cuenta.idCuenta) return;
+        this.contacto.set('titular');
+        this.idTipo.set(tipo.idTipoGestion);
+        this.negociacion.set(plan);
+        this.monto.set(plan.pagos[0].monto);
+        this.fechaPromesa.set(plan.pagos[0].fecha);
+        this.error.set('');
+      });
+  }
+
+  protected quitarNegociacion(): void {
+    if (!this.negociacion()) return;
+    this.negociacion.set(null);
+    this.monto.set(null);
+    this.fechaPromesa.set('');
+  }
+
   // ================= Captura =================
   protected elegirContacto(c: Contacto): void {
     if (!this.idTelefono()) {
@@ -428,12 +487,14 @@ export class Gestion {
     }
     this.contacto.set(c);
     this.idTipo.set(null);
+    this.quitarNegociacion();
     this.comentarioEditado.set(null);
     this.error.set('');
   }
 
   protected elegirResultado(t: TipoGestion): void {
     this.idTipo.set(t.idTipoGestion);
+    if (!pidePromesa(t)) this.quitarNegociacion();
     this.comentarioEditado.set(null);
     this.error.set('');
   }
@@ -461,6 +522,7 @@ export class Gestion {
     this.monto.set(null);
     this.fechaPromesa.set('');
     this.lugar.set('');
+    this.negociacion.set(null);
     this.razonMora.set('');
     this.fuenteIngreso.set('');
     this.comentarioEditado.set(null);
@@ -516,7 +578,18 @@ export class Gestion {
 
     this.guardando.set(true);
     this.error.set('');
+    const plan = this.esPromesa() ? this.negociacion() : null;
     try {
+      // La carga del día pudo cambiar el saldo con la cuenta abierta: se revisa ANTES de guardar la gestión.
+      if (plan) {
+        const actual = await this.servicio.cuenta(cuenta.idCuenta);
+        if ((actual.saldo ?? 0) > 0 && actual.saldo !== plan.saldo) {
+          this.cuenta.set(actual);
+          this.quitarNegociacion();
+          this.error.set('El saldo de la cuenta cambió. Haz otra vez la negociación.');
+          return;
+        }
+      }
       const r = await this.servicio.registrarGestion({
         idCuenta: cuenta.idCuenta,
         idTipoGestion: this.idTipo()!,
@@ -537,6 +610,9 @@ export class Gestion {
           lugarPago: this.lugar() || null,
           razonMora: this.razonMora() || null,
           fuenteIngreso: this.fuenteIngreso() || null,
+          negociacion: plan
+            ? { saldo: plan.saldo, porcentajeDescuento: plan.descuento, frecuencia: plan.frecuencia, pagos: plan.pagos }
+            : null,
         });
       }
       if (this.proxFecha()) {
