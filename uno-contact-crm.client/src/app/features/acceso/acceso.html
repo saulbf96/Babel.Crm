@@ -1,0 +1,81 @@
+<main class="contenedor">
+  <!-- Mitad izquierda: la marca. -->
+  <section class="marca" aria-hidden="false">
+    <span class="aro aro-1" aria-hidden="true"></span>
+    <span class="aro aro-2" aria-hidden="true"></span>
+    <span class="aro aro-3" aria-hidden="true"></span>
+
+    <div class="marca-centro">
+      <img class="logo" src="brand/uno-logo-white.png" alt="UNO Contact Solutions Bureau" />
+      <!-- Frases que rotan; aria-live para que un lector de pantalla no las anuncie a cada rato. -->
+      <p class="lema" aria-live="off">
+        <span class="frase" [class.saliendo]="cambiandoFrase()">{{ frase() }}</span>
+      </p>
+    </div>
+    <p class="marca-pie">UNO Contact Solutions Bureau</p>
+  </section>
+
+
+  <!-- la mitad de el logi   de uno coctact solutios-->
+  <!-- Mitad derecha: el formulario. -->
+  <section class="acceso">
+    <div class="caja">
+      @if (enviando()) {
+        <mat-progress-bar class="progreso" mode="indeterminate" />
+      }
+      <h1 class="titulo">Iniciar sesión</h1>
+      <p class="subtitulo">Ingresa con tu usuario y contraseña.</p>
+
+      <form [formGroup]="formulario" (ngSubmit)="entrar()" autocomplete="off">
+        <mat-form-field appearance="outline" hideRequiredMarker>
+          <mat-label>Usuario</mat-label>
+          <input matInput formControlName="usuario" (input)="aMayusculas()" autocomplete="username" maxlength="50" />
+          <mat-icon matPrefix>person</mat-icon>
+          @if (formulario.controls.usuario.hasError('required')) {
+            <mat-error>Escribe tu usuario.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" hideRequiredMarker>
+          <mat-label>Contraseña</mat-label>
+          <input
+            matInput
+            formControlName="contrasena"
+            [type]="verContrasena() ? 'text' : 'password'"
+            autocomplete="current-password"
+            maxlength="30"
+          />
+          <mat-icon matPrefix>lock</mat-icon>
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            (click)="verContrasena.set(!verContrasena())"
+            [attr.aria-label]="verContrasena() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+          >
+            <mat-icon>{{ verContrasena() ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+          @if (formulario.controls.contrasena.hasError('required')) {
+            <mat-error>Escribe tu contraseña.</mat-error>
+          }
+        </mat-form-field>
+
+        @if (error(); as mensaje) {
+          <p class="error" [class.error-bloqueo]="bloqueado()" role="alert">
+            @if (bloqueado()) {
+              <mat-icon>lock</mat-icon>
+            }
+            <span>{{ mensaje }}</span>
+          </p>
+        }
+
+        <button class="btn-entrar" mat-flat-button type="submit" [disabled]="enviando() || !!bloqueado()">Entrar</button>
+        @if (bloqueado()) {
+          <p class="nota-bloqueo">Si eres otra persona, escribe tu usuario para continuar.</p>
+        }
+      </form>
+    </div>
+
+    <p class="pie">© UNO Contact Solutions Bureau</p>
+  </section>
+</main>

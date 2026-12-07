@@ -1,0 +1,105 @@
+using UnoContact.Crm.Application.Abstracciones;
+
+namespace UnoContact.Crm.Application.Gestion;
+
+/// <summary>
+/// Casos de uso de Herramientas. La cartera y el empleado SIEMPRE vienen de la
+/// sesión; el cliente nunca puede enviarlos. Equivale a los handlers Click del
+/// MenuStrip de FRM_GESTION_CARTERA.
+/// </summary>
+public sealed class ServicioHerramientas(
+    IRepositorioHerramientas repositorio,
+    IUsuarioActual usuario) : IServicioHerramientas
+{
+
+
+
+
+    public Task<RecesoActivo> IniciarRecesoAsync(string tipoReceso, CancellationToken cancelacion = default) =>
+        repositorio.IniciarRecesoAsync(Cartera(), Empleado(), Normalizar(tipoReceso) ?? "Receso", cancelacion);
+
+    public Task<ResultadoOperacion> FinalizarRecesoAsync(long idReceso, CancellationToken cancelacion = default)
+    {
+        if (idReceso <= 0) throw new ArgumentException("No hay un receso activo.", nameof(idReceso));
+        return repositorio.FinalizarRecesoAsync(idReceso, Cartera(), Empleado(), cancelacion);
+    }
+
+    public Task<IReadOnlyList<TipoRecesoDto>> ConsultarTiposRecesoAsync(CancellationToken cancelacion = default) =>
+        repositorio.ConsultarTiposRecesoAsync(usuario.IdCartera is > 0 and <= 255 ? (byte)usuario.IdCartera : null, cancelacion);
+
+    /// <summary>Usuarios sin empleado o sin cartera (p. ej. ROOT) no tienen recesos: lista vacía, sin error.</summary>
+    public Task<IReadOnlyList<RecesoResumen>> ConsultarRecesosAsync(CancellationToken cancelacion = default) =>
+        usuario.IdEmpleado <= 0 || usuario.IdCartera is < 1 or > 255
+            ? Task.FromResult<IReadOnlyList<RecesoResumen>>([])
+            : repositorio.ConsultarRecesosAsync(Cartera(), Empleado(), cancelacion);
+
+    public Task<IReadOnlyList<AgendaResumen>> ConsultarAgendaAsync(long idCuenta, CancellationToken cancelacion = default)
+    {
+        ValidarCuenta(idCuenta);
+        return repositorio.ConsultarAgendaAsync(Cartera(), idCuenta, cancelacion);
+    }
+
+    public Task<ResultadoOperacion> RegistrarAgendaAsync(SolicitudAgenda solicitud, CancellationToken cancelacion = default)
+    {
+        ValidarCuenta(solicitud.IdCuenta);
+        if (solicitud.FechaHora <= DateTime.Now)
+            throw new ArgumentException("La fecha de la llamada debe ser futura.", nameof(solicitud));
+
+        var normalizada = solicitud with
+        {
+            Telefono = Normalizar(solicitud.Telefono),
+            Asunto = Normalizar(solicitud.Asunto),
+        };
+        return repositorio.RegistrarAgendaAsync(normalizada, Cartera(), Empleado(), cancelacion);
+    }
+
+    public Task<IReadOnlyList<NegociacionResumen>> ConsultarNegociacionesAsync(long idCuenta, CancellationToken cancelacion = default)
+    {
+        ValidarCuenta(idCuenta);
+        return repositorio.ConsultarNegociacionesAsync(Cartera(), idCuenta, cancelacion);
+    }
+
+    public Task<ResultadoOperacion> ActualizarDemograficoAsync(
+        SolicitudActualizaDemografico solicitud, CancellationToken cancelacion = default)
+    {
+        ValidarCuenta(solicitud.IdCuenta);
+        var normalizada = solicitud with
+        {
+            Calle = Normalizar(solicitud.Calle),
+            Colonia = Normalizar(solicitud.Colonia),
+            CodigoPostal = Normalizar(solicitud.CodigoPostal),
+            Delegacion = Normalizar(solicitud.Delegacion),
+            Estado = Normalizar(solicitud.Estado),
+            Email = Normalizar(solicitud.Email),
+        };
+        if ((normalizada.Calle ?? normalizada.Colonia ?? normalizada.CodigoPostal ?? normalizada.Delegacion ?? normalizada.Estado ?? normalizada.Email) is null)
+            throw new ArgumentException("Captura el domicilio o el correo.", nameof(solicitud));
+        if (normalizada.Email is not null && !normalizada.Email.Contains('@'))
+            throw new ArgumentException("El correo electrónico no es válido.", nameof(solicitud));
+
+        return repositorio.ActualizarDemograficoAsync(normalizada, Cartera(), usuario.Usuario, cancelacion);
+    }
+
+    private byte Cartera()
+    {
+        if (usuario.IdCartera is < 1 or > 255)
+            throw new InvalidOperationException("La sesión no tiene una cartera activa.");
+        return (byte)usuario.IdCartera;
+    }
+
+    private int Empleado()
+    {
+        if (usuario.IdEmpleado <= 0)
+            throw new InvalidOperationException("La sesión no tiene un empleado válido.");
+        return usuario.IdEmpleado;
+    }
+
+    private static void ValidarCuenta(long idCuenta)
+    {
+        if (idCuenta <= 0) throw new ArgumentException("Selecciona una cuenta de la cartera.", nameof(idCuenta));
+    }
+
+    private static string? Normalizar(string? valor) =>
+        string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
+
+}

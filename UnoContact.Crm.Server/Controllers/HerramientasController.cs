@@ -1,0 +1,61 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using UnoContact.Crm.Application.Gestion;
+
+namespace UnoContact.Crm.Server.Controllers;
+
+/// <summary>
+/// Herramientas del FRM_GESTION_CARTERA. La cartera y el empleado se toman de la
+/// sesión en IServicioHerramientas; el cliente nunca los envía.
+/// </summary>
+[ApiController]
+[Route("api/herramientas")]
+[Authorize(Policy = "Gestion")]
+public sealed class HerramientasController(IServicioHerramientas servicio) : ControllerBase
+{
+    // --- Recesos ---
+    [HttpGet("recesos")]
+    public async Task<ActionResult<IReadOnlyList<RecesoResumen>>> Recesos(CancellationToken cancelacion) =>
+        Ok(await servicio.ConsultarRecesosAsync(cancelacion));
+
+    /// <summary>Tipos de receso con su tiempo máximo.</summary>
+    [HttpGet("tipos-receso")]
+    public async Task<ActionResult<IReadOnlyList<TipoRecesoDto>>> TiposReceso(CancellationToken cancelacion) =>
+        Ok(await servicio.ConsultarTiposRecesoAsync(cancelacion));
+
+    [HttpPost("recesos")]
+    public async Task<ActionResult<RecesoActivo>> IniciarReceso(
+        [FromBody] GuardarTextoDto solicitud, CancellationToken cancelacion) =>
+        Ok(await servicio.IniciarRecesoAsync(solicitud.Texto ?? "Receso", cancelacion));
+
+    [HttpPost("recesos/{idReceso:long}/fin")]
+    public async Task<ActionResult<ResultadoOperacion>> FinalizarReceso(
+        long idReceso, CancellationToken cancelacion) =>
+        Ok(await servicio.FinalizarRecesoAsync(idReceso, cancelacion));
+
+    // --- Siguiente llamada de la cuenta (se anota al guardar la gestión) ---
+    [HttpGet("agenda/{idCuenta:long}")]
+    public async Task<ActionResult<IReadOnlyList<AgendaResumen>>> Agenda(
+        long idCuenta, CancellationToken cancelacion) =>
+        Ok(await servicio.ConsultarAgendaAsync(idCuenta, cancelacion));
+
+    [HttpPost("agenda")]
+    public async Task<ActionResult<ResultadoOperacion>> RegistrarAgenda(
+        SolicitudAgenda solicitud, CancellationToken cancelacion) =>
+        Ok(await servicio.RegistrarAgendaAsync(solicitud, cancelacion));
+
+    // --- Negociaciones de la cuenta (solo consulta: se guardan con la promesa, en GestionController) ---
+    [HttpGet("negociaciones/{idCuenta:long}")]
+    public async Task<ActionResult<IReadOnlyList<NegociacionResumen>>> Negociaciones(
+        long idCuenta, CancellationToken cancelacion) =>
+        Ok(await servicio.ConsultarNegociacionesAsync(idCuenta, cancelacion));
+
+    // --- Domicilio y correo de la cuenta (se editan dentro de Gestión) ---
+    [HttpPut("demograficos/{idCuenta:long}")]
+    public async Task<ActionResult<ResultadoOperacion>> ActualizarDemografico(
+        long idCuenta, SolicitudActualizaDemografico solicitud, CancellationToken cancelacion) =>
+        Ok(await servicio.ActualizarDemograficoAsync(solicitud with { IdCuenta = idCuenta }, cancelacion));
+}
+
+/// <summary>Cuerpo simple para acciones que solo necesitan un texto (receso, estatus).</summary>
+public sealed record GuardarTextoDto(string? Texto);

@@ -1,0 +1,94 @@
+<div class="encabezado-perfiles">
+  <p class="explicacion"><strong>Aplica a todas las campañas.</strong> Los puestos de la empresa (dato de Recursos Humanos). Qué puede hacer cada persona lo da su perfil, no su puesto.</p>
+  <span class="espacio"></span>
+  <button mat-flat-button color="primary" type="button" (click)="nuevo()" [disabled]="guardando() || edicion()?.idPuesto === null">
+    <mat-icon>add</mat-icon> Nuevo puesto
+  </button>
+</div>
+
+@if (cargando() || guardando()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (edicion(); as e) {
+  @if (e.idPuesto === null) {
+    <ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" />
+  }
+}
+
+<table class="tabla perfiles puestos">
+  <thead>
+    <tr>
+      <th>Puesto</th>
+      <th class="col-usos">Empleados</th>
+      <th class="col-activo">Estatus</th>
+      <th class="col-acciones"></th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (p of puestos(); track p.idPuesto) {
+      <tr [class.inactivo]="!p.activo">
+        <td class="nombre-perfil">{{ nombrePuesto(p.nombre) }}</td>
+        <td class="col-usos">{{ p.empleados }}</td>
+        <td class="col-activo">
+          <span class="chip" [class.propia]="p.activo">{{ p.activo ? 'Activo' : 'Inactivo' }}</span>
+        </td>
+        <td class="col-acciones">
+          @if (confirmarEliminar() === p.idPuesto) {
+            <span class="tenue">¿Eliminar "{{ nombrePuesto(p.nombre) }}"?</span>
+            <button mat-button type="button" (click)="confirmarEliminar.set(null)">No</button>
+            <button mat-flat-button class="boton-suave peligro" type="button" (click)="eliminar(p)" [disabled]="guardando()">Sí, eliminar</button>
+          } @else {
+            <button mat-stroked-button type="button" (click)="editar(p)" [disabled]="guardando()">
+              <mat-icon>edit</mat-icon> Editar
+            </button>
+            <button
+              mat-icon-button
+              class="eliminar"
+              type="button"
+              matTooltip="Eliminar"
+              [disabled]="guardando()"
+              (click)="confirmarEliminar.set(p.idPuesto)"
+              [attr.aria-label]="'Eliminar ' + p.nombre"
+            >
+              <mat-icon>delete_outline</mat-icon>
+            </button>
+          }
+        </td>
+      </tr>
+      @if (edicion(); as e) {
+        @if (e.idPuesto === p.idPuesto) {
+          <tr class="permisos-perfil">
+            <td colspan="4">
+              <ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" />
+            </td>
+          </tr>
+        }
+      }
+    }
+  </tbody>
+</table>
+
+<ng-template #panel let-e>
+  <div class="panel-perfil panel-puesto">
+    <h3>{{ e.idPuesto === null ? 'Nuevo puesto' : 'Editar puesto' }}</h3>
+    <div class="campos-perfil">
+      <label class="crece">
+        Nombre del puesto
+        <input class="celda descripcion" [(ngModel)]="e.nombre" maxlength="100" placeholder="p. ej. Analista de calidad" aria-label="Nombre del puesto" (keyup.enter)="guardar()" />
+      </label>
+      <mat-checkbox [(ngModel)]="e.activo">Activo</mat-checkbox>
+    </div>
+    @if (e.empleados > 0) {
+      <p class="nota-perfil">
+        <mat-icon>info</mat-icon> {{ e.empleados }} empleado{{ e.empleados === 1 ? '' : 's' }} tienen este puesto; si lo desactivas, lo conservan.
+      </p>
+    }
+    <div class="pie-perfil">
+      <button mat-button type="button" (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
+      <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando()">
+        <mat-icon>save</mat-icon> {{ guardando() ? 'Guardando…' : 'Guardar' }}
+      </button>
+    </div>
+  </div>
+</ng-template>

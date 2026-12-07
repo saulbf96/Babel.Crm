@@ -1,0 +1,85 @@
+<section class="pagina">
+  <header>
+    <h1>Configuración</h1>
+    <p class="subtitulo">Estás configurando <strong>{{ sesion()?.cartera }}</strong>. Para configurar otra campaña, cámbiate a ella.</p>
+  </header>
+
+  <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false" mat-align-tabs="start">
+    <!-- ============ Árbol de tipificación ============ -->
+    <mat-tab label="Tipificación">
+      <ng-template matTabContent>
+        @if (sesion(); as s) {
+          <app-tipificacion [idCartera]="s.idCartera" [nombre]="s.cartera" />
+        }
+      </ng-template>
+    </mat-tab>
+
+    <!-- ============ Recesos ============ -->
+    <mat-tab label="Recesos">
+      <ng-template matTabContent>
+        <mat-button-toggle-group class="vista-recesos" [value]="vistaRecesos()" (change)="vistaRecesos.set($event.value)" aria-label="Recesos" hideSingleSelectionIndicator>
+          <mat-button-toggle value="tipos">Tipos de receso</mat-button-toggle>
+          <mat-button-toggle value="programados">Programados</mat-button-toggle>
+        </mat-button-toggle-group>
+        @if (vistaRecesos() === 'programados') {
+          <app-recesos-programados />
+        } @else {
+          <app-recesos-config />
+        }
+      </ng-template>
+    </mat-tab>
+
+    <!-- ============ Listas de la promesa de pago (en BABEL eran texto libre) ============ -->
+    <mat-tab label="Lugares de pago">
+      <ng-template matTabContent>
+        <app-lista-opciones
+          tipo="LUGAR_PAGO"
+          titulo="Lugar de pago"
+          ejemplo="Pago en OXXO"
+          explicacion="Dónde va a pagar el cliente."
+        />
+      </ng-template>
+    </mat-tab>
+    <mat-tab label="Razones de mora">
+      <ng-template matTabContent>
+        <app-lista-opciones
+          tipo="RAZON_MORA"
+          titulo="Razón de mora"
+          ejemplo="Cambio de trabajo"
+          explicacion="Por qué se atrasó el cliente."
+        />
+      </ng-template>
+    </mat-tab>
+    <mat-tab label="Fuentes de ingreso">
+      <ng-template matTabContent>
+        <app-lista-opciones
+          tipo="FUENTE_INGRESO"
+          titulo="Fuente de ingreso"
+          ejemplo="Remesas"
+          explicacion="De qué vive el cliente."
+        />
+      </ng-template>
+    </mat-tab>
+
+    <!-- ============ Cierre de sesión por inactividad ============ -->
+    <mat-tab label="Sesión">
+      <ng-template matTabContent>
+        <app-sesion-config />
+      </ng-template>
+    </mat-tab>
+
+    <!-- ============ Puestos (RH) ============ -->
+    <mat-tab label="Puestos">
+      <ng-template matTabContent>
+        <app-puestos />
+      </ng-template>
+    </mat-tab>
+
+    <!-- ============ Perfiles de acceso ============ -->
+    <mat-tab label="Perfiles">
+      <ng-template matTabContent>
+        <app-perfiles />
+      </ng-template>
+    </mat-tab>
+  </mat-tab-group>
+</section>

@@ -1,0 +1,146 @@
+<section class="pagina">
+  <header>
+    <h1>Campañas</h1>
+    <p class="subtitulo">Da de alta campañas y define el layout del archivo con el que se cargan sus cuentas.</p>
+  </header>
+
+  <div class="filtros">
+    <mat-form-field appearance="outline" class="buscador" subscriptSizing="dynamic">
+      <mat-label>Buscar</mat-label>
+      <mat-icon matPrefix>search</mat-icon>
+      <input matInput [ngModel]="texto()" (ngModelChange)="texto.set($event)" autocomplete="off" placeholder="Nombre de la campaña" />
+      @if (texto()) {
+        <button matSuffix mat-icon-button type="button" aria-label="Borrar búsqueda" (click)="texto.set('')">
+          <mat-icon>close</mat-icon>
+        </button>
+      }
+    </mat-form-field>
+
+    <mat-button-toggle-group [value]="estatus()" (change)="estatus.set($event.value)" aria-label="Estatus" hideSingleSelectionIndicator>
+      <mat-button-toggle value="activas">Activas</mat-button-toggle>
+      <mat-button-toggle value="inactivas">Inactivas</mat-button-toggle>
+      <mat-button-toggle value="todas">Todas</mat-button-toggle>
+    </mat-button-toggle-group>
+
+    <span class="espacio"></span>
+    <button mat-flat-button color="primary" type="button" (click)="nueva()">
+      <mat-icon>add</mat-icon> Nueva campaña
+    </button>
+  </div>
+
+  @if (cargando()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <div class="tabla-contenedor">
+    <table mat-table [dataSource]="visibles()" class="tabla">
+      <ng-container matColumnDef="num">
+        <th mat-header-cell *matHeaderCellDef class="col-num">#</th>
+        <td mat-cell *matCellDef="let c; let i = index" class="col-num">{{ i + 1 }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="nombre">
+        <th mat-header-cell *matHeaderCellDef>Campaña</th>
+        <td mat-cell *matCellDef="let c" class="nombre">{{ c.nombre }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="layout">
+        <th mat-header-cell *matHeaderCellDef>Layout</th>
+        <td mat-cell *matCellDef="let c">
+          @if (c.versionLayout) {
+            <span class="chip aviso">v{{ c.versionLayout }}</span>
+            <span class="tenue">{{ c.campos }} columnas · {{ c.fechaLayout | date: 'dd/MM/yyyy' }}</span>
+          } @else {
+            <span class="chip no">Sin layout</span>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="resultados">
+        <th mat-header-cell *matHeaderCellDef>Resultados</th>
+        <td mat-cell *matCellDef="let c">
+          @if (c.resultadosPropios) {
+            <span class="chip propia">Propia</span>
+          } @else {
+            <span class="chip no">General</span>
+          }
+          <span class="tenue">{{ c.resultadosEnLista }} · promesa {{ c.promesaDiasMaximo }} días</span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="cuentas">
+        <th mat-header-cell *matHeaderCellDef class="numero">Cuentas</th>
+        <td mat-cell *matCellDef="let c" class="numero">{{ c.cuentas | number }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="personal">
+        <th mat-header-cell *matHeaderCellDef class="numero">Personal</th>
+        <td mat-cell *matCellDef="let c" class="numero">{{ c.empleados | number }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="estatus">
+        <th mat-header-cell *matHeaderCellDef>Estatus</th>
+        <td mat-cell *matCellDef="let c">
+          <span [class]="c.activo ? 'chip ok' : 'chip no'">{{ c.activo ? 'Activa' : 'Inactiva' }}</span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="acciones">
+        <th mat-header-cell *matHeaderCellDef>Acciones</th>
+        <td mat-cell *matCellDef="let c">
+          <div class="acciones">
+            <button mat-stroked-button type="button" (click)="editar(c)">
+              <mat-icon>edit</mat-icon> Editar
+            </button>
+            <button mat-stroked-button type="button" (click)="layout(c)">
+              <mat-icon>view_column</mat-icon> Layout
+            </button>
+          </div>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columnas"></tr>
+      <tr mat-row *matRowDef="let fila; columns: columnas"></tr>
+    </table>
+
+    @if (!cargando() && visibles().length === 0) {
+      <p class="vacio">No hay campañas{{ texto() ? ' que coincidan con la búsqueda' : '' }}.</p>
+    }
+  </div>
+</section>
+
+<ng-template #dlgCampana>
+  <form class="panel" (ngSubmit)="guardarCampana()">
+    <div class="panel-titulo">
+      <mat-icon>campaign</mat-icon>
+      <h2>{{ editando() ? 'Editar campaña' : 'Nueva campaña' }}</h2>
+      <app-cerrar-ventana />
+    </div>
+
+    <mat-form-field appearance="outline" class="completo">
+      <mat-label>Nombre de la campaña</mat-label>
+      <input matInput [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" name="nombre" maxlength="75" autocomplete="off" required />
+      <mat-hint>Se guarda en mayúsculas. Ej. LEGAL</mat-hint>
+    </mat-form-field>
+
+    @if (editando(); as c) {
+      <mat-slide-toggle [checked]="activa()" (change)="activa.set($event.checked)" name="activa">
+        {{ activa() ? 'Activa' : 'Inactiva' }}
+      </mat-slide-toggle>
+      @if (!activa() && c.empleados > 0) {
+        <p class="nota-error">Tiene {{ c.empleados }} personas activas. Muévelas con Asignación de cartera antes de desactivarla.</p>
+      }
+    }
+
+    @if (errorVentana()) {
+      <p class="nota-error">{{ errorVentana() }}</p>
+    }
+
+    <div class="panel-botones">
+      <button mat-button type="button" (click)="cerrarVentana()">Cancelar</button>
+      <button mat-flat-button color="primary" type="submit" [disabled]="guardando()">
+        {{ editando() ? 'Guardar' : 'Crear campaña' }}
+      </button>
+    </div>
+  </form>
+</ng-template>

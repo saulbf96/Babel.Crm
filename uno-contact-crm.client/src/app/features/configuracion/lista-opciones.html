@@ -1,0 +1,80 @@
+<div class="encabezado-perfiles">
+  <p class="explicacion">{{ explicacion() }}</p>
+  <span class="espacio"></span>
+  @if (editable()) {
+    <button mat-flat-button color="primary" type="button" (click)="nuevo()" [disabled]="guardando() || edicion()?.id === null">
+      <mat-icon>add</mat-icon> Agregar
+    </button>
+  }
+</div>
+
+<app-lista-de [tipo]="tipo()" [opciones]="paraElegir()" [bloqueado]="cargando() || guardando() || edicion() !== null" (cambio)="abrir($event)" />
+
+@if (cargando() || guardando()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (edicion(); as e) {
+  @if (e.id === null) {
+    <ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" />
+  }
+}
+
+<table class="tabla perfiles puestos">
+  <thead>
+    <tr>
+      <th>{{ titulo() }}</th>
+      <th class="col-activo">Estatus</th>
+      <th class="col-acciones"></th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (o of lista(); track o.idOpcion) {
+      <tr [class.inactivo]="!o.activo">
+        <td class="nombre-perfil">{{ o.nombre }}</td>
+        <td class="col-activo"><span class="chip" [class.propia]="o.activo">{{ o.activo ? 'Activo' : 'Inactivo' }}</span></td>
+        <td class="col-acciones">
+          @if (editable()) {
+            @if (confirmarEliminar() === o.idOpcion) {
+              <span class="tenue">¿Eliminar "{{ o.nombre }}"?</span>
+              <button mat-button type="button" (click)="confirmarEliminar.set(null)">No</button>
+              <button mat-flat-button class="boton-suave peligro" type="button" (click)="eliminar(o)" [disabled]="guardando()">Sí, eliminar</button>
+            } @else {
+              <button mat-stroked-button type="button" (click)="editar(o)" [disabled]="guardando()"><mat-icon>edit</mat-icon> Editar</button>
+              <button mat-icon-button class="eliminar" type="button" matTooltip="Eliminar" [disabled]="guardando()"
+                      (click)="confirmarEliminar.set(o.idOpcion)" [attr.aria-label]="'Eliminar ' + o.nombre">
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            }
+          }
+        </td>
+      </tr>
+      @if (edicion(); as e) {
+        @if (e.id === o.idOpcion) {
+          <tr class="permisos-perfil">
+            <td colspan="3"><ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" /></td>
+          </tr>
+        }
+      }
+    }
+  </tbody>
+</table>
+
+<ng-template #panel let-e>
+  <div class="panel-perfil panel-puesto">
+    <h3>{{ e.id === null ? 'Agregar a ' + titulo().toLowerCase() : 'Editar' }}</h3>
+    <div class="campos-perfil">
+      <label class="crece">
+        {{ titulo() }}
+        <input class="celda descripcion" [(ngModel)]="e.nombre" maxlength="100" [placeholder]="ejemplo() ? 'p. ej. ' + ejemplo() : ''" [attr.aria-label]="titulo()" (keyup.enter)="guardar()" />
+      </label>
+      <mat-checkbox [(ngModel)]="e.activo">Activo</mat-checkbox>
+    </div>
+    <div class="pie-perfil">
+      <button mat-button type="button" (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
+      <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando()">
+        <mat-icon>save</mat-icon> {{ guardando() ? 'Guardando…' : 'Guardar' }}
+      </button>
+    </div>
+  </div>
+</ng-template>

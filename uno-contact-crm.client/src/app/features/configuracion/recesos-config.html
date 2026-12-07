@@ -1,0 +1,86 @@
+<div class="encabezado-perfiles">
+  <p class="explicacion">Los recesos que puede tomar el gestor y cuántos minutos tiene cada uno. Si se pasa, al regresar se le avisa.</p>
+  <span class="espacio"></span>
+  @if (editable()) {
+    <button mat-flat-button color="primary" type="button" (click)="nuevo()" [disabled]="guardando() || edicion()?.id === null">
+      <mat-icon>add</mat-icon> Nuevo receso
+    </button>
+  }
+</div>
+
+<app-lista-de [tipo]="'RECESO'" [opciones]="paraElegir()" [bloqueado]="cargando() || guardando() || edicion() !== null" (cambio)="abrir($event)" />
+
+@if (cargando() || guardando()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (edicion(); as e) {
+  @if (e.id === null) {
+    <ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" />
+  }
+}
+
+<table class="tabla perfiles puestos">
+  <thead>
+    <tr>
+      <th>Receso</th>
+      <th class="col-usos">Minutos</th>
+      <th class="col-activo">Estatus</th>
+      <th class="col-acciones"></th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (r of lista(); track r.idTipoReceso) {
+      <tr [class.inactivo]="!r.activo">
+        <td class="nombre-perfil">{{ r.nombre }}</td>
+        <td class="col-usos">{{ r.minutosMaximo }}</td>
+        <td class="col-activo"><span class="chip" [class.propia]="r.activo">{{ r.activo ? 'Activo' : 'Inactivo' }}</span></td>
+        <td class="col-acciones">
+          @if (editable()) {
+            @if (confirmarEliminar() === r.idTipoReceso) {
+              <span class="tenue">¿Eliminar "{{ r.nombre }}"?</span>
+              <button mat-button type="button" (click)="confirmarEliminar.set(null)">No</button>
+              <button mat-flat-button class="boton-suave peligro" type="button" (click)="eliminar(r)" [disabled]="guardando()">Sí, eliminar</button>
+            } @else {
+              <button mat-stroked-button type="button" (click)="editar(r)" [disabled]="guardando()"><mat-icon>edit</mat-icon> Editar</button>
+              <button mat-icon-button class="eliminar" type="button" matTooltip="Eliminar" [disabled]="guardando()"
+                      (click)="confirmarEliminar.set(r.idTipoReceso)" [attr.aria-label]="'Eliminar ' + r.nombre">
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            }
+          }
+        </td>
+      </tr>
+      @if (edicion(); as e) {
+        @if (e.id === r.idTipoReceso) {
+          <tr class="permisos-perfil">
+            <td colspan="4"><ng-container *ngTemplateOutlet="panel; context: { $implicit: e }" /></td>
+          </tr>
+        }
+      }
+    }
+  </tbody>
+</table>
+
+<ng-template #panel let-e>
+  <div class="panel-perfil panel-puesto">
+    <h3>{{ e.id === null ? 'Nuevo receso' : 'Editar receso' }}</h3>
+    <div class="campos-perfil">
+      <label class="crece">
+        Nombre
+        <input class="celda descripcion" [(ngModel)]="e.nombre" maxlength="50" placeholder="p. ej. Junta" aria-label="Nombre del receso" (keyup.enter)="guardar()" />
+      </label>
+      <label>
+        Minutos permitidos
+        <input class="celda numero" type="number" min="1" max="240" [(ngModel)]="e.minutos" aria-label="Minutos permitidos" (keyup.enter)="guardar()" />
+      </label>
+      <mat-checkbox [(ngModel)]="e.activo">Activo</mat-checkbox>
+    </div>
+    <div class="pie-perfil">
+      <button mat-button type="button" (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
+      <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando()">
+        <mat-icon>save</mat-icon> {{ guardando() ? 'Guardando…' : 'Guardar' }}
+      </button>
+    </div>
+  </div>
+</ng-template>

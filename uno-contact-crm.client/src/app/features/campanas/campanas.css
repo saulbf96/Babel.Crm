@@ -1,0 +1,145 @@
+.pagina {
+  padding: 24px;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 26px;
+  font-weight: 700;
+  color: #012169;
+}
+
+.subtitulo {
+  margin: 0 0 18px;
+  color: #64748b;
+}
+
+.filtros {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.buscador {
+  width: 320px;
+  max-width: 100%;
+}
+
+.espacio {
+  flex: 1;
+}
+
+.tabla-contenedor {
+  overflow-x: auto;
+}
+
+.tabla {
+  width: 100%;
+  background: transparent;
+}
+
+.col-num {
+  width: 40px;
+  color: #64748b;
+}
+
+.nombre {
+  font-weight: 600;
+  color: #012169;
+}
+
+.numero {
+  text-align: right;
+  padding-right: 18px;
+}
+
+.tenue {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.chip {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-right: 6px;
+}
+
+.chip.ok {
+  background: #e3f3e8;
+  color: #1f7a3d;
+}
+
+.chip.no {
+  background: #eceff3;
+  color: #64748b;
+}
+
+.chip.aviso {
+  background: #e7f2fb;
+  color: #0b5cab;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.vacio {
+  color: #64748b;
+  padding: 24px 4px;
+}
+
+/* ---- Ventana Nueva / Editar campaña ---- */
+.panel {
+  border-top: 4px solid #009cde;
+  background: #ffffff;
+  padding: 18px 22px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.panel-titulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #003087;
+  margin-bottom: 12px;
+}
+
+.panel-titulo h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.completo {
+  width: 100%;
+}
+
+.nota-error {
+  margin: 6px 0 0;
+  color: #c20412;
+  font-size: 13px;
+}
+
+.panel-botones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* #7: columna Resultados (lista propia resaltada en azul suave; general en gris como "Sin layout"). */
+.chip.propia {
+  background: rgba(0, 48, 135, 0.1);
+  color: #012169;
+}
+

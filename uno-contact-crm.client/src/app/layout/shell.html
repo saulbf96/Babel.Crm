@@ -1,0 +1,148 @@
+<!-- En receso nada de atrás responde, ni con el teclado (inert): la captura a medias se conserva. -->
+<mat-sidenav-container class="contenedor" [attr.inert]="receso.activo() ? '' : null">
+  <mat-sidenav #menu [mode]="esMovil() ? 'over' : 'side'" [opened]="!esMovil()" class="menu">
+    <mat-nav-list>
+      @for (seccion of secciones(); track seccion.grupo ?? '_') {
+        @if (seccion.grupo; as grupo) {
+          <!-- Grupo que se abre y se cierra (se recuerda cómo lo dejó el usuario). -->
+          <button
+            type="button"
+            class="grupo"
+            [class.cerrado]="!abierto(grupo)"
+            [class.actual]="grupoActual() === grupo"
+            (click)="alternarGrupo(grupo)"
+            [attr.aria-expanded]="abierto(grupo)"
+          >
+            <span>{{ grupo }}</span>
+            <mat-icon class="flecha">expand_more</mat-icon>
+          </button>
+        }
+        @if (!seccion.grupo || abierto(seccion.grupo)) {
+          @for (opcion of seccion.opciones; track opcion.clave) {
+            <a
+              mat-list-item
+              [routerLink]="opcion.ruta"
+              [activated]="opcionActiva(opcion)"
+              (click)="esMovil() && menu.close()"
+              [class.submenu]="!!opcion.grupo"
+            >
+              <mat-icon matListItemIcon>{{ opcion.icono }}</mat-icon>
+              <span matListItemTitle>{{ opcion.titulo }}</span>
+            </a>
+          }
+        }
+      }
+    </mat-nav-list>
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <mat-toolbar class="barra">
+      <!-- Abierto: menu_open (al dar clic se cierra). Cerrado: menu. -->
+      <button
+        mat-icon-button
+        (click)="menu.toggle()"
+        [attr.aria-label]="menu.opened ? 'Ocultar menú' : 'Mostrar menú'"
+        [matTooltip]="menu.opened ? 'Ocultar menú' : 'Mostrar menú'"
+      >
+        <mat-icon>{{ menu.opened ? 'menu_open' : 'menu' }}</mat-icon>
+      </button>
+      <span class="titulo">UNO Contact</span>
+      <span class="espacio"></span>
+      @if (calculadora(); as c) {
+        <button mat-button type="button" matTooltip="Abrir calculadora" (click)="c.abrir()">
+          <mat-icon>calculate</mat-icon> Calculadora
+        </button>
+      }
+      @if (nota(); as n) {
+        <button mat-button type="button" class="boton-notas" matTooltip="Abrir mi nota" (click)="n.abrir()">
+          <mat-icon>sticky_note_2</mat-icon> Notas
+        </button>
+      }
+      <span class="reloj hora" [matTooltip]="fechaHoy()">
+        <mat-icon>schedule</mat-icon>{{ horaActual() }}
+      </span>
+      <span
+        class="reloj"
+        [class.aviso]="inactividad.nivel() === 'aviso'"
+        [class.critico]="inactividad.nivel() === 'critico'"
+        role="timer"
+        [matTooltip]="'La sesión se cierra tras ' + inactividad.minutos() + ' minutos sin actividad.'"
+      >
+        <mat-icon>timer</mat-icon>{{ inactividad.reloj() }}
+      </span>
+      <span class="usuario">{{ sesion.usuario() }} · {{ sesion.cartera() }}</span>
+      <button mat-icon-button (click)="salir()" aria-label="Cerrar sesión" title="Cerrar sesión">
+        <mat-icon>logout</mat-icon>
+      </button>
+    </mat-toolbar>
+
+    <main class="contenido" [class.con-burbuja]="nota()?.estado() === 'minimizada' || calculadora()?.estado() === 'minimizada'">
+      @if (pestanas(); as p) {
+        <nav mat-tab-nav-bar [tabPanel]="panelPestanas" class="pestanas-grupo" mat-stretch-tabs="false" mat-align-tabs="start">
+          @for (t of p; track t.ruta) {
+            <a mat-tab-link [routerLink]="t.ruta" [active]="rutaActiva(t.ruta)">{{ t.titulo }}</a>
+          }
+        </nav>
+        <mat-tab-nav-panel #panelPestanas />
+      }
+      @if (recesoProgramado.aviso(); as t) {
+        <div class="franja-receso" role="status"><mat-icon>free_breakfast</mat-icon> {{ t }}</div>
+      }
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>
+
+@if (sesion.tienePermiso('herramientas-calculadora')) {
+  <app-calculadora [attr.inert]="receso.activo() ? '' : null" />
+}
+@if (sesion.tienePermiso('herramientas-notas')) {
+  <app-nota-rapida [attr.inert]="receso.activo() ? '' : null" />
+}
+
+<!-- Receso: cubre TODA la app (menú incluido); solo deja regresar o cerrar sesión. -->
+@if (receso.porConfirmar(); as t) {
+  <div class="receso-fondo" role="dialog" aria-modal="true" aria-labelledby="confirmar-receso-titulo" (keydown.escape)="receso.cancelarPedido()">
+    <div class="receso-tarjeta confirmar">
+      <mat-icon class="receso-icono">free_breakfast</mat-icon>
+      <h2 id="confirmar-receso-titulo">¿Iniciar receso: {{ t.nombre }}?</h2>
+      <p class="receso-nota">Tiempo permitido: {{ t.minutosMaximo }} min. Al iniciar, la pantalla se bloquea hasta que regreses.</p>
+      <div class="receso-botones">
+        <button mat-button type="button" (click)="receso.cancelarPedido()" [disabled]="receso.iniciando()" cdkFocusInitial>Cancelar</button>
+        <button mat-flat-button color="primary" type="button" (click)="receso.confirmar()" [disabled]="receso.iniciando()">
+          {{ receso.iniciando() ? 'Iniciando…' : 'Sí, iniciar receso' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (receso.actual(); as r) {
+  <div class="receso-fondo" role="dialog" aria-modal="true" aria-labelledby="receso-titulo">
+    <div class="receso-tarjeta">
+      <mat-icon class="receso-icono">free_breakfast</mat-icon>
+      <h2 id="receso-titulo">Estás en receso: {{ r.tipo }}</h2>
+      @if (r.finMs) {
+        <!-- Programado por el administrador: sin botón de regresar, se quita solo a su hora. -->
+        <div class="receso-tiempo">{{ formatoReloj(receso.restan()) }}</div>
+        <p class="receso-nota">Regresas a las {{ r.regreso }}</p>
+      } @else {
+      <div class="receso-tiempo" [class.excedido]="receso.excedido() > 0">{{ formatoReloj(receso.segundos()) }}</div>
+      @if (r.maximo) {
+        @if (receso.excedido() > 0) {
+          <p class="receso-nota excedido">Te pasaste {{ receso.excedido() }} min de los {{ r.maximo }} permitidos.</p>
+        } @else {
+          <p class="receso-nota">Tiempo permitido: {{ r.maximo }} min</p>
+        }
+      }
+      <button mat-flat-button color="primary" type="button" (click)="receso.terminar()" [disabled]="receso.terminando()">
+        <mat-icon>play_arrow</mat-icon> {{ receso.terminando() ? 'Regresando…' : 'Regresar a trabajar' }}
+      </button>
+      }
+      <button mat-button type="button" class="receso-salir" (click)="salir()" [disabled]="receso.terminando()">
+        <mat-icon>logout</mat-icon> Cerrar sesión
+      </button>
+      <p class="receso-aviso-salir">Si cierras sesión, tu receso sigue contando hasta que regreses.</p>
+    </div>
+  </div>
+}

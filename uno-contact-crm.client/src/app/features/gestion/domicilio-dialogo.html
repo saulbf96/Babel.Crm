@@ -1,0 +1,38 @@
+<form class="panel" novalidate (ngSubmit)="guardar()">
+  <div class="titulo">
+    <mat-icon aria-hidden="true">home</mat-icon>
+    <h2>{{ datos.domicilio ? 'Editar domicilio y correo' : 'Agregar domicilio o correo' }}</h2>
+    <app-cerrar-ventana />
+  </div>
+
+  <div class="campos">
+    <label class="campo ancho">Calle y número
+      <input type="text" name="calle" maxlength="200" autocomplete="off" [ngModel]="calle()" (ngModelChange)="calle.set($event)" />
+    </label>
+    <label class="campo">Colonia
+      <input type="text" name="colonia" maxlength="200" autocomplete="off" [ngModel]="colonia()" (ngModelChange)="colonia.set($event)" />
+    </label>
+    <label class="campo">Código postal
+      <input type="text" name="cp" inputmode="numeric" maxlength="10" autocomplete="off" [ngModel]="codigoPostal()" (ngModelChange)="codigoPostal.set($event)" />
+    </label>
+    <label class="campo">Delegación o municipio
+      <input type="text" name="delegacion" maxlength="200" autocomplete="off" [ngModel]="delegacion()" (ngModelChange)="delegacion.set($event)" />
+    </label>
+    <label class="campo">Estado
+      <input type="text" name="estado" maxlength="200" autocomplete="off" [ngModel]="estado()" (ngModelChange)="estado.set($event)" />
+    </label>
+    <label class="campo ancho">Correo
+      <input type="email" name="email" maxlength="150" autocomplete="off" [ngModel]="email()" (ngModelChange)="email.set($event)" />
+    </label>
+  </div>
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  <div class="botones">
+    <button mat-button type="button" mat-dialog-close [disabled]="guardando()">Cancelar</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="guardando()">
+      {{ guardando() ? 'Guardando…' : datos.domicilio ? 'Guardar' : 'Agregar' }}
+    </button>
+  </div>
+</form>

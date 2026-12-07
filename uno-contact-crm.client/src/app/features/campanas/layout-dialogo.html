@@ -1,0 +1,239 @@
+<div class="panel">
+  <div class="titulo">
+    <mat-icon>view_column</mat-icon>
+    <h2>Layout de {{ campana.nombre }}</h2>
+    <app-cerrar-ventana />
+  </div>
+  <p class="detalle">
+    @if (vigente(); as v) {
+      Versión vigente <strong>v{{ v.version }}</strong> · {{ v.campos.length }} columnas ·
+      {{ v.origen === 'ARCHIVO' ? 'leída de ' + (v.nombreArchivo || 'archivo') : 'capturada en pantalla' }} ·
+      {{ v.usuario }} · {{ v.fechaRegistro | date: 'dd/MM/yyyy HH:mm' }}
+    } @else if (!cargando()) {
+      Esta campaña aún no tiene layout. Captúralo en pantalla o léelo de un archivo de ejemplo.
+    }
+  </p>
+
+  @if (cargando() || leyendo() || guardando()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <div class="barra">
+    <button mat-stroked-button type="button" (click)="agregar()" [disabled]="!!viendo() || leyendo()">
+      <mat-icon>add</mat-icon> Agregar columna
+    </button>
+    <button
+      mat-stroked-button
+      type="button"
+      (click)="elegirArchivo()"
+      [disabled]="!!viendo() || leyendo()"
+      [matTooltip]="filas().length ? 'Agrega las columnas nuevas que traiga el archivo' : 'Lee columnas y tipos de un archivo con datos'"
+    >
+      <mat-icon>upload_file</mat-icon> {{ leyendo() ? 'Leyendo…' : 'Leer desde archivo' }}
+    </button>
+    <input #archivo type="file" accept=".xlsx,.csv,.txt" hidden (change)="leerArchivo($event)" />
+
+    @if (versiones().length > 1) {
+      <label class="versiones">
+        Ver versión
+        <select [value]="viendo()?.version ?? vigente()?.version" (change)="verVersion($any($event.target).value)">
+          @for (v of versiones(); track v.version) {
+            <option [value]="v.version">
+              v{{ v.version }}{{ v.vigente ? ' (vigente)' : '' }} · {{ v.campos }} col. · {{ v.fechaRegistro | date: 'dd/MM/yy' }}
+            </option>
+          }
+        </select>
+      </label>
+    }
+
+    <span class="espacio"></span>
+    @if (conteo().vacias > 0 && !viendo()) {
+      <mat-checkbox [checked]="ocultarVacias()" (change)="ocultarVacias.set($event.checked)">
+        Ocultar vacías ({{ conteo().vacias }})
+      </mat-checkbox>
+    }
+  </div>
+
+  @if (viendo(); as v) {
+    <div class="nota info">
+      <mat-icon>history</mat-icon>
+      <span>Estás viendo la versión <strong>v{{ v.version }}</strong> ({{ v.usuario }}, {{ v.fechaRegistro | date: 'dd/MM/yyyy HH:mm' }}). Solo lectura.</span>
+      <button mat-button type="button" (click)="usarComoBase()">Usar como base</button>
+      <button mat-button type="button" (click)="verVersion('0')">Volver a la vigente</button>
+    </div>
+  } @else if (archivoLeido(); as a) {
+    <div class="nota info">
+      <mat-icon>description</mat-icon>
+      <span>
+        Se leyó <strong>{{ a.nombre }}</strong>: {{ a.filas | number }} filas, {{ a.columnas }} columnas.
+        @if (conteo().nuevas && vigente()) { <strong>{{ conteo().nuevas }}</strong> columnas nuevas. }
+        @if (conteo().noVienen) { <strong>{{ conteo().noVienen }}</strong> del layout no vienen en el archivo. }
+        Revisa el tipo y a dónde va cada una.
+      </span>
+      @if (conteo().noVienen) {
+        <button mat-button type="button" (click)="quitarNoVienen()">Quitar las que no vienen</button>
+      }
+    </div>
+  }
+
+  <div class="tabla-contenedor">
+    <table class="tabla-layout">
+      <thead>
+        <tr>
+          <th class="col-num">#</th>
+          <th>Columna en el archivo</th>
+          <th>Etiqueta en pantalla</th>
+          <th>Tipo de dato</th>
+          <th>Va a</th>
+          <th class="centro" matTooltip="Si viene vacía, la fila se rechaza">Oblig.</th>
+          <th class="centro">
+            <div class="encabezado-gestor" matTooltip="Lo que se marque se le muestra al gestor al gestionar la cuenta">
+              <span>Gestor</span>
+              <mat-checkbox
+                [checked]="gestorTodas()"
+                [indeterminate]="gestorAlgunas()"
+                (change)="marcarGestorTodas($event.checked)"
+                [disabled]="!!viendo() || filas().length === 0"
+                aria-label="Marcar o desmarcar todas para el gestor"
+              />
+              <span class="todas">{{ gestorTodas() ? 'Quitar todas' : 'Marcar todas' }}</span>
+            </div>
+          </th>
+          <th>En el archivo</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (x of visibles(); track x.indice) {
+          @let f = x.fila;
+          @let i = x.indice;
+          <tr [class.nueva]="f.estado === 'nueva'" [class.no-viene]="f.estado === 'no-viene'" [class.ignorada]="f.destino === 'IGNORAR'">
+            <td class="col-num">{{ f.orden }}</td>
+            <td>
+              <input
+                [ngModel]="f.columna"
+                (ngModelChange)="cambiar(i, 'columna', $event)"
+                [disabled]="!!viendo()"
+                maxlength="128"
+                placeholder="Nombre exacto del encabezado"
+                aria-label="Columna en el archivo"
+              />
+              @if (f.estado === 'nueva' && vigente()) {
+                <span class="marca nueva">Nueva</span>
+              } @else if (f.estado === 'no-viene') {
+                <span class="marca no-viene">No viene</span>
+              }
+            </td>
+            <td>
+              <input
+                [ngModel]="f.etiqueta"
+                (ngModelChange)="cambiar(i, 'etiqueta', $event)"
+                [disabled]="!!viendo()"
+                maxlength="100"
+                [placeholder]="f.columna"
+                aria-label="Etiqueta en pantalla"
+              />
+            </td>
+            <td>
+              <select [ngModel]="f.tipoDato" (ngModelChange)="cambiarTipo(i, $event)" [disabled]="!!viendo()" aria-label="Tipo de dato">
+                @for (t of tipos; track t.valor) {
+                  <option [value]="t.valor">{{ t.texto }}</option>
+                }
+              </select>
+            </td>
+            <td>
+              <select
+                [ngModel]="f.destino"
+                (ngModelChange)="cambiarDestino(i, $event)"
+                [disabled]="!!viendo()"
+                [class.llave]="f.destino === 'LLAVE'"
+                aria-label="A dónde va"
+              >
+                @for (d of destinos; track d.valor) {
+                  <option [value]="d.valor">{{ d.texto }}</option>
+                }
+              </select>
+            </td>
+            <td class="centro">
+              <mat-checkbox
+                [checked]="f.obligatorio"
+                (change)="cambiar(i, 'obligatorio', $event.checked)"
+                [disabled]="!!viendo() || f.destino === 'LLAVE' || f.destino === 'IGNORAR'"
+                aria-label="Obligatoria"
+              />
+            </td>
+            <td class="centro">
+              <mat-checkbox
+                [checked]="f.visibleGestor"
+                (change)="cambiar(i, 'visibleGestor', $event.checked)"
+                [disabled]="!!viendo() || f.destino === 'IGNORAR'"
+                aria-label="Se ve en el Gestor"
+              />
+            </td>
+            <td class="archivo">
+              @if (f.vacios !== null) {
+                <span [class.vacia]="f.vacios === 100">{{ f.vacios === 100 ? 'Vacía' : f.vacios + '% vacíos' }}</span>
+                @if (f.ejemplos.length) {
+                  <span class="ejemplo" [matTooltip]="f.ejemplos.join(' · ')">Ej. {{ f.ejemplos[0] }}</span>
+                }
+              } @else {
+                <span class="tenue">—</span>
+              }
+            </td>
+            <td class="acciones">
+              @if (!viendo()) {
+                <button mat-icon-button type="button" (click)="mover(i, -1)" [disabled]="i === 0" matTooltip="Subir" aria-label="Subir">
+                  <mat-icon>arrow_upward</mat-icon>
+                </button>
+                <button mat-icon-button type="button" (click)="mover(i, 1)" [disabled]="i === filas().length - 1" matTooltip="Bajar" aria-label="Bajar">
+                  <mat-icon>arrow_downward</mat-icon>
+                </button>
+                <button mat-icon-button type="button" class="quitar" (click)="quitar(i)" matTooltip="Quitar del layout" aria-label="Quitar">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          @if (!cargando()) {
+            <tr>
+              <td colspan="9" class="vacio">Sin columnas. Usa <strong>Agregar columna</strong> o <strong>Leer desde archivo</strong>.</td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (!viendo()) {
+    <div class="pie">
+      <div class="resumen">
+        @if (filas().length) {
+          {{ conteo().total }} columnas · {{ conteo().seGuardan }} se guardan · {{ conteo().ignoradas }} ignoradas
+        }
+        @if (errores().length && filas().length) {
+          <ul class="errores">
+            @for (e of errores(); track e) {
+              <li>{{ e }}</li>
+            }
+          </ul>
+        }
+      </div>
+      <div class="botones">
+        <button mat-button type="button" (click)="cerrar()">Cancelar</button>
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          (click)="guardar()"
+          [disabled]="!modificado() || errores().length > 0 || guardando()"
+        >
+          <mat-icon>save</mat-icon>
+          Guardar {{ vigente() ? 'versión ' + (vigente()!.version + 1) : 'layout' }}
+        </button>
+      </div>
+    </div>
+  } @else {
+    <div class="pie"><span></span><button mat-button type="button" (click)="cerrar()">Cerrar</button></div>
+  }
+</div>

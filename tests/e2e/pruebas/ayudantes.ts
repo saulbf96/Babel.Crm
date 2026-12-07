@@ -1,0 +1,232 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+
+// Pasos que se repiten en varias pruebas. Si cambia la pantalla, se arregla SOLO aquí.
+// Las contraseñas NUNCA van en el código: salen de variables de la PowerShell.
+//   $env:E2E_USUARIO / $env:E2E_CONTRASENA              -> gestor (telefónico), entra a Gestión
+//   $env:E2E_ADMIN_USUARIO / $env:E2E_ADMIN_CONTRASENA  -> Administrador de la campaña de la cuenta de prueba
+
+/** Cuenta de prueba (está en BANCO_AZTECA_LEGAL). Las pruebas que guardan SOLO tocan esta cuenta. */
+export const CUENTA_PRUEBA = '1-99-9999-999999';
+
+/** Todo lo que guardan las pruebas lleva este inicio en el comentario: así lo borra la limpieza. */
+export const MARCA = 'Prueba Playwright';
+
+export function comentarioPrueba(que: string): string {
+  return `${MARCA} ${que} ${Date.now()}`;
+}
+
+function variable(nombre: string): string {
+  const valor = process.env[nombre];
+  if (!valor) throw new Error(`Falta $env:${nombre} en la PowerShell.`);
+  return valor;
+}
+
+export const gestor = () => ({ usuario: variable('E2E_USUARIO'), contrasena: variable('E2E_CONTRASENA') });
+export const admin = () => ({ usuario: variable('E2E_ADMIN_USUARIO'), contrasena: variable('E2E_ADMIN_CONTRASENA') });
+
+/** Inicia sesión con el usuario dado y espera a salir de la pantalla de acceso. */
+export async function entrarComo(page: Page, cuenta: { usuario: string; contrasena: string }): Promise<void> {
+  // Se reutiliza la sesión de la vez anterior (como dejar el navegador abierto): así no se pasa del límite
+  // de 10 inicios de sesión por minuto. Si ya no sirve (cerró sesión, expiró), se entra de nuevo.
+  const archivo = path.join(__dirname, '..', '.auth', `${cuenta.usuario.toUpperCase()}.json`);
+  if (fs.existsSync(archivo)) {
+    await page.context().addCookies(JSON.parse(fs.readFileSync(archivo, 'utf-8')).cookies);
+    await page.goto('/');
+    await page.waitForURL((url) => url.pathname !== '/', { timeout: 15000 }).catch(() => undefined);
+    if (!/\/(acceso|cambiar-contrasena)/.test(new URL(page.url()).pathname)) {
+      await cerrarFlotantes(page);
+      return;
+    }
+    await page.context().clearCookies();
+  }
+  await intentarEntrar(page, cuenta.usuario, cuenta.contrasena);
+  await expect(page).not.toHaveURL(/\/acceso/);
+  fs.mkdirSync(path.dirname(archivo), { recursive: true });
+  await page.context().storageState({ path: archivo });
+  await cerrarFlotantes(page);
+}
+
+/**
+ * La nota rápida y la calculadora se quedan abiertas entre sesiones y tapan botones: si están abiertas, se cierran.
+ */
+export async function cerrarFlotantes(page: Page): Promise<void> {
+  for (const nombre of ['Cerrar nota', 'Cerrar calculadora']) {
+    const boton = page.getByRole('button', { name: nombre });
+    if (await boton.waitFor({ state: 'visible', timeout: 1500 }).then(() => true, () => false)) await boton.click();
+  }
+}
+
+/**
+ * Una ventana por su título. (Los avisos verdes/rojos TAMBIÉN son ventanas, por eso no basta getByRole('dialog').)
+ */
+export function ventana(page: Page, titulo: string | RegExp): Locator {
+  return page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: titulo }) });
+}
+
+/** Inicia sesión como gestor y llega a Gestión. */
+export async function entrar(page: Page): Promise<void> {
+  await entrarComo(page, gestor());
+  if (!/gestion\/nueva/.test(page.url())) await page.goto('/gestion/nueva');
+  await expect(page).toHaveURL(/gestion\/nueva/);
+}
+
+/** Abre una cuenta desde el buscador de Gestión (con una sola coincidencia se abre sola). */
+export async function abrirCuenta(page: Page, numero = CUENTA_PRUEBA): Promise<void> {
+  await page.getByPlaceholder('Buscar por cuenta, nombre o teléfono').fill(numero);
+  // Si otro la tiene abierta sale el aviso "Cuenta en uso" encima: se cierra para poder trabajar.
+  await cerrarAvisos(page, 2500);
+  await expect(page.getByRole('region', { name: 'Datos de la cuenta' })).toContainText(`Cuenta ${numero}`);
+}
+
+/**
+ * Los avisos (verde, rojo, "Cuenta en uso") son ventanas que tapan la pantalla unos segundos: se cierran con Escape.
+ * `espera` = cuánto esperar a que aparezca alguno.
+ */
+export async function cerrarAvisos(page: Page, espera = 0): Promise<void> {
+  const avisos = page.locator('.aviso-ventana');
+  if (espera) await avisos.first().waitFor({ state: 'visible', timeout: espera }).catch(() => undefined);
+  for (let i = 0; i < 5 && (await avisos.count()) > 0; i++) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+  }
+  await expect(avisos).toHaveCount(0, { timeout: 10000 });
+}
+
+/** Cierra la cuenta abierta para dejarla libre. */
+export async function cerrarCuenta(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Cerrar cuenta' }).click();
+  await expect(page.getByRole('region', { name: 'Datos de la cuenta' })).toBeHidden();
+}
+
+export const captura = (page: Page) => page.getByRole('region', { name: 'Registrar gestión' });
+export const historial = (page: Page) => page.getByRole('region', { name: 'Historial de la cuenta' });
+
+/** Elige el primer teléfono activo de la cuenta. */
+export async function elegirTelefono(page: Page): Promise<void> {
+  await page.getByRole('region', { name: 'Teléfonos' }).locator('button.boton-telefono:enabled').first().click();
+}
+
+/** En cada lista "Elige…" que esté vacía, elige la primera opción (lugar de pago, razón de mora, etc.). */
+export async function llenarListas(zona: Locator): Promise<void> {
+  const listas = zona.locator('select');
+  for (let i = 0; i < (await listas.count()); i++) {
+    const lista = listas.nth(i);
+    if ((await lista.isVisible()) && (await lista.inputValue()) === '') await lista.selectOption({ index: 1 });
+  }
+}
+
+/** Escribe el comentario y guarda; espera que aparezca en el historial. */
+export async function guardarGestion(page: Page, comentario: string): Promise<void> {
+  await captura(page).getByLabel('Comentario').fill(comentario);
+  await captura(page).getByRole('button', { name: /Guardar gestión/ }).click();
+  await expect(page.getByText('No se pudo completar')).toBeHidden();
+  await expect(historial(page)).toContainText(comentario);
+}
+
+/** Guarda una gestión sin contacto ("No contesta") con el comentario dado. */
+export async function guardarSinContacto(page: Page, comentario: string): Promise<void> {
+  await elegirTelefono(page);
+  await captura(page).getByRole('button', { name: 'No', exact: true }).click();
+  await captura(page).getByRole('button', { name: 'No contesta', exact: true }).click();
+  await guardarGestion(page, comentario);
+}
+
+/** Abre una pestaña del historial ("Gestiones", "Promesas", ...). */
+export async function pestana(page: Page, nombre: string): Promise<void> {
+  await historial(page).getByRole('tab', { name: new RegExp(`^${nombre}`) }).click();
+}
+
+/** Fecha local AAAA-MM-DD de dentro de N días (para los campos de fecha). */
+export function fechaEnDias(dias: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + dias);
+  const dos = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+}
+
+/**
+ * En las ventanas de Cancelar promesa / Anular gestión: motivo y, si la pide (el gestor no tiene el permiso),
+ * la clave del administrador. Regresa true si se pidió clave.
+ */
+export async function llenarAutorizacion(ventana: Locator, motivo: string, contrasena?: string): Promise<boolean> {
+  await ventana.locator('textarea[name="motivo"]').fill(motivo);
+  const usuario = ventana.locator('input[name="usuarioAutoriza"]');
+  if ((await usuario.count()) === 0) return false;
+  await usuario.fill(admin().usuario);
+  await ventana.locator('input[name="contrasenaAutoriza"]').fill(contrasena ?? admin().contrasena);
+  return true;
+}
+
+/** Cierra la sesión desde la barra de arriba. */
+export async function cerrarSesion(page: Page): Promise<void> {
+  await cerrarAvisos(page); // un aviso verde abierto tapa la barra de arriba
+  const boton = page.getByRole('button', { name: 'Cerrar sesión' }).first();
+  // Tras cerrar una ventana (p. ej. Editar empleado) con un aviso encima, la pantalla puede quedar marcada como
+  // "oculta" para lectores de pantalla y el botón no se encuentra por su nombre: se recarga la página.
+  if (!(await boton.waitFor({ timeout: 3000 }).then(() => true, () => false))) await page.reload();
+  await boton.click();
+  await expect(page).toHaveURL(/\/acceso/);
+}
+
+/** Escribe usuario y contraseña y da Entrar, SIN esperar a dónde llega. */
+export async function intentarEntrar(page: Page, usuario: string, contrasena: string): Promise<void> {
+  // El servidor acepta 10 inicios de sesión por minuto por computadora (protección contra robo de contraseñas).
+  // Si se llega al límite, se espera un minuto y se reintenta, como lo haría una persona.
+  for (let intento = 1; intento <= 3; intento++) {
+    await page.goto('/acceso');
+    await page.getByLabel('Usuario').fill(usuario);
+    await page.getByLabel('Contraseña', { exact: true }).fill(contrasena);
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    const limite = page.getByRole('alert').filter({ hasText: /Demasiados intentos/ });
+    const resultado = await Promise.race([
+      page.waitForURL((url) => !url.pathname.startsWith('/acceso'), { timeout: 15000 }).then(() => 'entro'),
+      page.getByRole('alert').first().waitFor({ timeout: 15000 }).then(() => 'aviso'),
+    ]).catch(() => 'nada');
+    if (resultado !== 'aviso' || !(await limite.isVisible())) return;
+    await page.waitForTimeout(61_000);
+  }
+}
+
+/** Elige una opción de una lista de Angular Material (mat-select) por su etiqueta. */
+export async function elegirEnLista(page: Page, etiqueta: string, opcion: string | RegExp): Promise<void> {
+  await page.getByLabel(etiqueta, { exact: true }).click();
+  await page.getByRole('option', { name: opcion }).first().click();
+}
+
+/** Elige la primera opción habilitada de una lista de Angular Material. */
+export async function elegirPrimera(page: Page, etiqueta: string): Promise<void> {
+  await page.getByLabel(etiqueta, { exact: true }).click();
+  await page.locator('mat-option:not(.mdc-list-item--disabled)').first().click();
+}
+
+/** Aviso verde de "Listo" o rojo de error (los del lado derecho). */
+export const avisoError = (page: Page) => page.getByText('No se pudo completar');
+
+/** Campaña de la cuenta de prueba (el Administrador debe tenerla activa). */
+export const CAMPANA_PRUEBA = 'BANCO_AZTECA_LEGAL';
+
+/**
+ * El administrador puede entrar con otra campaña activa (p. ej. BANCO_AZTECA): lo cambia a la de la cuenta de prueba.
+ * Solo afecta su sesión, no sus datos.
+ */
+export async function asegurarCampanaPrueba(page: Page, campana = CAMPANA_PRUEBA): Promise<void> {
+  await page.goto('/administracion/cambiar-cartera');
+  const fila = page.getByRole('row').filter({ has: page.getByRole('cell', { name: new RegExp(`^${campana}(\\s|$)`) }) });
+  await expect(fila, `El administrador no tiene la campaña ${campana}`).toBeVisible();
+  // La campaña en la que ya está dice "En uso" (deshabilitado); las demás, "Entrar".
+  const boton = fila.getByRole('button', { name: /Entrar|En uso/ });
+  const entrarBoton = fila.getByRole('button', { name: /Entrar/ });
+  if ((await boton.innerText()).includes('Entrar') && (await entrarBoton.isEnabled())) {
+    await entrarBoton.click();
+    await expect(page.getByText(`Ahora estás en la cartera ${campana}.`)).toBeVisible();
+  }
+  await cerrarAvisos(page);
+}
+
+/** Entra como administrador y se pone en la campaña de la cuenta de prueba. */
+export async function entrarComoAdminEnCampanaPrueba(page: Page): Promise<void> {
+  await entrarComo(page, admin());
+  await asegurarCampanaPrueba(page);
+}

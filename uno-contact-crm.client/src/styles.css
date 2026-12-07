@@ -1,0 +1,131 @@
+/* You can add global styles to this file, and also import other style files */
+
+/* Numeración de renglones (en lugar del ID interno) */
+.col-num {
+  width: 48px;
+  text-align: right !important;
+  padding-right: 16px !important;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* Ventana de aviso (AvisosService): esquinas como las tarjetas de la marca. */
+.aviso-ventana .mat-mdc-dialog-surface {
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 18px 50px rgba(1, 33, 105, 0.35);
+}
+
+/* Nombre y apellidos se ven en mayúsculas al escribir (así se guardan). */
+input.mayusculas {
+  text-transform: uppercase;
+}
+input.mayusculas::placeholder {
+  text-transform: none;
+}
+
+/* Lista de permisos: "Todo el menú" separado de las opciones. */
+.panel-permisos .opcion-todo {
+  font-weight: 600;
+  color: #012169;
+  border-bottom: 1px solid #e3e8ef;
+}
+
+/* ---- Barras de desplazamiento del menú lateral (28/11/2026) ----
+   Solo vertical (el menú es largo); nunca horizontal. Delgada y discreta en lugar de la nativa. */
+.mat-drawer.menu .mat-drawer-inner-container {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;                            /* Firefox */
+  scrollbar-color: rgba(1, 33, 105, 0.25) transparent;
+}
+
+.mat-drawer.menu .mat-drawer-inner-container::-webkit-scrollbar {
+  width: 8px;
+}
+
+.mat-drawer.menu .mat-drawer-inner-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mat-drawer.menu .mat-drawer-inner-container::-webkit-scrollbar-thumb {
+  background: rgba(1, 33, 105, 0.22);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.mat-drawer.menu .mat-drawer-inner-container::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(1, 33, 105, 0.4);
+}
+
+/* Botón de acción en tono suave (azul de la marca claro), para acciones dentro de tablas y formularios.
+   El azul lleno del tema se reserva para la acción principal de la pantalla. */
+.mat-mdc-unelevated-button.boton-suave {
+  --mat-button-filled-container-color: rgba(0, 48, 135, 0.1);
+  --mat-button-filled-label-text-color: #012169;
+  --mat-button-filled-state-layer-color: #003087;
+}
+
+/* Título de cada pantalla: UNO solo estilo en todo el sistema (01/12/2026).
+   Azul marino de la marca, como "Bajas de personal" (decisión del usuario). */
+.encabezado > h1,
+.pagina > header > h1,
+.pagina > h1 {
+  margin: 0 0 4px;
+  font-size: 26px;
+  font-weight: 700;
+  color: #012169;
+}
+
+/* Espacio entre el menú/pestañas y el título: IGUAL en todas las pantallas (como "Bajas de personal").
+   Todas empiezan en el mismo borde izquierdo que las pestañas de arriba. */
+main.contenido .pagina {
+  padding: 24px 0 0;
+}
+
+main.contenido .encabezado {
+  padding-top: 24px;
+}
+
+/* Tablas sobre el contenido blanco (01/12/2026): borde 1px #E3E7ED, esquinas de 8px y encabezado #F6F8FB.
+   Aplica a las tablas de Material (mat-table) y a las propias (.tabla) dentro del área de contenido. */
+main.contenido table.mat-mdc-table,
+main.contenido table.tabla {
+  border: 1px solid #e3e7ed;
+  border-radius: 8px;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: clip; /* no hidden: anularía la columna fija de botones */
+  background-color: #ffffff;
+}
+
+main.contenido table.mat-mdc-table .mat-mdc-header-row,
+main.contenido table.mat-mdc-table .mat-mdc-header-cell,
+main.contenido table.tabla thead th {
+  background-color: #f6f8fb;
+}
+
+/* Tablas anchas (03/12/2026): con el menú abierto los botones del final no se cortan.
+   Si la tabla no cabe, se desliza y la columna de botones se queda a la vista. */
+main.contenido table.mat-mdc-table .mat-mdc-header-cell,
+main.contenido table.mat-mdc-table .mat-mdc-cell {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+main.contenido table.mat-mdc-table .mat-column-acciones {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  white-space: nowrap;
+}
+
+main.contenido table.mat-mdc-table td.mat-column-acciones {
+  background: #ffffff;
+}
+
+main.contenido table.mat-mdc-table .mat-column-fechaIngreso {
+  white-space: nowrap;
+}
