@@ -484,19 +484,41 @@
           }
           @case ('promesas') {
             <table class="tabla">
-              <thead><tr><th>Fecha de pago</th><th>Tipo</th><th class="num">Monto</th><th>Lugar</th><th>Razón de mora</th><th>Estatus</th></tr></thead>
+              <thead><tr><th>Fecha de pago</th><th>Tipo</th><th class="num">Monto</th><th>Lugar</th><th>Razón de mora</th><th>Estatus</th><th></th></tr></thead>
               <tbody>
                 @for (p of promesas(); track p.idPromesa) {
                   <tr>
                     <td>{{ fechaCorta(p.fechaPromesa) }}</td>
-                    <td>{{ nombreBonito(p.tipoPromesa) || '—' }}</td>
+                    <td>
+                      {{ nombreBonito(p.tipoPromesa) || '—' }}
+                      @if (p.numeroPagosNegociacion) {
+                        <div class="tenue">Negociación · {{ p.numeroPagosNegociacion }} pagos</div>
+                      }
+                    </td>
                     <td class="num">{{ dinero(p.monto) }}</td>
                     <td>{{ p.lugarPago || '—' }}</td>
                     <td>{{ p.razonMora || '—' }}</td>
-                    <td>{{ p.estatus }}</td>
+                    <td>
+                      @if (p.estatus === 'CANCELADA') {
+                        <strong>Cancelada</strong>
+                        <div class="tenue">{{ p.fechaCancelacion ? fechaCorta(p.fechaCancelacion) : '' }}{{ p.usuarioCancelacion ? ' · ' + p.usuarioCancelacion : '' }}{{ p.autorizoCancelacion ? ' · autorizó ' + p.autorizoCancelacion : '' }}</div>
+                        @if (p.motivoCancelacion) {
+                          <div class="tenue">“{{ p.motivoCancelacion }}”</div>
+                        }
+                      } @else {
+                        {{ nombreBonito(p.estatus) }}
+                      }
+                    </td>
+                    <td class="nowrap">
+                      @if (esActiva(p)) {
+                        <button mat-stroked-button type="button" (click)="cancelarPromesa(p)">
+                          <mat-icon>event_busy</mat-icon> Cancelar
+                        </button>
+                      }
+                    </td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="6" class="tenue">Sin promesas.</td></tr>
+                  <tr><td colspan="7" class="tenue">Sin promesas.</td></tr>
                 }
               </tbody>
             </table>
@@ -518,7 +540,15 @@
                         {{ n.numeroPagos }}
                       }
                     </td>
-                    <td>{{ n.empleado || '—' }}</td>
+                    <td>
+                      {{ n.empleado || '—' }}
+                      @if (n.fechaCancelacion) {
+                        <div><strong>Cancelada</strong> {{ fechaCorta(n.fechaCancelacion) }}{{ n.autorizoCancelacion ? ' · autorizó ' + n.autorizoCancelacion : '' }}</div>
+                        @if (n.motivoCancelacion) {
+                          <div class="tenue">“{{ n.motivoCancelacion }}”</div>
+                        }
+                      }
+                    </td>
                   </tr>
                 } @empty {
                   <tr><td colspan="6" class="tenue">Sin negociaciones.</td></tr>

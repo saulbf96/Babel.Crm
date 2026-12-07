@@ -45,7 +45,11 @@ public sealed record NegociacionResumen(
     string? Comentario,
     DateTime FechaRegistro,
     string? Empleado,
-    IReadOnlyList<PagoNegociacion> Pagos);
+    IReadOnlyList<PagoNegociacion> Pagos,
+    // (65) Se cancela junto con su promesa.
+    DateTime? FechaCancelacion = null,
+    string? MotivoCancelacion = null,
+    string? AutorizoCancelacion = null);
 
 /// <summary>
 /// Negociación que acompaña a la promesa (la promesa ES el primer pago). El descuento lo pone el gestor, sin tope.

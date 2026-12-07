@@ -1,0 +1,225 @@
+<section class="pagina">
+  <header>
+    <h1>Promesas y negociaciones</h1>
+    @if (esRoot()) {
+      <p class="subtitulo">Promesas de pago de <strong>todas las campañas</strong>. Cancelar no borra: queda quién, cuándo y por qué.</p>
+    } @else {
+      <p class="subtitulo">Promesas de pago de tu campaña: <strong>{{ cartera() }}</strong>. Cancelar no borra: queda quién, cuándo y por qué.</p>
+    }
+  </header>
+
+  <div class="filtros">
+    <mat-form-field appearance="outline" class="buscar" subscriptSizing="dynamic">
+      <mat-label>Buscar</mat-label>
+      <mat-icon matPrefix>search</mat-icon>
+      <input
+        matInput
+        [value]="buscar()"
+        (input)="filtrar($any($event.target).value)"
+        maxlength="100"
+        autocomplete="off"
+        placeholder="Cuenta, cliente o gestor"
+      />
+      @if (buscar()) {
+        <button matSuffix mat-icon-button type="button" aria-label="Borrar búsqueda" (click)="filtrar('')">
+          <mat-icon>close</mat-icon>
+        </button>
+      }
+    </mat-form-field>
+    <mat-button-toggle-group
+      [value]="estatus()"
+      (change)="cambiarEstatus($event.value)"
+      aria-label="Estatus"
+      hideSingleSelectionIndicator
+    >
+      <mat-button-toggle value="Activas">Activas</mat-button-toggle>
+      <mat-button-toggle value="Vencidas">Vencidas</mat-button-toggle>
+      <mat-button-toggle value="Canceladas">Canceladas</mat-button-toggle>
+      <mat-button-toggle value="Todas">Todas</mat-button-toggle>
+    </mat-button-toggle-group>
+    <mat-button-toggle-group
+      [value]="tipo()"
+      (change)="cambiarTipo($event.value)"
+      aria-label="Tipo"
+      hideSingleSelectionIndicator
+    >
+      <mat-button-toggle value="Todo">Todo</mat-button-toggle>
+      <mat-button-toggle value="Promesas">Solo promesas</mat-button-toggle>
+      <mat-button-toggle value="Negociaciones">Solo negociaciones</mat-button-toggle>
+    </mat-button-toggle-group>
+  </div>
+
+  <!-- Cancelar: ventana al centro de la pantalla (MatDialog). -->
+  <ng-template #dlgCancelar>
+    @if (seleccionada(); as p) {
+      <div class="panel">
+        <div class="panel-titulo">
+          <mat-icon>event_busy</mat-icon>
+          <h2>Cancelar {{ p.idNegociacion ? 'negociación' : 'promesa' }} de {{ p.nombreCliente || p.numeroCuenta }}</h2>
+          <app-cerrar-ventana />
+        </div>
+        <p class="panel-detalle">
+          Cuenta {{ p.numeroCuenta }} · {{ p.monto | currency: 'MXN' : 'symbol-narrow' }} para el
+          {{ p.fechaPromesa | date: 'dd/MM/yyyy' }}{{ p.gestor ? ' · Registró: ' + p.gestor : '' }}
+        </p>
+
+        @if (p.deBabel) {
+          <p class="advertencia" role="note">
+            <mat-icon>warning</mat-icon>
+            Negociación de BABEL por <strong>{{ p.montoFinal | currency: 'MXN' : 'symbol-narrow' }}</strong>
+            @if (p.numeroPagos) { en {{ p.numeroPagos }} pagos }. Se cancela completa.
+          </p>
+        } @else if (p.idNegociacion) {
+          <p class="advertencia" role="note">
+            <mat-icon>warning</mat-icon>
+            Es el primer pago de una negociación de <strong>{{ p.numeroPagos }} pagos</strong>
+            ({{ p.montoFinal | currency: 'MXN' : 'symbol-narrow' }} en total). Se cancela la negociación completa.
+          </p>
+        }
+        @if (!p.deBabel) {
+          <p class="info" role="note">
+            <mat-icon>info</mat-icon>
+            Después de cancelar, el gestor ya puede registrar otra promesa en esta cuenta.
+          </p>
+        }
+
+        <form [formGroup]="formulario" (ngSubmit)="confirmar()" class="panel-form">
+          <mat-form-field appearance="outline" hideRequiredMarker class="comentario">
+            <mat-label>Motivo de la cancelación</mat-label>
+            <textarea
+              matInput
+              formControlName="motivo"
+              rows="3"
+              [maxlength]="motivoMax"
+              placeholder="Ej. El cliente cambió la fecha de pago"
+            ></textarea>
+            <mat-hint align="end">{{ formulario.controls.motivo.value.length }} / {{ motivoMax }}</mat-hint>
+            @if (formulario.controls.motivo.invalid) {
+              <mat-error>Escribe al menos {{ motivoMin }} caracteres.</mat-error>
+            }
+          </mat-form-field>
+
+          @if (error(); as mensaje) {
+            <p class="error" role="alert">{{ mensaje }}</p>
+          }
+
+          <div class="panel-acciones">
+            <button mat-button type="button" (click)="cerrar()" [disabled]="guardando()">No cancelar</button>
+            <button mat-flat-button type="submit" class="btn-baja" [disabled]="guardando()">
+              {{ guardando() ? 'Cancelando…' : 'Confirmar cancelación' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    }
+  </ng-template>
+
+  @if (cargando()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <div class="tabla-contenedor">
+    <table mat-table [dataSource]="pag.pagina()" class="tabla">
+      <ng-container matColumnDef="num">
+        <th mat-header-cell *matHeaderCellDef class="col-num">#</th>
+        <td mat-cell *matCellDef="let fila; let i = index" class="col-num">{{ pag.numero(i) }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="cuenta">
+        <th mat-header-cell *matHeaderCellDef>Cuenta</th>
+        <td mat-cell *matCellDef="let p">
+          <div class="nombre">{{ p.nombreCliente || 'Sin nombre' }}</div>
+          <div class="secundario">{{ p.numeroCuenta }}</div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="campana">
+        <th mat-header-cell *matHeaderCellDef>Campaña</th>
+        <td mat-cell *matCellDef="let p">{{ p.cartera }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="gestor">
+        <th mat-header-cell *matHeaderCellDef>Gestor</th>
+        <td mat-cell *matCellDef="let p">{{ p.gestor || '—' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="monto">
+        <th mat-header-cell *matHeaderCellDef>Monto</th>
+        <td mat-cell *matCellDef="let p" class="monto">{{ p.monto | currency: 'MXN' : 'symbol-narrow' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="fecha">
+        <th mat-header-cell *matHeaderCellDef>Fecha promesa</th>
+        <td mat-cell *matCellDef="let p">{{ p.fechaPromesa | date: 'dd/MM/yyyy' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="tipo">
+        <th mat-header-cell *matHeaderCellDef>Tipo</th>
+        <td mat-cell *matCellDef="let p">
+          @if (p.idNegociacion) {
+            <span class="chip negociacion">Negociación</span>
+            <div class="secundario">
+              {{ p.deBabel ? 'De BABEL' : bonito(p.tipoPromesa) }}{{ p.numeroPagos ? ' · ' + p.numeroPagos + ' pagos' : '' }}
+            </div>
+          } @else {
+            <span class="chip promesa">Promesa</span>
+            <div class="secundario">{{ bonito(p.tipoPromesa) }}</div>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="estatus">
+        <th mat-header-cell *matHeaderCellDef>Estatus</th>
+        <td mat-cell *matCellDef="let p">
+          @switch (p.estatus) {
+            @case ('ACTIVA') {
+              <span class="chip ok">Activa</span>
+            }
+            @case ('VENCIDA') {
+              <span class="chip vencida">Vencida</span>
+            }
+            @case ('CANCELADA') {
+              <span class="chip no">Cancelada</span>
+              <div class="secundario">{{ p.fechaCancelacion | date: 'dd/MM/yyyy HH:mm' }} · {{ p.usuarioCancelacion }}</div>
+              <div class="secundario comentario-baja">“{{ p.motivoCancelacion }}”</div>
+            }
+            @default {
+              <span class="chip">{{ p.estatus }}</span>
+            }
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="acciones">
+        <th mat-header-cell *matHeaderCellDef>Acciones</th>
+        <td mat-cell *matCellDef="let p">
+          @if (p.estatus !== 'CANCELADA') {
+            <button mat-stroked-button type="button" class="btn-baja-linea" (click)="abrir(p)">
+              <mat-icon>event_busy</mat-icon> Cancelar
+            </button>
+          }
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columnas()"></tr>
+      <tr mat-row *matRowDef="let fila; columns: columnas()" [class.fila-seleccionada]="seleccionada() !== null && clave(fila) === clave(seleccionada()!)"></tr>
+    </table>
+
+    @if (pag.total() > tamanos[0]) {
+      <mat-paginator
+        [length]="pag.total()"
+        [pageIndex]="pag.indice()"
+        [pageSize]="pag.tamano()"
+        [pageSizeOptions]="tamanos"
+        (page)="pag.cambiar($event)"
+        showFirstLastButtons
+      />
+    }
+    @if (!cargando() && promesas().length === 0) {
+      <p class="vacio">No hay promesas que coincidan.</p>
+    }
+    @if (promesas().length >= limite) {
+      <p class="vacio">Se muestran las primeras {{ limite }}. Escribe en Buscar para encontrar una en particular.</p>
+    }
+  </div>
+</section>

@@ -23,6 +23,8 @@ public static class DependencyInjection
         services.AddScoped<IServicioCambioContrasena, ServicioCambioContrasena>();
         services.AddScoped<IServicioEmpleados, ServicioEmpleados>();
         services.AddScoped<IServicioBajas, ServicioBajas>();
+        services.AddScoped<Promesas.IServicioPromesasAdmin, Promesas.ServicioPromesasAdmin>();
+        services.AddScoped<Acceso.IServicioAutorizacion, Acceso.ServicioAutorizacion>();
         services.AddScoped<IServicioCatalogos, ServicioCatalogos>();
         services.AddScoped<IServicioCarteras, ServicioCarteras>();
         services.AddScoped<IServicioCargas, ServicioCargas>();

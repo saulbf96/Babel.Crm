@@ -96,6 +96,13 @@ export const routes: Routes = [
         title: 'Usuarios · UNO Contact',
       },
       {
+        path: 'administracion/promesas',
+        canMatch: [permisoGuard('promesas')],
+        loadComponent: () =>
+          import('./features/promesas/promesas').then((m) => m.Promesas),
+        title: 'Promesas y negociaciones · UNO Contact',
+      },
+      {
         path: 'administracion/bajas',
         canMatch: [permisoGuard('bajas')],
         loadComponent: () =>

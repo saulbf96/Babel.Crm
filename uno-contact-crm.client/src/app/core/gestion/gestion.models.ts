@@ -162,6 +162,26 @@ export interface PromesaResumen {
   fechaRegistro: string;
   /** Nombre que tenía la opción al guardarla; null = promesa de antes del árbol. */
   tipoPromesa: string | null;
+  /** (65) Si se canceló: cuándo, quién y por qué. */
+  fechaCancelacion?: string | null;
+  usuarioCancelacion?: string | null;
+  motivoCancelacion?: string | null;
+  /** Quién autorizó con su clave (desde Gestión); null = lo canceló alguien con el permiso. */
+  autorizoCancelacion?: string | null;
+  /** Si es el primer pago de una negociación: cuántos pagos tiene (cancelarla cancela todo). */
+  numeroPagosNegociacion?: number | null;
+}
+
+/** Cancelar una promesa desde Gestión. Sin el permiso "promesas", con la clave de quien sí lo tenga. */
+export interface SolicitudCancelarPromesa {
+  motivo: string;
+  usuarioAutoriza: string | null;
+  contrasenaAutoriza: string | null;
+}
+
+export interface ResultadoCancelacion {
+  /** Quién autorizó; null = no se pidió clave. */
+  autorizo: string | null;
 }
 
 export interface DemograficoResumen {
