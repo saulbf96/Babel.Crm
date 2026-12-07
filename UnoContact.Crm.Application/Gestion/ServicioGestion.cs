@@ -253,6 +253,8 @@ public sealed class ServicioGestion(
         return (byte)usuario.IdCartera;
     }
 
+
+
     private static void ValidarId(long idCuenta)
     {
         if (idCuenta <= 0)

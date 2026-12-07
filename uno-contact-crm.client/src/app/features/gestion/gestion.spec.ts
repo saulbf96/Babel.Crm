@@ -128,6 +128,10 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
     expect(avisos['aviso']).not.toHaveBeenCalled();
   });
 
+
+
+
+
   it('si falla la revisión automática, la franja que ya estaba se conserva', async () => {
     await abrirCuenta();
     servicio['presencia'].mockResolvedValue(presencia('B', [deAna]));
@@ -293,6 +297,10 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
       p.razonMora.set('DESEMPLEO');
       await avanzar(0);
       return p;
+
+
+
+
     }
 
     it('llena la promesa con el primer pago y se guarda todo con la gestión', async () => {

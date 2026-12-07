@@ -26,6 +26,8 @@ public sealed class ServicioArbolTipificacionTests
             Nodo(8, null, "Seguimiento"),
         ]);
 
+
+
         Assert.Equal([("NO CONTESTA", 1), ("ACLARACIÓN", 1), ("BANCO", 1), ("CARGO DOBLE", 1), ("OTRO", 2), ("SEGUIMIENTO", 2)], r.Select(n => (n.Nombre, n.Orden)));
         // Con opciones adentro ya no hace nada por sí misma: solo abre el siguiente nivel.
         Assert.Equal(("COMENTARIO", (byte?)null), (r[1].Accion, r[1].IdCalificacion));
@@ -85,3 +87,6 @@ public sealed class ServicioArbolTipificacionTests
         Assert.Equal(("SALDO", 99.99m, "OBLIGATORIO", "OPCIONAL"), (r.Calculo, r.DescuentoMaximo, r.RazonMora, r.LugarPago));
     }
 }
+
+
+

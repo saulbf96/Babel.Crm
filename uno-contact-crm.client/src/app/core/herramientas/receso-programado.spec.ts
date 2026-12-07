@@ -76,6 +76,10 @@ describe('RecesoProgramadoService', () => {
     vi.useRealTimers();
   });
 
+
+
+
+
   it('avisa 5 min antes, se activa a la hora del servidor, no deja regresar y a las 3 se quita solo', async () => {
     await entrarA(13, 50);
     expect(s.aviso()).toBe('');
