@@ -2,6 +2,7 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
+  PagoReportadoResumen,
   PresenciaCuenta,
   ReglasCampana,
   CuentaDetalle,
@@ -13,6 +14,7 @@ import {
   SolicitudCuenta,
   SolicitudGestion,
   SolicitudPromesa,
+  DeQuienTelefono,
   SolicitudTelefono,
   TelefonoResumen,
   TipoGestion,
@@ -90,6 +92,12 @@ export class GestionService {
     );
   }
 
+  editarTelefono(idCuenta: number, idTelefono: number, deQuien: DeQuienTelefono): Promise<ResultadoOperacion> {
+    return firstValueFrom(
+      this.http.put<ResultadoOperacion>(`/api/gestion/cuentas/${idCuenta}/telefonos/${idTelefono}`, deQuien),
+    );
+  }
+
   gestiones(idCuenta: number, enSegundoPlano = false): Promise<GestionResumen[]> {
     const context = new HttpContext().set(EN_SEGUNDO_PLANO, enSegundoPlano);
     return firstValueFrom(this.http.get<GestionResumen[]>(`/api/gestion/cuentas/${idCuenta}/gestiones`, { context }));
@@ -107,6 +115,10 @@ export class GestionService {
   promesas(idCuenta: number, enSegundoPlano = false): Promise<PromesaResumen[]> {
     const context = new HttpContext().set(EN_SEGUNDO_PLANO, enSegundoPlano);
     return firstValueFrom(this.http.get<PromesaResumen[]>(`/api/gestion/cuentas/${idCuenta}/promesas`, { context }));
+  }
+
+  pagosReportados(idCuenta: number): Promise<PagoReportadoResumen[]> {
+    return firstValueFrom(this.http.get<PagoReportadoResumen[]>(`/api/gestion/cuentas/${idCuenta}/pagos-reportados`));
   }
 
   registrarPromesa(solicitud: SolicitudPromesa): Promise<ResultadoOperacion> {

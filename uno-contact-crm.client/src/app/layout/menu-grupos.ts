@@ -14,7 +14,10 @@ export function sinInicio(opciones: OpcionMenu[]): OpcionMenu[] {
   return opciones.some((o) => o.clave === 'gestion-nueva') ? opciones.filter((o) => o.clave !== 'inicio') : opciones;
 }
 
-/** Agrupa las opciones en el orden en que llegan (Inicio, Gestión, Herramientas, Administración…). */
+/**
+ * Agrupa las opciones en el orden en que llegan (Inicio, Gestión, Herramientas, Administración…).
+ * Si el grupo solo tiene una opción que se llama igual (Gestión), va suelta para no repetir el nombre.
+ */
 export function agruparMenu(opciones: OpcionMenu[]): SeccionMenu[] {
   const secciones: SeccionMenu[] = [];
   for (const o of opciones) {
@@ -23,7 +26,11 @@ export function agruparMenu(opciones: OpcionMenu[]): SeccionMenu[] {
     if (ultima && ultima.grupo === grupo) ultima.opciones.push(o);
     else secciones.push({ grupo, opciones: [o] });
   }
-  return secciones;
+  return secciones.map((s) =>
+    s.opciones.length === 1 && s.opciones[0].titulo === s.grupo
+      ? { grupo: null, opciones: [{ ...s.opciones[0], grupo: undefined }] }
+      : s,
+  );
 }
 
 /** Grupo al que pertenece la pantalla actual (para abrirlo solo y que no quede escondida). */

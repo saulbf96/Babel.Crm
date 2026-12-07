@@ -7,8 +7,7 @@ const op = (clave: string, ruta: string, grupo?: string): OpcionMenu => ({ clave
 const menu = [
   op('inicio', '/inicio'),
   op('gestion-nueva', '/gestion/nueva', 'Gestión'),
-  op('gestion-agendar', '/gestion/agendar-llamada', 'Gestión'),
-  op('herramientas-expedientes', '/herramientas/expedientes', 'Herramientas'),
+  op('herramienta', '/herramientas/ejemplo', 'Herramientas'),
   op('empleados', '/administracion/empleados', 'Administración'),
   op('campanas', '/administracion/campanas', 'Administración'),
 ];
@@ -18,10 +17,15 @@ describe('Menú con grupos que se abren y cierran', () => {
     const s = agruparMenu(menu);
     expect(s.map((x) => [x.grupo, x.opciones.length])).toEqual([
       [null, 1],
-      ['Gestión', 2],
+      ['Gestión', 1],
       ['Herramientas', 1],
       ['Administración', 2],
     ]);
+  });
+
+  it('Gestión va suelta: no se repite como grupo y opción', () => {
+    const [s] = agruparMenu([{ ...op('gestion-nueva', '/gestion/nueva', 'Gestión'), titulo: 'Gestión' }]);
+    expect([s.grupo, s.opciones[0].grupo, s.opciones[0].ruta]).toEqual([null, undefined, '/gestion/nueva']);
   });
 
   it('quien tiene Gestión no ve Inicio; los demás sí', () => {
@@ -32,7 +36,7 @@ describe('Menú con grupos que se abren y cierran', () => {
 
   it('sabe en qué grupo está la pantalla actual', () => {
     expect(grupoDeRuta(menu, '/administracion/campanas?x=1')).toBe('Administración');
-    expect(grupoDeRuta(menu, '/gestion/agendar-llamada')).toBe('Gestión');
+    expect(grupoDeRuta(menu, '/gestion/nueva')).toBe('Gestión');
     expect(grupoDeRuta(menu, '/inicio')).toBeNull();
     expect(grupoDeRuta(menu, '/otra')).toBeNull();
   });

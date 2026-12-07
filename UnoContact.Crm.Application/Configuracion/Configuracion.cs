@@ -12,16 +12,6 @@ public sealed record OpcionGestionAdmin(int IdOpcion, string Nombre, bool Activo
 /// <summary>Alta (IdOpcion null) o edición de una opción de lista. IdCartera null = lista general.</summary>
 public sealed record SolicitudOpcionGestion(int? IdOpcion, string? Tipo, string? Nombre, bool Activo = true, byte? IdCartera = null);
 
-/// <summary>Resultado de la lista GENERAL ("¿Qué pasó?"), la que usan las campañas sin lista propia.</summary>
-public sealed record ResultadoGeneral(
-    byte IdTipoGestion, string Nombre, string Contacto, string Accion, byte? IdCalificacion, string? Calificacion,
-    bool Activo, int Orden, int CampanasQueLaUsan);
-
-public sealed record SolicitudResultadoGeneral(
-    byte? IdTipoGestion, string? Nombre, string? Contacto, string? Accion, byte? IdCalificacion, bool Activo = true);
-
-public sealed record SolicitudOrdenResultados(string? Contacto, IReadOnlyList<byte>? Ids);
-
 public sealed record CalificacionTelefonoConfig(byte IdCalificacion, string Nombre, string Tipo);
 
 /// <summary>Puesto de la empresa (dato de RH; el acceso lo da el perfil).</summary>
@@ -34,9 +24,6 @@ public interface IRepositorioConfiguracion
     Task<IReadOnlyList<PuestoAdmin>> ConsultarPuestosAsync(CancellationToken cancelacion = default);
     Task GuardarPuestoAsync(byte? idPuesto, string nombre, bool activo, string usuario, CancellationToken cancelacion = default);
     Task EliminarPuestoAsync(byte idPuesto, string usuario, CancellationToken cancelacion = default);
-    Task<IReadOnlyList<ResultadoGeneral>> ConsultarResultadosGeneralesAsync(CancellationToken cancelacion = default);
-    Task GuardarResultadoGeneralAsync(byte? id, string nombre, string contacto, string accion, byte? idCalificacion, bool activo, CancellationToken cancelacion = default);
-    Task OrdenarResultadosGeneralesAsync(string contacto, string ids, CancellationToken cancelacion = default);
     Task<IReadOnlyList<CalificacionTelefonoConfig>> ConsultarCalificacionesAsync(CancellationToken cancelacion = default);
 
     
@@ -54,9 +41,6 @@ public interface IServicioConfiguracion
     Task<IReadOnlyList<PuestoAdmin>> ConsultarPuestosAsync(CancellationToken cancelacion = default);
     Task<IReadOnlyList<PuestoAdmin>> GuardarPuestoAsync(SolicitudPuesto solicitud, string usuario, CancellationToken cancelacion = default);
     Task<IReadOnlyList<PuestoAdmin>> EliminarPuestoAsync(byte idPuesto, string usuario, CancellationToken cancelacion = default);
-    Task<IReadOnlyList<ResultadoGeneral>> ConsultarResultadosGeneralesAsync(CancellationToken cancelacion = default);
-    Task<IReadOnlyList<ResultadoGeneral>> GuardarResultadoGeneralAsync(SolicitudResultadoGeneral solicitud, CancellationToken cancelacion = default);
-    Task<IReadOnlyList<ResultadoGeneral>> OrdenarResultadosGeneralesAsync(SolicitudOrdenResultados solicitud, CancellationToken cancelacion = default);
     Task<IReadOnlyList<CalificacionTelefonoConfig>> ConsultarCalificacionesAsync(CancellationToken cancelacion = default);
     Task<IReadOnlyList<OpcionGestionAdmin>> ConsultarOpcionesAsync(string? tipo, byte? idCartera = null, CancellationToken cancelacion = default);
     Task<IReadOnlyList<OpcionGestionAdmin>> GuardarOpcionAsync(SolicitudOpcionGestion solicitud, CancellationToken cancelacion = default);
@@ -123,47 +107,6 @@ public sealed class ServicioConfiguracion(IRepositorioConfiguracion repositorio)
         if (idTipoReceso == 0) throw new ArgumentException("El receso no es válido.", nameof(idTipoReceso));
         await repositorio.EliminarTipoRecesoAsync(idTipoReceso, Lista(idCartera), cancelacion);
         return await repositorio.ConsultarTiposRecesoAsync(Lista(idCartera), cancelacion);
-    }
-
-    // ---------------- Resultados de llamada (lista general, #7) ----------------
-    private static readonly IReadOnlySet<string> Preguntas = new HashSet<string>(StringComparer.Ordinal) { "TITULAR", "TERCERO", "NO" };
-    private static readonly IReadOnlySet<string> Acciones = new HashSet<string>(StringComparer.Ordinal) { "COMENTARIO", "PROMESA" };
-
-    public Task<IReadOnlyList<ResultadoGeneral>> ConsultarResultadosGeneralesAsync(CancellationToken cancelacion = default) =>
-        repositorio.ConsultarResultadosGeneralesAsync(cancelacion);
-
-    public async Task<IReadOnlyList<ResultadoGeneral>> GuardarResultadoGeneralAsync(
-        SolicitudResultadoGeneral solicitud, CancellationToken cancelacion = default)
-    {
-        ArgumentNullException.ThrowIfNull(solicitud);
-        var nombre = solicitud.Nombre?.Trim();
-        if (string.IsNullOrEmpty(nombre))
-            throw new ArgumentException("Escribe el nombre del resultado.", nameof(solicitud));
-        if (nombre.Length > 100)
-            throw new ArgumentException("El nombre es muy largo (máximo 100 letras).", nameof(solicitud));
-        var contacto = solicitud.Contacto?.Trim().ToUpperInvariant() ?? string.Empty;
-        if (!Preguntas.Contains(contacto))
-            throw new ArgumentException("Elige en qué pregunta aparece el resultado.", nameof(solicitud));
-        var accion = solicitud.Accion?.Trim().ToUpperInvariant() ?? "COMENTARIO";
-        if (!Acciones.Contains(accion))
-            throw new ArgumentException("Elige qué hace el resultado.", nameof(solicitud));
-
-        await repositorio.GuardarResultadoGeneralAsync(solicitud.IdTipoGestion, nombre, contacto, accion, solicitud.IdCalificacion, solicitud.Activo, cancelacion);
-        return await repositorio.ConsultarResultadosGeneralesAsync(cancelacion);
-    }
-
-    public async Task<IReadOnlyList<ResultadoGeneral>> OrdenarResultadosGeneralesAsync(
-        SolicitudOrdenResultados solicitud, CancellationToken cancelacion = default)
-    {
-        ArgumentNullException.ThrowIfNull(solicitud);
-        var contacto = solicitud.Contacto?.Trim().ToUpperInvariant() ?? string.Empty;
-        if (!Preguntas.Contains(contacto))
-            throw new ArgumentException("Elige en qué pregunta aparece el resultado.", nameof(solicitud));
-        var ids = (solicitud.Ids ?? []).Distinct().ToList();
-        if (ids.Count == 0)
-            throw new ArgumentException("No hay resultados que ordenar.", nameof(solicitud));
-        await repositorio.OrdenarResultadosGeneralesAsync(contacto, string.Join(',', ids), cancelacion);
-        return await repositorio.ConsultarResultadosGeneralesAsync(cancelacion);
     }
 
     public Task<IReadOnlyList<CalificacionTelefonoConfig>> ConsultarCalificacionesAsync(CancellationToken cancelacion = default) =>

@@ -1,3 +1,4 @@
+import { ReglaPromesa } from '../../core/gestion/gestion.models';
 import { PagoNegociacion } from '../../core/herramientas/herramientas.models';
 import { dinero, fechaCorta, fechaLocal } from './gestion-reglas';
 
@@ -11,6 +12,53 @@ export const FRECUENCIAS: { valor: Frecuencia; texto: string }[] = [
 ];
 
 export const PAGOS_MAXIMOS = 60;
+
+/** Con esta empieza una promesa nueva en Configuración: un pago, el monto que diga el cliente. */
+export const REGLA_INICIAL: ReglaPromesa = {
+  calculo: 'LIBRE',
+  inicial: 'NO',
+  pagosMinimo: 1,
+  pagosMaximo: 1,
+  frecuencias: [],
+  descuentoMaximo: 0,
+  lugarPago: 'OPCIONAL',
+  razonMora: 'OBLIGATORIO',
+  fuenteIngreso: 'OPCIONAL',
+};
+
+/** Para hacer cuentas sin una opción elegida: todo permitido. */
+export const REGLA_ABIERTA: ReglaPromesa = {
+  ...REGLA_INICIAL,
+  calculo: 'SALDO',
+  inicial: 'OPCIONAL',
+  pagosMaximo: PAGOS_MAXIMOS,
+  frecuencias: ['SEMANAL', 'QUINCENAL', 'MENSUAL'],
+  descuentoMaximo: 99.99,
+};
+
+/**
+ * Cómo se captura la promesa según su regla:
+ * UNICO = un pago, el gestor escribe cuánto · SALDO = un pago por todo lo que debe ·
+ * FIJOS = varios pagos iguales que escribe el gestor · NEGOCIAR = varios pagos o descuento que salen del saldo (ventana).
+ */
+export type Captura = 'UNICO' | 'SALDO' | 'FIJOS' | 'NEGOCIAR';
+export function capturaDe(r: ReglaPromesa | null | undefined): Captura | null {
+  if (!r) return null;
+  const varios = r.pagosMaximo > 1 || r.inicial !== 'NO';
+  if (r.calculo === 'LIBRE') return varios ? 'FIJOS' : 'UNICO';
+  return varios || r.descuentoMaximo > 0 ? 'NEGOCIAR' : 'SALDO';
+}
+
+/** "Cada cuándo paga" que permite la regla. */
+export function frecuenciasDe(r: ReglaPromesa): typeof FRECUENCIAS {
+  const unSoloPago = r.pagosMinimo === 1 && r.inicial !== 'OBLIGATORIO';
+  return FRECUENCIAS.filter((f) => (f.valor === 'UN SOLO PAGO' ? unSoloPago : r.frecuencias.includes(f.valor)));
+}
+
+function errorPagos(n: number, r: ReglaPromesa): string {
+  if (Number.isInteger(n) && n >= r.pagosMinimo && n <= r.pagosMaximo) return '';
+  return r.pagosMinimo === r.pagosMaximo ? `Deben ser ${r.pagosMaximo} pagos.` : `Escribe cuántos pagos: de ${r.pagosMinimo} a ${r.pagosMaximo}.`;
+}
 
 /** Día de la semana: 1 = lunes … 7 = domingo. */
 export const DIAS_SEMANA = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map((texto, i) => ({
@@ -80,21 +128,24 @@ export function siguientePago(desde: string, frecuencia: Frecuencia, dia: number
 }
 
 /** Calcula el plan en centavos; el último pago absorbe la diferencia. Regresa el texto del error si algo no se puede. */
-export function calcularPlan(d: DatosPlan): Plan | string {
+export function calcularPlan(d: DatosPlan, regla: ReglaPromesa = REGLA_ABIERTA): Plan | string {
   if (!d.saldo || d.saldo <= 0) return 'Escribe cuánto debe el cliente.';
   const descuento = d.descuento ?? 0;
   if (descuento < 0 || descuento >= 100) return 'El descuento debe ser de 0 a menos de 100 %.';
+  if (descuento > regla.descuentoMaximo) return `El descuento máximo es de ${regla.descuentoMaximo} %.`;
   // La base guarda el descuento con 2 decimales.
   if (Number(descuento.toFixed(2)) !== descuento) return 'El descuento puede llevar hasta 2 decimales.';
   const unico = d.frecuencia === 'UN SOLO PAGO';
   const n = unico ? 1 : (d.numeroPagos ?? 0);
-  if (!Number.isInteger(n) || n < 1 || n > PAGOS_MAXIMOS) return `Escribe cuántos pagos: de 1 a ${PAGOS_MAXIMOS}.`;
+  const malPagos = errorPagos(n, regla);
+  if (malPagos) return malPagos;
   if (!esFecha(d.primerPago)) return 'Elige la fecha del primer pago.';
 
   const saldo = Math.round(d.saldo * 100) / 100;
   const final = Math.round((Math.round(saldo * 100) * (100 - descuento)) / 100);
   const inicial = unico ? 0 : Math.round((d.inicial ?? 0) * 100);
   if (inicial < 0) return 'El pago inicial no es válido.';
+  if (!inicial && regla.inicial === 'OBLIGATORIO') return 'Escribe el pago inicial.';
   if (inicial > 0 && inicial >= final) return `El pago inicial debe ser menor a ${dinero(final / 100)}.`;
 
   const resto = final - inicial;
@@ -110,6 +161,46 @@ export function calcularPlan(d: DatosPlan): Plan | string {
     pagos.push({ numero: i, fecha, monto: (i === n ? ultimo : cada) / 100 });
   }
   return { saldo, descuento, final: final / 100, frecuencia: d.frecuencia, dia: d.dia, pagos };
+}
+
+export interface DatosPagosFijos {
+  /** Lo que da primero, si la regla lo pide. */
+  inicial: number | null;
+  /** Monto de cada pago. */
+  monto: number | null;
+  numeroPagos: number | null;
+  frecuencia: Frecuencia;
+  /** yyyy-MM-dd del pago inicial o, si no hay, del primero. */
+  primerPago: string;
+  saldo: number | null;
+}
+
+const centavos = (n: number | null) => {
+  const c = Math.round((n ?? 0) * 100);
+  return n && c > 0 && Math.abs(n * 100 - c) < 1e-6 ? c : 0;
+};
+
+/** Todos los pagos son iguales y la suma es la que salga (no se reparte el saldo). */
+export function calcularPagosFijos(d: DatosPagosFijos, regla: ReglaPromesa): Plan | string {
+  const conInicial = regla.inicial === 'OBLIGATORIO' || (regla.inicial === 'OPCIONAL' && !!d.inicial);
+  const inicial = conInicial ? centavos(d.inicial) : 0;
+  const monto = centavos(d.monto);
+  const n = d.numeroPagos ?? 0;
+  if (conInicial && !inicial) return 'Escribe el pago inicial.';
+  if (!esFecha(d.primerPago)) return conInicial ? 'Elige la fecha del pago inicial.' : 'Elige la fecha del primer pago.';
+  if (!monto) return 'Escribe el monto de cada pago.';
+  const malPagos = errorPagos(n, regla);
+  if (malPagos) return malPagos;
+
+  const dia = diaInicial(d.frecuencia, d.primerPago);
+  const pagos: PagoNegociacion[] = conInicial ? [{ numero: 0, fecha: d.primerPago, monto: inicial / 100 }] : [];
+  let fecha = d.primerPago;
+  for (let i = 1; i <= n; i++) {
+    if (pagos.length) fecha = siguientePago(fecha, d.frecuencia, dia);
+    pagos.push({ numero: i, fecha, monto: monto / 100 });
+  }
+  const final = (inicial + monto * n) / 100;
+  return { saldo: d.saldo && d.saldo > 0 ? d.saldo : final, descuento: 0, final, frecuencia: d.frecuencia, dia, pagos };
 }
 
 /** Lo que el gestor cambió a mano en el calendario, por número de pago. */

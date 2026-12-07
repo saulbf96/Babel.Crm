@@ -7,7 +7,7 @@ import { Perfiles } from './perfiles';
 import { Puestos } from './puestos';
 import { RecesosConfig } from './recesos-config';
 import { RecesosProgramados } from './recesos-programados';
-import { ResultadosCampana } from './resultados-campana';
+import { Tipificacion } from './tipificacion';
 import { SesionConfig } from './sesion-config';
 
 /**
@@ -18,7 +18,7 @@ import { SesionConfig } from './sesion-config';
  */
 @Component({
   selector: 'app-configuracion',
-  imports: [MatButtonToggleModule, MatTabsModule, ListaOpciones, Perfiles, Puestos, RecesosConfig, RecesosProgramados, ResultadosCampana, SesionConfig],
+  imports: [MatButtonToggleModule, MatTabsModule, ListaOpciones, Perfiles, Puestos, RecesosConfig, RecesosProgramados, SesionConfig, Tipificacion],
   templateUrl: './configuracion.html',
   styleUrl: './configuracion.css',
 })

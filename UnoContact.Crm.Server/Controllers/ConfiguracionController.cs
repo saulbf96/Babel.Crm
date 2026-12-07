@@ -4,6 +4,7 @@ using UnoContact.Crm.Application.Acceso;
 using UnoContact.Crm.Application.Campanas;
 using UnoContact.Crm.Application.Configuracion;
 using UnoContact.Crm.Application.Gestion;
+using UnoContact.Crm.Application.Sesion;
 using UnoContact.Crm.Server.Infraestructura;
 
 namespace UnoContact.Crm.Server.Controllers;
@@ -16,7 +17,7 @@ public sealed class ConfiguracionController(
     IServicioConfiguracion servicio,
     IServicioConfiguracionCampana porCampana,
     IUsuarioActual usuario,
-    IServicioResultadosCampana resultadosCampana,
+    IServicioArbolTipificacion arbol,
     IServicioPerfiles perfiles,
     IServicioRecesosProgramados recesosProgramados) : ControllerBase
 {
@@ -91,20 +92,35 @@ public sealed class ConfiguracionController(
     public async Task<ActionResult<IReadOnlyList<PerfilAdmin>>> EliminarPerfil(byte idPerfil, CancellationToken cancelacion) =>
         Ok(await perfiles.EliminarAsync(idPerfil, cancelacion));
 
-    // ---------------- Resultados por campaña (#7): todo en la pestaña "Resultados de llamada" ----------------
-    [HttpGet("campanas/{idCartera:int}/resultados")]
-    public async Task<ActionResult<ConfiguracionResultados>> ResultadosCampana(byte idCartera, CancellationToken cancelacion) =>
-        Ok(await resultadosCampana.ConsultarAsync(DeLaSesion(idCartera), cancelacion));
+    // ---------------- Árbol de tipificación: el de la campaña en la que se está ----------------
+    [HttpGet("campanas/{idCartera:int}/tipificacion")]
+    public async Task<ActionResult<ConfiguracionArbol>> Tipificacion(byte idCartera, CancellationToken cancelacion) =>
+        Ok(await arbol.ConsultarAsync(DeLaSesion(idCartera), cancelacion));
 
-    [HttpPut("campanas/{idCartera:int}/resultados")]
-    public async Task<ActionResult<ConfiguracionResultados>> GuardarResultadosCampana(
-        byte idCartera, SolicitudResultados solicitud, CancellationToken cancelacion) =>
-        Ok(await resultadosCampana.GuardarAsync(DeLaSesion(idCartera), solicitud, cancelacion));
+    [HttpPut("campanas/{idCartera:int}/tipificacion")]
+    public async Task<ActionResult<ConfiguracionArbol>> GuardarTipificacion(byte idCartera, SolicitudArbol solicitud, CancellationToken cancelacion) =>
+        Ok(await arbol.GuardarAsync(DeLaSesion(idCartera), solicitud, cancelacion));
 
-    [HttpPost("campanas/{idCartera:int}/resultados/propios")]
-    public async Task<ActionResult<ConfiguracionResultados>> GuardarResultadoPropio(
-        byte idCartera, SolicitudResultadoPropio solicitud, CancellationToken cancelacion) =>
-        Ok(await resultadosCampana.GuardarPropioAsync(DeLaSesion(idCartera), solicitud, cancelacion));
+    /// <summary>Crea la lista propia como copia de la general.</summary>
+    [HttpPost("campanas/{idCartera:int}/tipificacion/propia")]
+    public async Task<ActionResult<ConfiguracionArbol>> CrearTipificacionPropia(byte idCartera, CancellationToken cancelacion) =>
+        Ok(await arbol.CambiarListaAsync(DeLaSesion(idCartera), true, cancelacion));
+
+    /// <summary>Vuelve a la lista general.</summary>
+    [HttpDelete("campanas/{idCartera:int}/tipificacion/propia")]
+    public async Task<ActionResult<ConfiguracionArbol>> QuitarTipificacionPropia(byte idCartera, CancellationToken cancelacion) =>
+        Ok(await arbol.CambiarListaAsync(DeLaSesion(idCartera), false, cancelacion));
+
+    /// <summary>El general lo usan todas las campañas sin lista propia: lleva su propio permiso.</summary>
+    [HttpGet("tipificacion-general")]
+    [Permiso(CatalogoMenu.TipificacionGeneral)]
+    public async Task<ActionResult<ConfiguracionArbol>> TipificacionGeneral(CancellationToken cancelacion) =>
+        Ok(await arbol.ConsultarAsync(null, cancelacion));
+
+    [HttpPut("tipificacion-general")]
+    [Permiso(CatalogoMenu.TipificacionGeneral)]
+    public async Task<ActionResult<ConfiguracionArbol>> GuardarTipificacionGeneral(SolicitudArbol solicitud, CancellationToken cancelacion) =>
+        Ok(await arbol.GuardarAsync(null, solicitud, cancelacion));
 
     // ---------------- ¿La campaña usa la lista general o la suya? (LUGAR_PAGO, RAZON_MORA, FUENTE_INGRESO, RECESO) ----------------
     [HttpGet("listas/{tipo}/{idCartera:int}")]

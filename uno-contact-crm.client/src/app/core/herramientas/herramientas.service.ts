@@ -1,11 +1,10 @@
-import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   AgendaResumen,
   EstadoRecesoProgramado,
   NegociacionResumen,
-  NotaResumen,
   RecesoActivo,
   RecesoResumen,
   ResultadoOperacion,
@@ -19,10 +18,6 @@ import { EN_SEGUNDO_PLANO } from '../http/segundo-plano';
 @Injectable({ providedIn: 'root' })
 export class HerramientasService {
   private readonly http = inject(HttpClient);
-
-  notas(idCuenta: number): Promise<NotaResumen[]> {
-    return firstValueFrom(this.http.get<NotaResumen[]>(`/api/herramientas/notas/${idCuenta}`));
-  }
 
   tiposReceso(): Promise<TipoReceso[]> {
     return firstValueFrom(this.http.get<TipoReceso[]>('/api/herramientas/tipos-receso'));
@@ -57,22 +52,12 @@ export class HerramientasService {
     );
   }
 
-  agenda(idCuenta?: number): Promise<AgendaResumen[]> {
-    let params = new HttpParams();
-    if (idCuenta) params = params.set('idCuenta', idCuenta);
-    return firstValueFrom(this.http.get<AgendaResumen[]>('/api/herramientas/agenda', { params }));
+  agenda(idCuenta: number): Promise<AgendaResumen[]> {
+    return firstValueFrom(this.http.get<AgendaResumen[]>(`/api/herramientas/agenda/${idCuenta}`));
   }
 
   registrarAgenda(solicitud: SolicitudAgenda): Promise<ResultadoOperacion> {
     return firstValueFrom(this.http.post<ResultadoOperacion>('/api/herramientas/agenda', solicitud));
-  }
-
-  cambiarEstatusAgenda(idAgenda: number, estatus: string): Promise<ResultadoOperacion> {
-    return firstValueFrom(
-      this.http.post<ResultadoOperacion>(`/api/herramientas/agenda/${idAgenda}/estatus`, {
-        texto: estatus,
-      }),
-    );
   }
 
   negociaciones(idCuenta: number): Promise<NegociacionResumen[]> {

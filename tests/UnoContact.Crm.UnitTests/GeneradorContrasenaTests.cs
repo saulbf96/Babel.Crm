@@ -16,6 +16,7 @@ public sealed class GeneradorContrasenaTests
             Assert.DoesNotContain(c, ch => "Il1O0o".Contains(ch)); // sin caracteres que se confunden
             generadas.Add(c);
         }
+
         Assert.Equal(500, generadas.Count);
     }
 }

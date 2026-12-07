@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { Plan } from './negociacion-reglas';
+import { Plan, REGLA_ABIERTA } from './negociacion-reglas';
 import { NegociarDialogo } from './negociar-dialogo';
 
 describe('Ventana Negociar', () => {
   const close = vi.fn();
-  async function abrir(plan: Plan | null = null) {
+  async function abrir(plan: Plan | null = null, regla = REGLA_ABIERTA) {
     close.mockClear();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -19,7 +19,8 @@ describe('Ventana Negociar', () => {
             saldo: 10_000,
             hoy: '2026-12-03',
             maxPromesa: '2027-01-02',
-            reglas: { promesaDiasMaximo: 30, promesaTopeSaldo: false, montoMinimo: 0.5 },
+            reglas: { promesaDiasMaximo: 30, promesaTopeSaldo: false, montoMinimo: 0.5, promesasActivasMaximo: 1 },
+            regla,
             impedimento: '',
             plan,
           },
@@ -87,6 +88,17 @@ describe('Ventana Negociar', () => {
     v.el.querySelector<HTMLButtonElement>('.pie button')!.click();
     await v.escribir('[name=descuento]', '0');
     expect(v.usar()!.pagos.map((p) => p.monto)).toEqual([5000, 5000]);
+  });
+
+  it('solo ofrece lo que permite la opción elegida', async () => {
+    const v = await abrir(null, { ...REGLA_ABIERTA, descuentoMaximo: 0, inicial: 'NO', pagosMinimo: 2, pagosMaximo: 4, frecuencias: ['SEMANAL'] });
+    expect(v.campo('[name=descuento]')).toBeNull();
+    expect(v.campo('[name=inicial]')).toBeNull();
+    expect([...v.el.querySelectorAll('[name=frecuencia] option')].map((x) => x.textContent!.trim())).toEqual(['Cada semana']);
+    await v.escribir('[name=pagos]', '5');
+    expect(v.el.querySelector('.error')?.textContent).toContain('de 2 a 4');
+    await v.escribir('[name=pagos]', '2');
+    expect(v.usar()).toMatchObject({ frecuencia: 'SEMANAL', final: 10_000 });
   });
 
   it('cambiar la fecha del primer pago en el calendario recorre los demás', async () => {

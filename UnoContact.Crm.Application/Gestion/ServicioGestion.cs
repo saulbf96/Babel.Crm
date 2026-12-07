@@ -14,7 +14,7 @@ public sealed class ServicioGestion(
     public const decimal MontoMinimoPromesa = 0.5m;
     public const int DiasMaximosPromesa = 30;
     public const int PagosMaximosNegociacion = 61; // 60 + el inicial
-    private static readonly string[] Frecuencias = ["UN SOLO PAGO", "SEMANAL", "QUINCENAL", "MENSUAL"];
+    public const int DiasPagoReportado = 62; // como BABEL: pagos de hasta dos meses atrás
 
     public Task<IReadOnlyList<TipoGestionDto>> ConsultarTiposAsync(CancellationToken cancelacion = default) =>
         repositorio.ConsultarTiposAsync(Cartera(), cancelacion);
@@ -77,15 +77,24 @@ public sealed class ServicioGestion(
         ValidarId(idCuenta);
         var normalizada = solicitud with
         {
-            Numero = (solicitud.Numero ?? string.Empty).Trim(),
+            Numero = string.Concat((solicitud.Numero ?? string.Empty).Where(char.IsAsciiDigit)),
             Tipo = Normalizar(solicitud.Tipo),
             Origen = Normalizar(solicitud.Origen),
+            DeQuien = DeQuienTelefono.Normalizar(solicitud.DeQuien),
         };
-        if (normalizada.Numero.Length == 0)
-            throw new ArgumentException("Ingresa el teléfono.", nameof(solicitud));
+        if (normalizada.Numero.Length != 10)
+            throw new ArgumentException("El teléfono debe tener 10 dígitos.", nameof(solicitud));
 
         return repositorio.RegistrarTelefonoAsync(
             normalizada, Cartera(), idCuenta, usuario.Usuario, cancelacion);
+    }
+
+    public Task<ResultadoOperacion> EditarTelefonoAsync(
+        long idCuenta, long idTelefono, DeQuienTelefono deQuien, CancellationToken cancelacion = default)
+    {
+        ValidarId(idCuenta);
+        return repositorio.EditarTelefonoAsync(
+            DeQuienTelefono.Normalizar(deQuien), Cartera(), idCuenta, idTelefono, usuario.Usuario, cancelacion);
     }
 
     public Task<IReadOnlyList<GestionResumen>> ConsultarGestionesAsync(
@@ -95,7 +104,7 @@ public sealed class ServicioGestion(
         return repositorio.ConsultarGestionesAsync(Cartera(), idCuenta, cancelacion);
     }
 
-    public Task<ResultadoOperacion> RegistrarGestionAsync(
+    public async Task<ResultadoOperacion> RegistrarGestionAsync(
         SolicitudGestion solicitud, CancellationToken cancelacion = default)
     {
         ValidarId(solicitud.IdCuenta);
@@ -111,9 +120,38 @@ public sealed class ServicioGestion(
         {
             Comentario = comentario,
             TelefonoMarcado = telefonoMarcado,
+            Pago = NormalizarPago(solicitud.Pago),
         };
-        return repositorio.RegistrarGestionAsync(
-            normalizada, Cartera(), usuario.IdEmpleado, usuario.Usuario, cancelacion);
+        var opcion = await OpcionAsync(solicitud.IdTipoGestion, cancelacion);
+        return await repositorio.RegistrarGestionAsync(
+            normalizada, CampoGestion.Contestar(opcion.Campos, solicitud.Respuestas), Cartera(), usuario.IdEmpleado, usuario.Usuario, cancelacion);
+    }
+
+    /// <summary>Opción final del árbol de la campaña; si la cambiaron en Configuración, el gestor debe elegir otra vez.</summary>
+    private async Task<TipoGestionDto> OpcionAsync(int idTipoGestion, CancellationToken cancelacion)
+    {
+        var tipos = await repositorio.ConsultarTiposAsync(Cartera(), cancelacion);
+        return tipos.Any(t => t.IdPadre == idTipoGestion) ? throw new ArgumentException("Falta elegir una opción del siguiente nivel.")
+            : tipos.FirstOrDefault(t => t.IdTipoGestion == idTipoGestion)
+              ?? throw new ArgumentException("Esa opción ya no está disponible. Elige otra.");
+    }
+
+    private static SolicitudPagoReportado? NormalizarPago(SolicitudPagoReportado? pago)
+    {
+        if (pago is null) return null;
+        var hoy = DateOnly.FromDateTime(DateTime.Today);
+        if (pago.Monto < 0.01m || decimal.Round(pago.Monto, 2) != pago.Monto)
+            throw new ArgumentException("Captura el monto que pagó el cliente.");
+        if (pago.Fecha > hoy || pago.Fecha < hoy.AddDays(-DiasPagoReportado))
+            throw new ArgumentException($"El día del pago debe ser de hoy a {DiasPagoReportado} días atrás.");
+        return pago with { MedioPago = Normalizar(pago.MedioPago) ?? throw new ArgumentException("Elige el medio de pago.") };
+    }
+
+    public Task<IReadOnlyList<PagoReportadoResumen>> ConsultarPagosReportadosAsync(
+        long idCuenta, CancellationToken cancelacion = default)
+    {
+        ValidarId(idCuenta);
+        return repositorio.ConsultarPagosReportadosAsync(Cartera(), idCuenta, cancelacion);
     }
 
     public Task<IReadOnlyList<PromesaResumen>> ConsultarPromesasAsync(
@@ -138,6 +176,9 @@ public sealed class ServicioGestion(
         if (solicitud.FechaPromesa > hoy.AddDays(reglas.PromesaDiasMaximo))
             throw new ArgumentException($"La fecha de promesa no puede pasar de {reglas.PromesaDiasMaximo} días.", nameof(solicitud));
         if (solicitud.Negociacion is { } negociacion) ValidarNegociacion(solicitud, negociacion);
+        var opcion = await OpcionAsync(solicitud.IdTipoGestion, cancelacion);
+        var regla = opcion.Regla ?? throw new ArgumentException("Esa opción no pide promesa de pago.");
+        regla.ValidarPromesa(solicitud);
 
         var normalizada = solicitud with
         {
@@ -146,13 +187,15 @@ public sealed class ServicioGestion(
             RazonMora = Normalizar(solicitud.RazonMora),
             Notas = Normalizar(solicitud.Notas),
         };
-        return await repositorio.RegistrarPromesaAsync(normalizada, Cartera(), usuario.IdEmpleado, usuario.Usuario, cancelacion);
+        return await repositorio.RegistrarPromesaAsync(
+            normalizada, opcion.Nombre, regla.Calculo == "SALDO", Cartera(), usuario.IdEmpleado, usuario.Usuario, cancelacion);
     }
 
-    /// <summary>Sin tope de descuento (decisión del usuario, 03/12/2026): solo se rechaza lo imposible.</summary>
+    /// <summary>Lo imposible en cualquier plan; los límites de cada opción los revisa su regla (ReglaPromesa).</summary>
     private void ValidarNegociacion(SolicitudPromesa promesa, SolicitudNegociacion n)
     {
-        if (!usuario.EsRoot && !usuario.Permisos.Contains(CatalogoMenu.Calculadora))
+        // El permiso es para dar descuento; un plan por lo que debe lo puede hacer cualquier gestor.
+        if (n.PorcentajeDescuento != 0 && !usuario.EsRoot && !usuario.Permisos.Contains(CatalogoMenu.Negociar))
             throw new ArgumentException("No tienes permiso para negociar.");
         if (usuario.IdEmpleado <= 0)
             throw new ArgumentException("Tu usuario no tiene un empleado: no puede guardar negociaciones.");
@@ -160,8 +203,6 @@ public sealed class ServicioGestion(
             throw new ArgumentException("Escribe cuánto debe el cliente.");
         if (n.PorcentajeDescuento is < 0 or >= 100)
             throw new ArgumentException("El descuento debe ser de 0 a menos de 100 %.");
-        if (!Frecuencias.Contains(n.Frecuencia))
-            throw new ArgumentException("Elige cada cuándo va a pagar.");
         if (n.Pagos is not { Count: > 0 and <= PagosMaximosNegociacion })
             throw new ArgumentException("La negociación debe tener de 1 a 60 pagos.");
         if (n.Pagos.Any(p => p.Monto < 0.01m || decimal.Round(p.Monto, 2) != p.Monto))

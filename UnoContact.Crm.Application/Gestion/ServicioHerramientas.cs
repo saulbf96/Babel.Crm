@@ -11,11 +11,9 @@ public sealed class ServicioHerramientas(
     IRepositorioHerramientas repositorio,
     IUsuarioActual usuario) : IServicioHerramientas
 {
-    public Task<IReadOnlyList<NotaResumen>> ConsultarNotasAsync(long idCuenta, CancellationToken cancelacion = default)
-    {
-        ValidarCuenta(idCuenta);
-        return repositorio.ConsultarNotasAsync(Cartera(), idCuenta, cancelacion);
-    }
+
+
+
 
     public Task<RecesoActivo> IniciarRecesoAsync(string tipoReceso, CancellationToken cancelacion = default) =>
         repositorio.IniciarRecesoAsync(Cartera(), Empleado(), Normalizar(tipoReceso) ?? "Receso", cancelacion);
@@ -35,9 +33,9 @@ public sealed class ServicioHerramientas(
             ? Task.FromResult<IReadOnlyList<RecesoResumen>>([])
             : repositorio.ConsultarRecesosAsync(Cartera(), Empleado(), cancelacion);
 
-    public Task<IReadOnlyList<AgendaResumen>> ConsultarAgendaAsync(long? idCuenta, CancellationToken cancelacion = default)
+    public Task<IReadOnlyList<AgendaResumen>> ConsultarAgendaAsync(long idCuenta, CancellationToken cancelacion = default)
     {
-        if (idCuenta is < 1) ValidarCuenta(idCuenta.Value);
+        ValidarCuenta(idCuenta);
         return repositorio.ConsultarAgendaAsync(Cartera(), idCuenta, cancelacion);
     }
 
@@ -53,17 +51,6 @@ public sealed class ServicioHerramientas(
             Asunto = Normalizar(solicitud.Asunto),
         };
         return repositorio.RegistrarAgendaAsync(normalizada, Cartera(), Empleado(), cancelacion);
-    }
-
-    public Task<ResultadoOperacion> CambiarEstatusAgendaAsync(long idAgenda, string estatus, CancellationToken cancelacion = default)
-    {
-        if (idAgenda <= 0) throw new ArgumentException("Selecciona una llamada agendada.", nameof(idAgenda));
-        var permitidos = new[] { "PENDIENTE", "REALIZADA", "CANCELADA" };
-        var normalizado = (estatus ?? string.Empty).Trim().ToUpperInvariant();
-        if (!permitidos.Contains(normalizado))
-            throw new ArgumentException("Estatus de agenda no válido.", nameof(estatus));
-
-        return repositorio.CambiarEstatusAgendaAsync(idAgenda, Cartera(), normalizado, cancelacion);
     }
 
     public Task<IReadOnlyList<NegociacionResumen>> ConsultarNegociacionesAsync(long idCuenta, CancellationToken cancelacion = default)
@@ -83,9 +70,10 @@ public sealed class ServicioHerramientas(
             CodigoPostal = Normalizar(solicitud.CodigoPostal),
             Delegacion = Normalizar(solicitud.Delegacion),
             Estado = Normalizar(solicitud.Estado),
-            Telefono = Normalizar(solicitud.Telefono),
             Email = Normalizar(solicitud.Email),
         };
+        if ((normalizada.Calle ?? normalizada.Colonia ?? normalizada.CodigoPostal ?? normalizada.Delegacion ?? normalizada.Estado ?? normalizada.Email) is null)
+            throw new ArgumentException("Captura el domicilio o el correo.", nameof(solicitud));
         if (normalizada.Email is not null && !normalizada.Email.Contains('@'))
             throw new ArgumentException("El correo electrónico no es válido.", nameof(solicitud));
 

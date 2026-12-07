@@ -1,0 +1,56 @@
+<form class="panel" (ngSubmit)="guardar()">
+  <div class="titulo">
+    <mat-icon aria-hidden="true">phone</mat-icon>
+    <h2>{{ datos.telefono ? telefonoBonito(datos.telefono.numero) : 'Agregar teléfono' }}</h2>
+    <app-cerrar-ventana />
+  </div>
+
+  <div class="campos">
+    @if (!datos.telefono) {
+      <label class="campo ancho">Teléfono (10 dígitos)
+        <input type="tel" name="numero" inputmode="numeric" maxlength="14" autocomplete="off" [ngModel]="numero()" (ngModelChange)="numero.set($event)" />
+      </label>
+    }
+    <div class="campo ancho">
+      <span id="de-quien">¿De quién es?</span>
+      <mat-button-toggle-group
+        aria-labelledby="de-quien"
+        hideSingleSelectionIndicator
+        [value]="pertenece()"
+        (change)="pertenece.set($event.value); error.set('')"
+      >
+        <mat-button-toggle value="TITULAR">Titular</mat-button-toggle>
+        <mat-button-toggle value="REFERIDO">Referido</mat-button-toggle>
+        @if (datos.telefono) {
+          <mat-button-toggle [value]="null">No se sabe</mat-button-toggle>
+        }
+      </mat-button-toggle-group>
+    </div>
+    @if (pertenece() === 'REFERIDO') {
+      <label class="campo">Parentesco
+        <select name="parentesco" [ngModel]="parentesco()" (ngModelChange)="parentesco.set($event)">
+          <option value="">Elige…</option>
+          @for (p of parentescos; track p) {
+            <option [value]="p">{{ p }}</option>
+          }
+        </select>
+      </label>
+      <label class="campo">Nombre (opcional)
+        <input type="text" name="nombre" maxlength="100" autocomplete="off" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" />
+      </label>
+      <label class="campo ancho">Nota (opcional)
+        <input type="text" name="nota" maxlength="200" autocomplete="off" placeholder="Ej.: marcar más tarde, cuando llegue" [ngModel]="nota()" (ngModelChange)="nota.set($event)" />
+      </label>
+    }
+  </div>
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  <div class="botones">
+    <button mat-button type="button" mat-dialog-close [disabled]="guardando()">Cancelar</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="guardando()">
+      {{ guardando() ? 'Guardando…' : datos.telefono ? 'Guardar' : 'Agregar' }}
+    </button>
+  </div>
+</form>
