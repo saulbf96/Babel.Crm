@@ -1,0 +1,73 @@
+<div class="ventana">
+  <div class="titulo">
+    <mat-icon>block</mat-icon>
+    <h2>Anular gestión de {{ datos.cliente }}</h2>
+    <app-cerrar-ventana />
+  </div>
+  <p class="detalle">
+    {{ fechaCorta(datos.gestion.fechaInicio) }} {{ datos.gestion.fechaInicio.slice(11, 16) }} ·
+    {{ nombreBonito(datos.gestion.tipoGestion) }}
+    @if (datos.gestion.empleado) { · {{ datos.gestion.empleado }} }
+  </p>
+  @if (datos.tienePromesa) {
+    <p class="aviso" role="note">
+      <mat-icon>warning</mat-icon>
+      <strong>Su promesa se cancela también.</strong>
+    </p>
+  }
+
+  <form (ngSubmit)="confirmar()" autocomplete="off">
+    <label class="campo">Motivo de la anulación
+      <textarea
+        rows="3"
+        name="motivo"
+        [maxlength]="motivoMax"
+        placeholder="Ej. Se guardó en la cuenta equivocada"
+        [ngModel]="motivo()"
+        (ngModelChange)="motivo.set($event)"
+      ></textarea>
+      <span class="contador">{{ motivo().length }} / {{ motivoMax }}</span>
+    </label>
+
+    @if (datos.pedirClave) {
+      <fieldset class="autoriza">
+        <legend>Autoriza (supervisor o administrador)</legend>
+        <label class="campo">Usuario
+          <input name="usuarioAutoriza" maxlength="50" autocomplete="off" [ngModel]="usuario()" (ngModelChange)="aMayusculas($event)" />
+        </label>
+        <label class="campo">Contraseña
+          <span class="con-ojo">
+            <input
+              name="contrasenaAutoriza"
+              maxlength="30"
+              autocomplete="new-password"
+              [type]="verContrasena() ? 'text' : 'password'"
+              [ngModel]="contrasena()"
+              (ngModelChange)="contrasena.set($event)"
+            />
+            <button
+              mat-icon-button
+              type="button"
+              (click)="verContrasena.set(!verContrasena())"
+              [attr.aria-label]="verContrasena() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            >
+              <mat-icon>{{ verContrasena() ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+          </span>
+        </label>
+        <p class="nota">Solo autoriza esta anulación: no abre su sesión. 3 intentos fallidos bloquean a ese usuario.</p>
+      </fieldset>
+    }
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    <div class="acciones">
+      <button mat-button type="button" mat-dialog-close [disabled]="enviando()">No anular</button>
+      <button mat-flat-button type="submit" class="peligro" [disabled]="enviando()">
+        {{ enviando() ? 'Anulando…' : datos.pedirClave ? 'Autorizar y anular' : 'Confirmar anulación' }}
+      </button>
+    </div>
+  </form>
+</div>

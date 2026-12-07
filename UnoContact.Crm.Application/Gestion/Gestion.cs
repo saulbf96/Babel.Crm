@@ -117,7 +117,13 @@ public sealed record GestionResumen(
     int? TiempoEscrituraSegundos,
     string? Empleado,
     // Lo contestado en las preguntas propias de la opción: "Folio: A1 · Parentesco: Mamá".
-    string? Datos = null);
+    string? Datos = null,
+    // (67) Cuándo se guardó (solo las de hoy se pueden anular) y, si se anuló, cuándo, quién, quién autorizó y por qué.
+    DateTime? FechaRegistro = null,
+    DateTime? FechaAnulacion = null,
+    string? UsuarioAnulacion = null,
+    string? AutorizoAnulacion = null,
+    string? MotivoAnulacion = null);
 
 public sealed record PromesaResumen(
     long IdPromesa,
@@ -146,7 +152,9 @@ public sealed record PagoReportadoResumen(
     DateOnly FechaPago,
     string MedioPago,
     DateTime FechaRegistro,
-    string? Empleado);
+    string? Empleado,
+    // (67) Su gestión se anuló por error de captura.
+    bool Anulado = false);
 
 public sealed record DemograficoResumen(
     long IdDemografico,

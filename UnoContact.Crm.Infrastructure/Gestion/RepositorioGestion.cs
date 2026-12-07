@@ -213,7 +213,12 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 TiempoLlamadaSegundos: LeerEnteroNulo(r, "TiempoLlamadaSegundos"),
                 TiempoEscrituraSegundos: LeerEnteroNulo(r, "TiempoEscrituraSegundos"),
                 Empleado: LeerTextoNulo(r, "Empleado"),
-                Datos: LeerTextoNulo(r, "Datos")),
+                Datos: LeerTextoNulo(r, "Datos"),
+                FechaRegistro: LeerFechaNulo(r, "FechaRegistro"),
+                FechaAnulacion: LeerFechaNulo(r, "FechaAnulacion"),
+                UsuarioAnulacion: LeerTextoNulo(r, "UsuarioAnulacion"),
+                AutorizoAnulacion: LeerTextoNulo(r, "AutorizoAnulacion"),
+                MotivoAnulacion: LeerTextoNulo(r, "MotivoAnulacion")),
             cancelacion);
 
     public async Task<ResultadoOperacion> RegistrarGestionAsync(
@@ -281,7 +286,8 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 DateOnly.FromDateTime(Convert.ToDateTime(r["FechaPago"])),
                 Convert.ToString(r["MedioPago"]) ?? string.Empty,
                 Convert.ToDateTime(r["FechaRegistro"]),
-                LeerTextoNulo(r, "Empleado")),
+                LeerTextoNulo(r, "Empleado"),
+                Convert.ToBoolean(r["Anulado"])),
             cancelacion);
 
     public async Task<ResultadoOperacion> RegistrarPromesaAsync(

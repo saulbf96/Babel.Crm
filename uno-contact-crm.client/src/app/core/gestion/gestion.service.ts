@@ -10,7 +10,9 @@ import {
   DemograficoResumen,
   GestionResumen,
   PromesaResumen,
+  ResultadoAnulacion,
   ResultadoCancelacion,
+  SolicitudAnularGestion,
   ResultadoOperacion,
   SolicitudCancelarPromesa,
   SolicitudCuenta,
@@ -127,6 +129,13 @@ export class GestionService {
   cancelarPromesa(idCuenta: number, idPromesa: number, solicitud: SolicitudCancelarPromesa): Promise<ResultadoCancelacion> {
     return firstValueFrom(
       this.http.post<ResultadoCancelacion>(`/api/gestion/cuentas/${idCuenta}/promesas/${idPromesa}/cancelar`, solicitud),
+    );
+  }
+
+  /** Anula una gestión de hoy por error de captura. Sin el permiso "gestion-anular", con la clave de quien lo tenga. */
+  anularGestion(idCuenta: number, idGestion: number, solicitud: SolicitudAnularGestion): Promise<ResultadoAnulacion> {
+    return firstValueFrom(
+      this.http.post<ResultadoAnulacion>(`/api/gestion/cuentas/${idCuenta}/gestiones/${idGestion}/anular`, solicitud),
     );
   }
 

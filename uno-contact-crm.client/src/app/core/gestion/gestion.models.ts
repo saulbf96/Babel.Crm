@@ -122,6 +122,8 @@ export interface PagoReportadoResumen {
   medioPago: string;
   fechaRegistro: string;
   empleado: string | null;
+  /** (67) Su gestión se anuló por error de captura. */
+  anulado?: boolean;
 }
 
 /** Reglas de la promesa de la campaña (#7). */
@@ -147,6 +149,22 @@ export interface GestionResumen {
   empleado: string | null;
   /** Lo contestado en las preguntas de la opción. */
   datos?: string | null;
+  /** (67) Cuándo se guardó: solo las de hoy se pueden anular. */
+  fechaRegistro?: string | null;
+  /** (67) Si se anuló por error de captura. */
+  fechaAnulacion?: string | null;
+  usuarioAnulacion?: string | null;
+  autorizoAnulacion?: string | null;
+  motivoAnulacion?: string | null;
+}
+
+/** Anular una gestión desde Gestión. Sin el permiso "gestion-anular", con la clave de quien sí lo tenga. */
+export type SolicitudAnularGestion = SolicitudCancelarPromesa;
+
+export interface ResultadoAnulacion {
+  autorizo: string | null;
+  /** Promesas pendientes de esa gestión que se cancelaron con ella. */
+  promesasCanceladas: number;
 }
 
 export interface PromesaResumen {

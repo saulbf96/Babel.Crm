@@ -465,19 +465,34 @@
         @switch (pestana()) {
           @case ('gestiones') {
             <table class="tabla">
-              <thead><tr><th>Fecha</th><th>Resultado</th><th>Teléfono</th><th>Llamada</th><th>Gestor</th><th>Comentario</th></tr></thead>
+              <thead><tr><th>Fecha</th><th>Resultado</th><th>Teléfono</th><th>Llamada</th><th>Gestor</th><th>Comentario</th><th></th></tr></thead>
               <tbody>
                 @for (g of gestiones(); track g.idGestion) {
-                  <tr>
+                  <tr [class.tenue]="g.fechaAnulacion">
                     <td class="nowrap">{{ fechaCorta(g.fechaInicio) }} {{ g.fechaInicio.slice(11, 16) }}</td>
-                    <td>{{ nombreBonito(g.tipoGestion) }}</td>
+                    <td>
+                      @if (g.fechaAnulacion) {
+                        <s>{{ nombreBonito(g.tipoGestion) }}</s>
+                        <div><strong>Anulada</strong> {{ g.usuarioAnulacion || '' }}{{ g.autorizoAnulacion ? ' · autorizó ' + g.autorizoAnulacion : '' }}</div>
+                        @if (g.motivoAnulacion) { <div>“{{ g.motivoAnulacion }}”</div> }
+                      } @else {
+                        {{ nombreBonito(g.tipoGestion) }}
+                      }
+                    </td>
                     <td class="nowrap">{{ g.telefonoMarcado ? telefonoBonito(g.telefonoMarcado) : '—' }}</td>
                     <td>{{ g.inbound ? 'Entrante' : 'Saliente' }}</td>
                     <td>{{ g.empleado || '—' }}</td>
                     <td class="tenue">{{ g.comentario || '' }}@if (g.datos) { <div>{{ g.datos }}</div> }</td>
+                    <td class="nowrap">
+                      @if (sePuedeAnular(g)) {
+                        <button mat-stroked-button type="button" (click)="anularGestion(g)">
+                          <mat-icon>block</mat-icon> Anular
+                        </button>
+                      }
+                    </td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="6" class="tenue">Sin gestiones.</td></tr>
+                  <tr><td colspan="7" class="tenue">Sin gestiones.</td></tr>
                 }
               </tbody>
             </table>
@@ -564,7 +579,7 @@
                   <tr>
                     <td class="nowrap">{{ fechaCorta(p.fechaPago) }}</td>
                     <td class="num">{{ dinero(p.monto) }}</td>
-                    <td>{{ p.medioPago }}</td>
+                    <td>{{ p.medioPago }}@if (p.anulado) { <div class="tenue"><strong>Gestión anulada</strong></div> }</td>
                     <td class="nowrap">{{ fechaCorta(p.fechaRegistro) }}</td>
                     <td>{{ p.empleado || '—' }}</td>
                   </tr>

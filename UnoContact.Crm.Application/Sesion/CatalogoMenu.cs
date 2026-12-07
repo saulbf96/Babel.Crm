@@ -24,6 +24,8 @@ public static class CatalogoMenu
     public const string TipificacionGeneral = "configuracion-tipificacion-general";
     /// <summary>Pantalla Promesas y negociaciones; también es quien puede autorizar cancelar desde Gestión.</summary>
     public const string Promesas = "promesas";
+    /// <summary>Anular gestiones por error de captura; también es quien puede autorizarlo desde Gestión.</summary>
+    public const string AnularGestion = "gestion-anular";
 
     public static IReadOnlyList<OpcionMenu> Opciones { get; } =
     [
@@ -33,6 +35,8 @@ public static class CatalogoMenu
         new("gestion-nueva", "Gestión", "support_agent", "/gestion/nueva", "Gestión"),
         // Botón Negociar dentro de Gestión (antes iba junto con la calculadora).
         new(Negociar, "Negociar", "handshake", "", "Gestión", EsMenu: false),
+        // Anular una gestión de hoy por error de captura (07/12/2026, script 67). Sin él, autoriza alguien que lo tenga.
+        new(AnularGestion, "Anular gestiones (o autorizarlo)", "block", "", "Gestión", EsMenu: false),
 
         // --- Herramientas ---
         // "Notas" no es una pantalla: es el botón junto al reloj que abre la nota flotante (layout/nota-rapida).
