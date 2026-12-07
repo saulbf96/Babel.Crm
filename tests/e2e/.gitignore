@@ -1,3 +1,6 @@
 node_modules/
 test-results/
 playwright-report/
+# Sesiones guardadas por las pruebas (cookies): nunca a git
+.auth/
+resultado.txt
