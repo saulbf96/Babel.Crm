@@ -10,7 +10,9 @@ import {
   DemograficoResumen,
   GestionResumen,
   PromesaResumen,
+  ResultadoCancelacion,
   ResultadoOperacion,
+  SolicitudCancelarPromesa,
   SolicitudCuenta,
   SolicitudGestion,
   SolicitudPromesa,
@@ -119,6 +121,13 @@ export class GestionService {
 
   pagosReportados(idCuenta: number): Promise<PagoReportadoResumen[]> {
     return firstValueFrom(this.http.get<PagoReportadoResumen[]>(`/api/gestion/cuentas/${idCuenta}/pagos-reportados`));
+  }
+
+  /** Cancela una promesa (y su negociación). Sin el permiso "promesas", con la clave de quien sí lo tenga. */
+  cancelarPromesa(idCuenta: number, idPromesa: number, solicitud: SolicitudCancelarPromesa): Promise<ResultadoCancelacion> {
+    return firstValueFrom(
+      this.http.post<ResultadoCancelacion>(`/api/gestion/cuentas/${idCuenta}/promesas/${idPromesa}/cancelar`, solicitud),
+    );
   }
 
   registrarPromesa(solicitud: SolicitudPromesa): Promise<ResultadoOperacion> {

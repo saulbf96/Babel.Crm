@@ -22,6 +22,8 @@ public static class CatalogoMenu
 {
     public const string Negociar = "gestion-negociar";
     public const string TipificacionGeneral = "configuracion-tipificacion-general";
+    /// <summary>Pantalla Promesas y negociaciones; también es quien puede autorizar cancelar desde Gestión.</summary>
+    public const string Promesas = "promesas";
 
     public static IReadOnlyList<OpcionMenu> Opciones { get; } =
     [
@@ -44,6 +46,8 @@ public static class CatalogoMenu
         new("bajas", "Bajas de personal", "person_remove", "/administracion/bajas", "Administración"),
         new("asignar-personal", "Asignación de cartera", "assignment_ind", "/administracion/asignar-personal", "Administración"),
         new("cambiar-cartera", "Cambio de cartera", "swap_horiz", "/administracion/cambiar-cartera", "Administración"),
+        // Ver y cancelar promesas y negociaciones (07/12/2026, script 65). Perfil base: Administrador.
+        new(Promesas, "Promesas y negociaciones", "event_busy", "/administracion/promesas", "Administración"),
         // Campañas y su layout de carga (30/11/2026): sustituye el alta de campañas que hacía el programador en la base.
         // Sin perfil base: solo ROOT y a quien se le dé el permiso (crear campañas es delicado).
         new("campanas", "Campañas", "campaign", "/administracion/campanas", "Administración"),

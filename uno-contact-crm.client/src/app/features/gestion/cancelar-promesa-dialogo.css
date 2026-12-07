@@ -1,0 +1,118 @@
+.ventana {
+  border-top: 4px solid #c20412;
+  background: #fff8f8;
+  padding: 18px 22px 12px;
+  max-height: calc(90vh - 8px);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.titulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #c20412;
+}
+
+.titulo h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.detalle {
+  margin: 6px 0 10px;
+  color: #475569;
+}
+
+.aviso {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff4e5;
+  color: #7a4a00;
+  margin: 0 0 12px;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.campo textarea,
+.campo input {
+  font: inherit;
+  font-weight: 400;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.contador {
+  align-self: flex-end;
+  font-weight: 400;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.autoriza {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 10px 14px 6px;
+  display: grid;
+  gap: 10px;
+  background: #fff;
+}
+
+.autoriza legend {
+  font-weight: 700;
+  color: #012169;
+  padding: 0 6px;
+}
+
+.con-ojo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.con-ojo input {
+  flex: 1;
+}
+
+.nota {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: #64748b;
+}
+
+.error {
+  margin: 0;
+  color: #c20412;
+  font-weight: 600;
+}
+
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.peligro {
+  background: #c20412;
+  color: #fff;
+}

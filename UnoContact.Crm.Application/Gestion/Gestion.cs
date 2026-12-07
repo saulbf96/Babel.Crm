@@ -130,7 +130,14 @@ public sealed record PromesaResumen(
     string Estatus,
     long? IdGestion,
     DateTime FechaRegistro,
-    string? TipoPromesa = null);
+    string? TipoPromesa = null,
+    // (65) Si se canceló: cuándo, quién y por qué.
+    DateTime? FechaCancelacion = null,
+    string? UsuarioCancelacion = null,
+    string? MotivoCancelacion = null,
+    string? AutorizoCancelacion = null,
+    // Si la promesa es el primer pago de una negociación: cuántos pagos tiene (cancelarla cancela todo).
+    int? NumeroPagosNegociacion = null);
 
 /// <summary>Pago que el cliente dice que ya hizo (no está confirmado por el banco).</summary>
 public sealed record PagoReportadoResumen(

@@ -262,7 +262,12 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 Estatus: Convert.ToString(r["Estatus"]) ?? string.Empty,
                 IdGestion: LeerLongNulo(r, "IdGestion"),
                 FechaRegistro: Convert.ToDateTime(r["FechaRegistro"]),
-                TipoPromesa: LeerTextoNulo(r, "TipoPromesa")),
+                TipoPromesa: LeerTextoNulo(r, "TipoPromesa"),
+                FechaCancelacion: LeerFechaNulo(r, "FechaCancelacion"),
+                UsuarioCancelacion: LeerTextoNulo(r, "UsuarioCancelacion"),
+                MotivoCancelacion: LeerTextoNulo(r, "MotivoCancelacion"),
+                AutorizoCancelacion: LeerTextoNulo(r, "AutorizoCancelacion"),
+                NumeroPagosNegociacion: r["NumeroPagosNegociacion"] is DBNull ? null : Convert.ToInt32(r["NumeroPagosNegociacion"])),
             cancelacion);
 
     public Task<IReadOnlyList<PagoReportadoResumen>> ConsultarPagosReportadosAsync(

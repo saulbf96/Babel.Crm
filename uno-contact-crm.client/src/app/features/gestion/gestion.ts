@@ -18,6 +18,7 @@ import {
   ProductividadDia,
   PagoReportadoResumen,
   PromesaResumen,
+  ResultadoCancelacion,
   TelefonoResumen,
   GestionAjena,
   ReglasCampana,
@@ -59,6 +60,7 @@ import {
 import { Bienvenida } from '../../shared/bienvenida/bienvenida';
 import { Frecuencia, Plan, REGLA_ABIERTA, calcularPagosFijos, capturaDe, frecuenciasDe, textoPlan } from './negociacion-reglas';
 import { DatosNegociar, NegociarDialogo } from './negociar-dialogo';
+import { CancelarPromesaDialogo, DatosCancelarPromesa } from './cancelar-promesa-dialogo';
 import { DatosDomicilio, DomicilioDialogo } from './domicilio-dialogo';
 import { DatosTelefono, TelefonoDialogo } from './telefono-dialogo';
 
@@ -585,6 +587,54 @@ export class Gestion {
           this.avisos.error(this.mensaje(e, 'Se guardó, pero no se pudo actualizar la lista de domicilios.'));
         }
       });
+  }
+
+  // ================= Cancelar promesa (07/12/2026) =================
+  /** Activa = pendiente con fecha de hoy en adelante (las únicas que el gestor puede cancelar). */
+  protected esActiva(p: PromesaResumen): boolean {
+    return p.estatus === 'PENDIENTE' && p.fechaPromesa.slice(0, 10) >= this.hoy;
+  }
+
+  /** Sin el permiso "promesas" pide la clave de quien lo tenga. Al cancelar refresca SOLO promesas y negociaciones. */
+  protected cancelarPromesa(p: PromesaResumen): void {
+    const cuenta = this.cuenta();
+    if (!cuenta) return;
+    const datos: DatosCancelarPromesa = {
+      idCuenta: cuenta.idCuenta,
+      cliente: cuenta.nombreCliente || cuenta.numeroCuenta,
+      promesa: p,
+      pedirClave: !this.sesion.tienePermiso('promesas'),
+    };
+    this.dialogo
+      .open<CancelarPromesaDialogo, DatosCancelarPromesa, ResultadoCancelacion>(CancelarPromesaDialogo, {
+        data: datos,
+        width: '560px',
+        maxWidth: '95vw',
+        maxHeight: '90vh',
+        disableClose: true,
+        autoFocus: 'first-tabbable',
+      })
+      .afterClosed()
+      .subscribe((r) => {
+        if (!r) return;
+        const quien = r.autorizo ? ` Autorizó ${r.autorizo}.` : '';
+        this.avisos.exito(`${p.numeroPagosNegociacion ? 'Negociación cancelada' : 'Promesa cancelada'}.${quien}`, 5000);
+        void this.refrescarPromesas(cuenta.idCuenta);
+      });
+  }
+
+  private async refrescarPromesas(idCuenta: number): Promise<void> {
+    try {
+      const [promesas, negociaciones] = await Promise.all([
+        this.servicio.promesas(idCuenta, true),
+        this.herramientas.negociaciones(idCuenta),
+      ]);
+      if (this.cuenta()?.idCuenta !== idCuenta) return; // ya cambió de cuenta
+      this.promesas.set(promesas);
+      this.negociaciones.set(negociaciones);
+    } catch {
+      /* el siguiente latido lo vuelve a traer */
+    }
   }
 
   // ================= Negociar =================

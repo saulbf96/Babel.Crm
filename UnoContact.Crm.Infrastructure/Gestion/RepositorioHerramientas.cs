@@ -127,7 +127,10 @@ public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : 
                 LeerTextoNulo(r, "Empleado"),
                 LeerTextoNulo(r, "Pagos") is { } pagos
                     ? JsonSerializer.Deserialize<List<PagoNegociacion>>(pagos, JsonSerializerOptions.Web) ?? []
-                    : []),
+                    : [],
+                LeerFechaNulo(r, "FechaCancelacion"),
+                LeerTextoNulo(r, "MotivoCancelacion"),
+                LeerTextoNulo(r, "AutorizoCancelacion")),
             cancelacion);
 
     // ------------------------- Domicilio y correo ---------------------------

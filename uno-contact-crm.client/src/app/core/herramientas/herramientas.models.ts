@@ -70,6 +70,10 @@ export interface NegociacionResumen {
   empleado: string | null;
   /** Vacío en las que vienen de BABEL. */
   pagos: PagoNegociacion[];
+  /** (65) Se cancela junto con su promesa. */
+  fechaCancelacion?: string | null;
+  motivoCancelacion?: string | null;
+  autorizoCancelacion?: string | null;
 }
 
 export interface SolicitudAgenda {

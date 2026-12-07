@@ -1,0 +1,78 @@
+<div class="ventana">
+  <div class="titulo">
+    <mat-icon>event_busy</mat-icon>
+    <h2>Cancelar {{ datos.promesa.numeroPagosNegociacion ? 'negociación' : 'promesa' }} de {{ datos.cliente }}</h2>
+    <app-cerrar-ventana />
+  </div>
+  <p class="detalle">
+    {{ dinero(datos.promesa.monto) }} para el {{ fechaCorta(datos.promesa.fechaPromesa) }}
+    @if (datos.promesa.tipoPromesa) { · {{ nombreBonito(datos.promesa.tipoPromesa) }} }
+  </p>
+  @if (datos.promesa.numeroPagosNegociacion; as pagos) {
+    <p class="aviso" role="note">
+      <mat-icon>warning</mat-icon>
+      Es el primer pago de una negociación de <strong>{{ pagos }} pagos</strong>. Se cancela la negociación completa.
+    </p>
+  }
+
+  <form (ngSubmit)="confirmar()" autocomplete="off">
+    <label class="campo">Motivo de la cancelación
+      <textarea
+        rows="3"
+        name="motivo"
+        [maxlength]="motivoMax"
+        placeholder="Ej. El cliente cambió la fecha de pago"
+        [ngModel]="motivo()"
+        (ngModelChange)="motivo.set($event)"
+      ></textarea>
+      <span class="contador">{{ motivo().length }} / {{ motivoMax }}</span>
+    </label>
+
+    @if (datos.pedirClave) {
+      <fieldset class="autoriza">
+        <legend>Autoriza (supervisor o administrador)</legend>
+        <label class="campo">Usuario
+          <input
+            name="usuarioAutoriza"
+            maxlength="50"
+            autocomplete="off"
+            [ngModel]="usuario()"
+            (ngModelChange)="aMayusculas($event)"
+          />
+        </label>
+        <label class="campo">Contraseña
+          <span class="con-ojo">
+            <input
+              name="contrasenaAutoriza"
+              maxlength="30"
+              autocomplete="new-password"
+              [type]="verContrasena() ? 'text' : 'password'"
+              [ngModel]="contrasena()"
+              (ngModelChange)="contrasena.set($event)"
+            />
+            <button
+              mat-icon-button
+              type="button"
+              (click)="verContrasena.set(!verContrasena())"
+              [attr.aria-label]="verContrasena() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            >
+              <mat-icon>{{ verContrasena() ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+          </span>
+        </label>
+        <p class="nota">Solo autoriza esta cancelación: no abre su sesión. 3 intentos fallidos bloquean a ese usuario.</p>
+      </fieldset>
+    }
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    <div class="acciones">
+      <button mat-button type="button" mat-dialog-close [disabled]="enviando()">No cancelar</button>
+      <button mat-flat-button type="submit" class="peligro" [disabled]="enviando()">
+        {{ enviando() ? 'Cancelando…' : datos.pedirClave ? 'Autorizar y cancelar' : 'Confirmar cancelación' }}
+      </button>
+    </div>
+  </form>
+</div>
