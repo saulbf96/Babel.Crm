@@ -3,15 +3,13 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogClose, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { ReglasCampana } from '../../core/gestion/gestion.models';
+import { ReglaPromesa, ReglasCampana } from '../../core/gestion/gestion.models';
 import { CerrarVentana } from '../../shared/cerrar-ventana/cerrar-ventana';
 import { dinero, errorPromesa } from './gestion-reglas';
 import {
   Cambios,
   DIAS_SEMANA,
-  FRECUENCIAS,
   Frecuencia,
-  PAGOS_MAXIMOS,
   Plan,
   QUINCE_Y_ULTIMO,
   RenglonPago,
@@ -19,6 +17,7 @@ import {
   calcularPlan,
   diaCorto,
   diaInicial,
+  frecuenciasDe,
   siguientePago,
 } from './negociacion-reglas';
 
@@ -30,6 +29,8 @@ export interface DatosNegociar {
   hoy: string;
   maxPromesa: string;
   reglas: ReglasCampana;
+  /** Límites de la opción elegida: descuento, pagos y cada cuándo. */
+  regla: ReglaPromesa;
   /** Por qué no se puede usar (ej. ya tiene promesa activa); se puede simular de todos modos. '' = se puede. */
   impedimento: string;
   /** La que ya había hecho, para cambiarla. */
@@ -47,8 +48,10 @@ export class NegociarDialogo {
   protected readonly datos = inject<DatosNegociar>(MAT_DIALOG_DATA);
   private readonly ref = inject<MatDialogRef<NegociarDialogo, Plan>>(MatDialogRef);
 
-  protected readonly frecuencias = FRECUENCIAS;
-  protected readonly pagosMaximos = PAGOS_MAXIMOS;
+  protected readonly regla = this.datos.regla;
+  protected readonly frecuencias = frecuenciasDe(this.regla);
+  /** Cada mes, si se puede; si no, lo primero que permita la opción. */
+  private readonly frecuenciaInicial = (this.frecuencias.find((f) => f.valor === 'MENSUAL') ?? this.frecuencias[0]).valor;
   protected readonly dinero = dinero;
   protected readonly diaCorto = diaCorto;
   protected readonly diasSemana = DIAS_SEMANA;
@@ -59,9 +62,9 @@ export class NegociarDialogo {
   protected readonly traeSaldo = (this.datos.saldo ?? 0) > 0;
   protected readonly saldo = signal<number | null>(this.traeSaldo ? this.datos.saldo : (this.anterior?.saldo ?? null));
   protected readonly descuento = signal<number | null>(this.anterior?.descuento ?? null);
-  protected readonly frecuencia = signal<Frecuencia>(this.anterior?.frecuencia ?? 'MENSUAL');
-  protected readonly numeroPagos = signal<number | null>(this.anterior?.pagos.filter((p) => p.numero > 0).length ?? 1);
-  protected readonly dia = signal(this.anterior?.dia ?? diaInicial('MENSUAL', this.datos.hoy));
+  protected readonly frecuencia = signal<Frecuencia>(this.anterior?.frecuencia ?? this.frecuenciaInicial);
+  protected readonly numeroPagos = signal<number | null>(this.anterior?.pagos.filter((p) => p.numero > 0).length ?? this.regla.pagosMinimo);
+  protected readonly dia = signal(this.anterior?.dia ?? diaInicial(this.frecuenciaInicial, this.datos.hoy));
   protected readonly primerPago = signal(this.anterior?.pagos[0].fecha ?? this.datos.hoy);
   protected readonly inicial = signal<number | null>(this.anterior?.pagos.find((p) => p.numero === 0)?.monto ?? null);
 
@@ -72,15 +75,18 @@ export class NegociarDialogo {
   private readonly fechas = signal<Cambios<string>>(this.delAnterior((p) => p.fecha));
 
   private readonly resultado = computed(() =>
-    calcularPlan({
-      saldo: this.saldo(),
-      descuento: this.descuento(),
-      frecuencia: this.frecuencia(),
-      numeroPagos: this.numeroPagos(),
-      dia: this.dia(),
-      primerPago: this.primerPago(),
-      inicial: this.inicial(),
-    }),
+    calcularPlan(
+      {
+        saldo: this.saldo(),
+        descuento: this.descuento(),
+        frecuencia: this.frecuencia(),
+        numeroPagos: this.numeroPagos(),
+        dia: this.dia(),
+        primerPago: this.primerPago(),
+        inicial: this.inicial(),
+      },
+      this.regla,
+    ),
   );
   protected readonly plan = computed(() => {
     const r = this.resultado();

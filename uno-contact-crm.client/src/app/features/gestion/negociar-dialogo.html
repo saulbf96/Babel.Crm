@@ -12,9 +12,11 @@
         <input type="number" name="saldo" min="0.01" step="0.01" placeholder="$0.00" [ngModel]="saldo()" (ngModelChange)="cambiarTotal('saldo', $event)" />
       </label>
     }
-    <label class="campo">Descuento (%)
-      <input type="number" name="descuento" min="0" max="99.99" step="0.01" placeholder="0" [ngModel]="descuento()" (ngModelChange)="cambiarTotal('descuento', $event)" />
-    </label>
+    @if (regla.descuentoMaximo > 0) {
+      <label class="campo">Descuento (%){{ regla.descuentoMaximo < 99.99 ? ', hasta ' + regla.descuentoMaximo : '' }}
+        <input type="number" name="descuento" min="0" [max]="regla.descuentoMaximo" step="0.01" placeholder="0" [ngModel]="descuento()" (ngModelChange)="cambiarTotal('descuento', $event)" />
+      </label>
+    }
     <label class="campo">Cada cuándo paga
       <select name="frecuencia" [ngModel]="frecuencia()" (ngModelChange)="cambiarFrecuencia($event)">
         @for (f of frecuencias; track f.valor) {
@@ -40,11 +42,13 @@
         </select>
       </label>
       <label class="campo">Número de pagos
-        <input type="number" name="pagos" min="1" [max]="pagosMaximos" step="1" [ngModel]="numeroPagos()" (ngModelChange)="cambiarNumero($event)" />
+        <input type="number" name="pagos" [min]="regla.pagosMinimo" [max]="regla.pagosMaximo" step="1" [ngModel]="numeroPagos()" (ngModelChange)="cambiarNumero($event)" />
       </label>
-      <label class="campo">Pago inicial (opcional)
-        <input type="number" name="inicial" min="0" step="0.01" placeholder="$0.00" [ngModel]="inicial()" (ngModelChange)="cambiarInicial($event)" />
-      </label>
+      @if (regla.inicial !== 'NO') {
+        <label class="campo">Pago inicial{{ regla.inicial === 'OPCIONAL' ? ' (opcional)' : '' }}
+          <input type="number" name="inicial" min="0" step="0.01" placeholder="$0.00" [ngModel]="inicial()" (ngModelChange)="cambiarInicial($event)" />
+        </label>
+      }
     }
     <label class="campo">{{ conInicial() ? 'Fecha del pago inicial' : 'Fecha del primer pago' }}
       <input type="date" name="primero" [min]="datos.hoy" [max]="datos.maxPromesa" [ngModel]="primerPago()" (ngModelChange)="cambiarPrimerPago($event)" />

@@ -82,26 +82,6 @@ public sealed class ServicioConfiguracionTests
     }
 
     [Theory]
-    [InlineData(null, "TITULAR", "PROMESA")]
-    [InlineData("Remanente", "OTRA", "PROMESA")]
-    [InlineData("Remanente", "TITULAR", "PAGAR")]
-    public async Task Resultado_general_invalido_no_llega_a_la_base(string? nombre, string contacto, string accion)
-    {
-        var repo = new RepositorioFalso();
-        await Assert.ThrowsAsync<ArgumentException>(() =>
-            new ServicioConfiguracion(repo).GuardarResultadoGeneralAsync(new SolicitudResultadoGeneral(null, nombre, contacto, accion, 1)));
-        Assert.Equal(0, repo.Guardados);
-    }
-
-    [Fact]
-    public async Task Ordenar_manda_ids_sin_repetir_en_su_orden()
-    {
-        var repo = new RepositorioFalso();
-        await new ServicioConfiguracion(repo).OrdenarResultadosGeneralesAsync(new SolicitudOrdenResultados("tercero", [4, 13, 4, 7]));
-        Assert.Equal("TERCERO|4,13,7", repo.UltimoOrden);
-    }
-
-    [Theory]
     [InlineData(null)]
     [InlineData("   ")]
     public async Task Puesto_sin_nombre_no_llega_a_la_base(string? nombre)
@@ -134,23 +114,6 @@ public sealed class ServicioConfiguracionTests
         }
 
         public Task EliminarPuestoAsync(byte idPuesto, string usuario, CancellationToken cancelacion = default) => Task.CompletedTask;
-
-        public string? UltimoOrden { get; private set; }
-
-        public Task<IReadOnlyList<ResultadoGeneral>> ConsultarResultadosGeneralesAsync(CancellationToken cancelacion = default) =>
-            Task.FromResult<IReadOnlyList<ResultadoGeneral>>([]);
-
-        public Task GuardarResultadoGeneralAsync(byte? id, string nombre, string contacto, string accion, byte? idCalificacion, bool activo, CancellationToken cancelacion = default)
-        {
-            Guardados++;
-            return Task.CompletedTask;
-        }
-
-        public Task OrdenarResultadosGeneralesAsync(string contacto, string ids, CancellationToken cancelacion = default)
-        {
-            UltimoOrden = $"{contacto}|{ids}";
-            return Task.CompletedTask;
-        }
 
         public Task<IReadOnlyList<CalificacionTelefonoConfig>> ConsultarCalificacionesAsync(CancellationToken cancelacion = default) =>
             Task.FromResult<IReadOnlyList<CalificacionTelefonoConfig>>([]);

@@ -2,18 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace UnoContact.Crm.Application.Gestion;
 
-/// <summary>Nota de seguimiento de FRM_NOTAS (CONSULTA_CANT_NOTAS / INSERTA_CANT_NOTAS).</summary>
-public sealed record NotaResumen(
-    long IdNota,
-    string TipoSeguimiento,
-    DateTime FechaSeguimiento,
-    string? Telefono,
-    int? Pagos,
-    decimal? Importe,
-    string? Texto,
-    DateTime FechaRegistro,
-    string? Empleado);
-
 /// <summary>Control de recesos/break del legacy (FRM_BLOQUEAR), no bloqueo de cuenta.</summary>
 public sealed record RecesoResumen(
     long IdReceso, string? TipoReceso, DateTime Inicio, DateTime? Fin, int? Minutos, int? MinutosMaximo = null);
@@ -23,7 +11,7 @@ public sealed record TipoRecesoDto(byte IdTipoReceso, string Nombre, int Minutos
 
 public sealed record RecesoActivo(long IdReceso, DateTime Inicio, string Mensaje);
 
-/// <summary>Agenda de llamadas (FRM_AGENDAR, inactivo en el legacy; habilitado en el CRM).</summary>
+/// <summary>"Siguiente llamada" que se anota al guardar una gestión; se consulta dentro de la cuenta.</summary>
 public sealed record AgendaResumen(
     long IdAgenda,
     long IdCuenta,
@@ -69,28 +57,26 @@ public sealed record SolicitudNegociacion(
     [StringLength(50)] string? Frecuencia,
     IReadOnlyList<PagoNegociacion> Pagos);
 
+/// <summary>Domicilio y correo de la cuenta. IdDemografico null = agregar uno nuevo.</summary>
 public sealed record SolicitudActualizaDemografico(
     long IdCuenta,
+    long? IdDemografico,
     [StringLength(200)] string? Calle,
-    [StringLength(150)] string? Colonia,
+    [StringLength(200)] string? Colonia,
     [StringLength(10)] string? CodigoPostal,
-    [StringLength(150)] string? Delegacion,
-    [StringLength(100)] string? Estado,
-    [StringLength(30)] string? Telefono,
+    [StringLength(200)] string? Delegacion,
+    [StringLength(200)] string? Estado,
     [StringLength(150)] string? Email);
 
 public interface IRepositorioHerramientas
 {
-    Task<IReadOnlyList<NotaResumen>> ConsultarNotasAsync(byte idCartera, long idCuenta, CancellationToken cancelacion = default);
-
     Task<RecesoActivo> IniciarRecesoAsync(byte idCartera, int idEmpleado, string tipoReceso, CancellationToken cancelacion = default);
     Task<ResultadoOperacion> FinalizarRecesoAsync(long idReceso, byte idCartera, int idEmpleado, CancellationToken cancelacion = default);
     Task<IReadOnlyList<RecesoResumen>> ConsultarRecesosAsync(byte idCartera, int idEmpleado, CancellationToken cancelacion = default);
     Task<IReadOnlyList<TipoRecesoDto>> ConsultarTiposRecesoAsync(byte? idCartera, CancellationToken cancelacion = default);
 
-    Task<IReadOnlyList<AgendaResumen>> ConsultarAgendaAsync(byte idCartera, long? idCuenta, CancellationToken cancelacion = default);
+    Task<IReadOnlyList<AgendaResumen>> ConsultarAgendaAsync(byte idCartera, long idCuenta, CancellationToken cancelacion = default);
     Task<ResultadoOperacion> RegistrarAgendaAsync(SolicitudAgenda solicitud, byte idCartera, int idEmpleado, CancellationToken cancelacion = default);
-    Task<ResultadoOperacion> CambiarEstatusAgendaAsync(long idAgenda, byte idCartera, string estatus, CancellationToken cancelacion = default);
 
     Task<IReadOnlyList<NegociacionResumen>> ConsultarNegociacionesAsync(byte idCartera, long idCuenta, CancellationToken cancelacion = default);
 
@@ -100,16 +86,13 @@ public interface IRepositorioHerramientas
 
 public interface IServicioHerramientas
 {
-    Task<IReadOnlyList<NotaResumen>> ConsultarNotasAsync(long idCuenta, CancellationToken cancelacion = default);
-
     Task<RecesoActivo> IniciarRecesoAsync(string tipoReceso, CancellationToken cancelacion = default);
     Task<ResultadoOperacion> FinalizarRecesoAsync(long idReceso, CancellationToken cancelacion = default);
     Task<IReadOnlyList<RecesoResumen>> ConsultarRecesosAsync(CancellationToken cancelacion = default);
     Task<IReadOnlyList<TipoRecesoDto>> ConsultarTiposRecesoAsync(CancellationToken cancelacion = default);
 
-    Task<IReadOnlyList<AgendaResumen>> ConsultarAgendaAsync(long? idCuenta, CancellationToken cancelacion = default);
+    Task<IReadOnlyList<AgendaResumen>> ConsultarAgendaAsync(long idCuenta, CancellationToken cancelacion = default);
     Task<ResultadoOperacion> RegistrarAgendaAsync(SolicitudAgenda solicitud, CancellationToken cancelacion = default);
-    Task<ResultadoOperacion> CambiarEstatusAgendaAsync(long idAgenda, string estatus, CancellationToken cancelacion = default);
 
     Task<IReadOnlyList<NegociacionResumen>> ConsultarNegociacionesAsync(long idCuenta, CancellationToken cancelacion = default);
 

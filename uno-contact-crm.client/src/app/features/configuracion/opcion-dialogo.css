@@ -1,0 +1,68 @@
+h3 {
+  margin: 4px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #012169;
+}
+
+.ayuda {
+  margin: 0;
+  font-size: 13px;
+  color: #475569;
+}
+
+.rango {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 40px;
+  font-weight: 400;
+}
+
+.campo .rango input {
+  width: 76px;
+}
+
+.pregunta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pregunta .texto {
+  flex: 1;
+  min-width: 180px;
+}
+
+.pregunta input.texto,
+.pregunta select,
+.pregunta textarea {
+  box-sizing: border-box;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 14px;
+}
+
+.pregunta textarea {
+  flex-basis: 100%;
+  height: auto;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+.pregunta button {
+  color: #64748b;
+}
+
+.agregar {
+  align-self: flex-start;
+}

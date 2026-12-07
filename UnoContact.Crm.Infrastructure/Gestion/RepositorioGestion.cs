@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.Json;
 using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Gestion;
+using UnoContact.Crm.Infrastructure.Configuracion;
 
 namespace UnoContact.Crm.Infrastructure.Gestion;
 
@@ -21,7 +22,8 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
             r => new ReglasCampana(
                 Convert.ToInt32(r["PromesaDiasMaximo"]),
                 Convert.ToBoolean(r["PromesaTopeSaldo"]),
-                Convert.ToDecimal(r["MontoMinimo"])),
+                Convert.ToDecimal(r["MontoMinimo"]),
+                Convert.ToInt32(r["PromesasActivasMaximo"])),
             cancelacion);
         return filas.Count > 0 ? filas[0] : null;
     }
@@ -30,14 +32,7 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
         ejecutor.ConsultarAsync(
             Base + "USP_CONSULTA_TIPOS_GESTION",
             [new ParametroSp("IdCartera", idCartera, DbType.Byte)],
-            r => new TipoGestionDto(
-                Convert.ToByte(r["IdTipoGestion"]),
-                Convert.ToString(r["Nombre"]) ?? string.Empty,
-                LeerTextoNulo(r, "Contacto"),
-                r["Orden"] is DBNull ? null : Convert.ToInt16(r["Orden"]),
-                LeerByteNulo(r, "IdCalificacion"),
-                LeerTextoNulo(r, "Calificacion"),
-                LeerTextoNulo(r, "Accion") ?? "COMENTARIO"),
+            RepositorioArbolTipificacion.LeerNodo,
             cancelacion);
 
     public Task<IReadOnlyList<CuentaResumen>> ConsultarCuentasAsync(
@@ -136,7 +131,10 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 Fallidos: Convert.ToInt32(r["Fallidos"]),
                 UltimaGestion: LeerFechaNulo(r, "UltimaGestion"),
                 CalificacionNombre: LeerTextoNulo(r, "CalificacionNombre"),
-                CalificacionTipo: LeerTextoNulo(r, "CalificacionTipo")),
+                CalificacionTipo: LeerTextoNulo(r, "CalificacionTipo"),
+                DeQuien: LeerTextoNulo(r, "Pertenece") is { } pertenece
+                    ? new DeQuienTelefono(pertenece, LeerTextoNulo(r, "NombreReferido"), LeerTextoNulo(r, "Parentesco"), LeerTextoNulo(r, "Nota"))
+                    : null),
             cancelacion);
 
     public Task<IReadOnlyList<DatoCampana>> ConsultarDatosCampanaAsync(
@@ -164,12 +162,39 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 new ParametroSp("Calificacion", solicitud.Calificacion, DbType.Byte),
                 new ParametroSp("Origen", solicitud.Origen, DbType.AnsiString, 50),
                 new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
+                .. ParametrosDeQuien(solicitud.DeQuien),
             ],
             MapearResultado,
             cancelacion);
 
         return Unico(filas, "El registro del teléfono no devolvió resultado.");
     }
+
+    public async Task<ResultadoOperacion> EditarTelefonoAsync(
+        DeQuienTelefono? deQuien, byte idCartera, long idCuenta, long idTelefono, string usuario,
+        CancellationToken cancelacion = default)
+    {
+        var filas = await ejecutor.ConsultarAsync(
+            Base + "USP_EDITA_TELEFONO",
+            [
+                .. ParametrosCuenta(idCartera, idCuenta),
+                new ParametroSp("IdTelefono", idTelefono, DbType.Int64),
+                new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
+                .. ParametrosDeQuien(deQuien),
+            ],
+            MapearResultado,
+            cancelacion);
+
+        return Unico(filas, "El cambio del teléfono no devolvió resultado.");
+    }
+
+    private static ParametroSp[] ParametrosDeQuien(DeQuienTelefono? d) =>
+    [
+        new("Pertenece", d?.Pertenece, DbType.AnsiString, 10),
+        new("NombreReferido", d?.Nombre, DbType.AnsiString, 100),
+        new("Parentesco", d?.Parentesco, DbType.AnsiString, 40),
+        new("Nota", d?.Nota, DbType.AnsiString, 200),
+    ];
 
     public Task<IReadOnlyList<GestionResumen>> ConsultarGestionesAsync(
         byte idCartera, long idCuenta, CancellationToken cancelacion = default) =>
@@ -178,7 +203,7 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
             ParametrosCuenta(idCartera, idCuenta),
             r => new GestionResumen(
                 IdGestion: Convert.ToInt64(r["IdGestion"]),
-                IdTipoGestion: Convert.ToByte(r["IdTipoGestion"]),
+                IdTipoGestion: Convert.ToInt32(r["IdTipoGestion"]),
                 TipoGestion: Convert.ToString(r["TipoGestion"]) ?? string.Empty,
                 Comentario: LeerTextoNulo(r, "Comentario"),
                 TelefonoMarcado: LeerTextoNulo(r, "TelefonoMarcado"),
@@ -187,11 +212,12 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 FechaFin: LeerFechaNulo(r, "FechaFin"),
                 TiempoLlamadaSegundos: LeerEnteroNulo(r, "TiempoLlamadaSegundos"),
                 TiempoEscrituraSegundos: LeerEnteroNulo(r, "TiempoEscrituraSegundos"),
-                Empleado: LeerTextoNulo(r, "Empleado")),
+                Empleado: LeerTextoNulo(r, "Empleado"),
+                Datos: LeerTextoNulo(r, "Datos")),
             cancelacion);
 
     public async Task<ResultadoOperacion> RegistrarGestionAsync(
-        SolicitudGestion solicitud, byte idCartera, int idEmpleado, string usuario,
+        SolicitudGestion solicitud, IReadOnlyList<DatoGestion> datos, byte idCartera, int idEmpleado, string usuario,
         CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
@@ -200,7 +226,7 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 new ParametroSp("IdCartera", idCartera, DbType.Byte),
                 new ParametroSp("IdCuenta", solicitud.IdCuenta, DbType.Int64),
                 new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32),
-                new ParametroSp("IdTipoGestion", solicitud.IdTipoGestion, DbType.Byte),
+                new ParametroSp("IdTipoGestion", solicitud.IdTipoGestion, DbType.Int32),
                 new ParametroSp("Comentario", solicitud.Comentario, DbType.String, -1),
                 new ParametroSp("IdTelefono", solicitud.IdTelefono, DbType.Int64),
                 new ParametroSp("TelefonoMarcado", solicitud.TelefonoMarcado, DbType.AnsiString, 30),
@@ -209,6 +235,10 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 new ParametroSp("TiempoEscrituraSegundos", solicitud.TiempoEscrituraSegundos, DbType.Int32),
                 new ParametroSp("TiempoMuertoSegundos", solicitud.TiempoMuertoSegundos, DbType.Int32),
                 new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
+                new ParametroSp("PagoMonto", solicitud.Pago?.Monto, DbType.Decimal),
+                new ParametroSp("PagoFecha", solicitud.Pago?.Fecha.ToDateTime(TimeOnly.MinValue), DbType.Date),
+                new ParametroSp("PagoMedio", solicitud.Pago?.MedioPago, DbType.AnsiString, 100),
+                new ParametroSp("Datos", datos.Count == 0 ? null : JsonSerializer.Serialize(datos, JsonSerializerOptions.Web), DbType.String, -1),
             ],
             MapearResultado,
             cancelacion);
@@ -231,11 +261,26 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 Notas: LeerTextoNulo(r, "Notas"),
                 Estatus: Convert.ToString(r["Estatus"]) ?? string.Empty,
                 IdGestion: LeerLongNulo(r, "IdGestion"),
-                FechaRegistro: Convert.ToDateTime(r["FechaRegistro"])),
+                FechaRegistro: Convert.ToDateTime(r["FechaRegistro"]),
+                TipoPromesa: LeerTextoNulo(r, "TipoPromesa")),
+            cancelacion);
+
+    public Task<IReadOnlyList<PagoReportadoResumen>> ConsultarPagosReportadosAsync(
+        byte idCartera, long idCuenta, CancellationToken cancelacion = default) =>
+        ejecutor.ConsultarAsync(
+            Base + "USP_CONSULTA_PAGOS_REPORTADOS",
+            ParametrosCuenta(idCartera, idCuenta),
+            r => new PagoReportadoResumen(
+                Convert.ToInt64(r["IdPagoReportado"]),
+                Convert.ToDecimal(r["Monto"]),
+                DateOnly.FromDateTime(Convert.ToDateTime(r["FechaPago"])),
+                Convert.ToString(r["MedioPago"]) ?? string.Empty,
+                Convert.ToDateTime(r["FechaRegistro"]),
+                LeerTextoNulo(r, "Empleado")),
             cancelacion);
 
     public async Task<ResultadoOperacion> RegistrarPromesaAsync(
-        SolicitudPromesa solicitud, byte idCartera, int idEmpleado, string usuario,
+        SolicitudPromesa solicitud, string tipoPromesa, bool cuadraSaldo, byte idCartera, int idEmpleado, string usuario,
         CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
@@ -251,6 +296,9 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 new ParametroSp("RazonMora", solicitud.RazonMora, DbType.AnsiString, 100),
                 new ParametroSp("Notas", solicitud.Notas, DbType.String, -1),
                 new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
+                new ParametroSp("TipoPromesa", tipoPromesa, DbType.AnsiString, 50),
+                new ParametroSp("IdTipoGestion", solicitud.IdTipoGestion, DbType.Int32),
+                new ParametroSp("CuadraSaldo", cuadraSaldo, DbType.Boolean),
                 .. ParametrosNegociacion(solicitud.Negociacion, idEmpleado),
             ],
             MapearResultado,

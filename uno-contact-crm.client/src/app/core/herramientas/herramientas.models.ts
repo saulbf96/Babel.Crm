@@ -1,16 +1,4 @@
 /** Modelos de las Herramientas del FRM_GESTION_CARTERA. */
-export interface NotaResumen {
-  idNota: number;
-  tipoSeguimiento: string;
-  fechaSeguimiento: string;
-  telefono: string | null;
-  pagos: number | null;
-  importe: number | null;
-  texto: string | null;
-  fechaRegistro: string;
-  empleado: string | null;
-}
-
 export interface RecesoResumen {
   idReceso: number;
   tipoReceso: string | null;
@@ -99,14 +87,15 @@ export interface SolicitudNegociacion {
   pagos: PagoNegociacion[];
 }
 
+/** Domicilio y correo. idDemografico null = agregar uno nuevo. */
 export interface SolicitudActualizaDemografico {
   idCuenta: number;
+  idDemografico: number | null;
   calle: string | null;
   colonia: string | null;
   codigoPostal: string | null;
   delegacion: string | null;
   estado: string | null;
-  telefono: string | null;
   email: string | null;
 }
 

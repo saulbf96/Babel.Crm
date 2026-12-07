@@ -63,47 +63,6 @@ public sealed class RepositorioConfiguracion(IEjecutorProcedimientos ejecutor) :
             r => Convert.ToInt64(r.GetValue(0)),
             cancelacion);
 
-    // ---------------- Resultados de llamada (lista general) ----------------
-    private const string Cat = "BABEL_UNIFICADA.cat.";
-
-    public Task<IReadOnlyList<ResultadoGeneral>> ConsultarResultadosGeneralesAsync(CancellationToken cancelacion = default) =>
-        ejecutor.ConsultarAsync(
-            Cat + "USP_CONSULTA_RESULTADOS_GENERALES",
-            [],
-            r => new ResultadoGeneral(
-                Convert.ToByte(r["IdTipoGestion"]),
-                Convert.ToString(r["Nombre"]) ?? string.Empty,
-                Convert.ToString(r["Contacto"]) ?? string.Empty,
-                Convert.ToString(r["Accion"]) ?? "COMENTARIO",
-                r["IdCalificacion"] is DBNull ? null : Convert.ToByte(r["IdCalificacion"]),
-                r["Calificacion"] is DBNull ? null : Convert.ToString(r["Calificacion"]),
-                Convert.ToBoolean(r["Activo"]),
-                r["Orden"] is DBNull ? 0 : Convert.ToInt32(r["Orden"]),
-                Convert.ToInt32(r["CampanasQueLaUsan"])),
-            cancelacion);
-
-    public Task GuardarResultadoGeneralAsync(
-        byte? id, string nombre, string contacto, string accion, byte? idCalificacion, bool activo, CancellationToken cancelacion = default) =>
-        ejecutor.ConsultarAsync(
-            Cat + "USP_GUARDA_RESULTADO_GENERAL",
-            [
-                new ParametroSp("IdTipoGestion", id, DbType.Byte),
-                new ParametroSp("Nombre", nombre, DbType.AnsiString, 100),
-                new ParametroSp("Contacto", contacto, DbType.AnsiString, 10),
-                new ParametroSp("Accion", accion, DbType.AnsiString, 20),
-                new ParametroSp("IdCalificacion", idCalificacion, DbType.Byte),
-                new ParametroSp("Activo", activo, DbType.Boolean),
-            ],
-            r => Convert.ToInt64(r.GetValue(0)),
-            cancelacion);
-
-    public Task OrdenarResultadosGeneralesAsync(string contacto, string ids, CancellationToken cancelacion = default) =>
-        ejecutor.ConsultarAsync(
-            Cat + "USP_ORDENA_RESULTADOS_GENERALES",
-            [new ParametroSp("Contacto", contacto, DbType.AnsiString, 10), new ParametroSp("Ids", ids, DbType.AnsiString, 1000)],
-            r => Convert.ToInt64(r.GetValue(0)),
-            cancelacion);
-
     public Task<IReadOnlyList<CalificacionTelefonoConfig>> ConsultarCalificacionesAsync(CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
             "BABEL_UNIFICADA.cart.USP_CONSULTA_CALIFICACIONES_TELEFONO",

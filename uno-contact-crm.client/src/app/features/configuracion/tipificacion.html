@@ -1,0 +1,145 @@
+@if (cargando() || guardando()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+<div class="modo">
+  @if (enGeneral()) {
+    <span class="chip propia">Lista general</span>
+    <span>Lo que cambies aquí lo verán todas las campañas que no tienen lista propia.</span>
+    <span class="espacio"></span>
+    <button mat-stroked-button type="button" (click)="verGeneral(false)" [disabled]="guardando() || hayCambios()">Volver a {{ nombre() }}</button>
+  } @else if (propio()) {
+    <span class="chip propia">Lista propia</span>
+    <span>Solo la usa {{ nombre() }}.</span>
+    <span class="espacio"></span>
+    @if (confirmar() === 'general') {
+      <span class="tenue">¿Volver a la lista general? Se pierde esta lista.</span>
+      <button mat-button type="button" (click)="confirmar.set(null)">No</button>
+      <button mat-flat-button class="boton-suave peligro" type="button" (click)="volverAGeneral()" [disabled]="guardando()">Sí, volver</button>
+    } @else {
+      <button mat-stroked-button type="button" (click)="confirmar.set('general')" [disabled]="guardando() || hayCambios()">Volver a la lista general</button>
+    }
+  } @else {
+    <span class="chip">Usa la lista general</span>
+    <span>{{ nombre() }} ve lo mismo que las demás campañas sin lista propia.</span>
+    <span class="espacio"></span>
+    @if (confirmar() === 'propia') {
+      <span class="tenue">¿Crear una lista solo para {{ nombre() }}?</span>
+      <button mat-button type="button" (click)="confirmar.set(null)">No</button>
+      <button mat-flat-button color="primary" type="button" (click)="crearPropia()" [disabled]="guardando()">Sí, crear</button>
+    } @else {
+      @if (puedeGeneral) {
+        <button mat-stroked-button type="button" (click)="verGeneral(true)" [disabled]="cargando() || guardando() || hayCambios()">Editar la lista general</button>
+      }
+      <button mat-flat-button color="primary" type="button" (click)="confirmar.set('propia')" [disabled]="cargando() || guardando() || hayCambios()">Crear lista propia</button>
+    }
+  }
+</div>
+
+<button mat-button type="button" class="ver-previa" [attr.aria-expanded]="previa()" (click)="previa.set(!previa())">
+  <mat-icon>{{ previa() ? 'visibility_off' : 'visibility' }}</mat-icon> {{ previa() ? 'Ocultar vista previa' : 'Ver como lo ve el gestor' }}
+</button>
+@if (previa()) {
+  <section class="previa" aria-label="Vista previa">
+    <span class="tenue">¿Tuviste contacto?</span>
+    <div class="botones">
+      <button type="button" class="opcion" [class.activa]="contacto() === 'si'" (click)="probarContacto('si')">Sí</button>
+      <button type="button" class="opcion" [class.activa]="contacto() === 'no'" (click)="probarContacto('no')">No</button>
+    </div>
+    @for (nivel of niveles(); track $index; let i = $index) {
+      <div class="botones nivel">
+        @for (o of nivel; track o.idTipoGestion) {
+          <button type="button" class="opcion" [class.activa]="camino()[i] === o.idTipoGestion" (click)="probar(i, o)">{{ nombreBonito(o.nombre) }}</button>
+        }
+      </div>
+    }
+    @if (elegida(); as e) {
+      <p class="pide"><strong>Se le pide:</strong> {{ quePide(e).join(' · ') }}</p>
+    }
+  </section>
+}
+
+@for (g of grupos; track g.clave) {
+  <h3 class="titulo-grupo">{{ g.titulo }}</h3>
+  <table class="tabla perfiles resultados">
+    <tbody>
+      @for (f of filas()[g.clave]; track f.opcion.idTipoGestion) {
+        @let o = f.opcion;
+        <tr>
+          <td>
+            <div class="renglon" [style.padding-left.px]="f.nivel * 28">
+              @if (f.adentro) {
+                <button mat-icon-button type="button" class="flecha" [attr.aria-expanded]="estaAbierta(o.idTipoGestion)" [attr.aria-label]="(estaAbierta(o.idTipoGestion) ? 'Cerrar ' : 'Abrir ') + nombreBonito(o.nombre)" (click)="abrirCerrar(o.idTipoGestion)">
+                  <mat-icon>{{ estaAbierta(o.idTipoGestion) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+                </button>
+                <mat-icon class="carpeta" aria-hidden="true">folder</mat-icon>
+              } @else {
+                <span class="hueco"></span>
+              }
+              <span class="nombre">{{ nombreBonito(o.nombre) }}</span>
+              @if (f.adentro) {
+                <span class="tenue">{{ f.adentro }} adentro</span>
+              }
+              @if (o.accion === 'PROMESA') {
+                <span class="chip propia">Pide promesa</span>
+              }
+              @if (o.accion === 'PAGO') {
+                <span class="chip propia">Pide pago</span>
+              }
+              @if (o.campos?.length; as n) {
+                <span class="chip">{{ n }} {{ n === 1 ? 'pregunta' : 'preguntas' }}</span>
+              }
+            </div>
+          </td>
+          <td class="col-sel tenue">{{ o.calificacion ? 'Teléfono: ' + nombreBonito(o.calificacion) : '' }}</td>
+          @if (editable()) {
+            <td class="col-acciones">
+              @if (porQuitar() === o.idTipoGestion) {
+                <span class="tenue">¿Quitar{{ cuantasQuita(o) ? ' con ' + cuantasQuita(o) + ' adentro' : '' }}?</span>
+                <button mat-button type="button" (click)="porQuitar.set(null)">No</button>
+                <button mat-flat-button class="boton-suave peligro" type="button" (click)="quitar(o)">Sí, quitar</button>
+              } @else {
+                <button mat-icon-button class="flecha" type="button" matTooltip="Agregar adentro" [attr.aria-label]="'Agregar adentro de ' + nombreBonito(o.nombre)" (click)="agregar(g.clave, o)"><mat-icon>add</mat-icon></button>
+                <button mat-icon-button class="flecha" type="button" matTooltip="Editar" [attr.aria-label]="'Editar ' + nombreBonito(o.nombre)" (click)="editar(o)"><mat-icon>edit</mat-icon></button>
+                <button mat-icon-button class="flecha" type="button" matTooltip="Subir" [attr.aria-label]="'Subir ' + nombreBonito(o.nombre)" [disabled]="f.primera" (click)="mover(o, -1)"><mat-icon>arrow_upward</mat-icon></button>
+                <button mat-icon-button class="flecha" type="button" matTooltip="Bajar" [attr.aria-label]="'Bajar ' + nombreBonito(o.nombre)" [disabled]="f.ultima" (click)="mover(o, 1)"><mat-icon>arrow_downward</mat-icon></button>
+                <button mat-icon-button class="eliminar" type="button" matTooltip="Quitar" [attr.aria-label]="'Quitar ' + nombreBonito(o.nombre)" (click)="porQuitar.set(o.idTipoGestion)"><mat-icon>delete_outline</mat-icon></button>
+              }
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+  @if (editable()) {
+    <button mat-button type="button" (click)="agregar(g.clave)" [disabled]="guardando()"><mat-icon>add</mat-icon> Agregar opción</button>
+  }
+}
+
+@if (reglas(); as r) {
+  <h3 class="titulo-grupo">Promesas en {{ nombre() }}</h3>
+  <div class="reglas">
+    <label>
+      La fecha de pago puede ser de hoy hasta
+      <input class="celda numero" type="number" min="1" max="90" aria-label="Días máximos" [ngModel]="r.promesaDiasMaximo" (ngModelChange)="cambiarReglas({ promesaDiasMaximo: +$event })" />
+      días
+    </label>
+    <label>
+      Cada cuenta puede tener hasta
+      <input class="celda numero" type="number" min="1" max="20" aria-label="Promesas activas por cuenta" [ngModel]="r.promesasActivasMaximo" (ngModelChange)="cambiarReglas({ promesasActivasMaximo: +$event })" />
+      {{ r.promesasActivasMaximo === 1 ? 'promesa activa' : 'promesas activas' }}
+    </label>
+    <mat-checkbox [checked]="r.promesaTopeSaldo" (change)="cambiarReglas({ promesaTopeSaldo: $event.checked })">La promesa no puede ser mayor al saldo de la cuenta</mat-checkbox>
+  </div>
+}
+
+@if (hayCambios()) {
+  <div class="barra-pendiente">
+    <mat-icon>edit_note</mat-icon> Tienes cambios sin guardar{{ enGeneral() ? ' en la lista general' : '' }}.
+    <span class="espacio"></span>
+    <button mat-button type="button" (click)="descartar()" [disabled]="guardando()">Descartar</button>
+    <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando()">
+      <mat-icon>save</mat-icon> {{ guardando() ? 'Guardando…' : 'Guardar cambios' }}
+    </button>
+  </div>
+}

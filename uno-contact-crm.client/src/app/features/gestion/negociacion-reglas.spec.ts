@@ -1,4 +1,4 @@
-import { DatosPlan, Frecuencia, Plan, aplicarCambios, calcularPlan, diaCorto, diaInicial, siguientePago, textoPlan } from './negociacion-reglas';
+import { DatosPlan, Frecuencia, Plan, REGLA_ABIERTA, REGLA_INICIAL, aplicarCambios, calcularPagosFijos, calcularPlan, capturaDe, diaCorto, diaInicial, frecuenciasDe, siguientePago, textoPlan } from './negociacion-reglas';
 
 const base: DatosPlan = { saldo: 10_000, descuento: 20, frecuencia: 'MENSUAL', numeroPagos: 3, dia: 3, primerPago: '2026-12-03', inicial: null };
 const plan = (d: Partial<DatosPlan>) => calcularPlan({ ...base, ...d }) as Plan;
@@ -103,6 +103,31 @@ describe('Negociación', () => {
       { primerPago: '' },
     ])
       expect(typeof calcularPlan({ ...base, ...malo })).toBe('string');
+  });
+
+  it('la regla de la opción decide cómo se captura y qué se permite', () => {
+    expect(capturaDe(null)).toBeNull();
+    expect(capturaDe(REGLA_INICIAL)).toBe('UNICO');
+    expect(capturaDe({ ...REGLA_INICIAL, pagosMaximo: 3 })).toBe('FIJOS');
+    expect(capturaDe({ ...REGLA_INICIAL, calculo: 'SALDO' })).toBe('SALDO');
+    expect(capturaDe({ ...REGLA_INICIAL, calculo: 'SALDO', descuentoMaximo: 10 })).toBe('NEGOCIAR');
+
+    const diez = { ...REGLA_ABIERTA, descuentoMaximo: 10, pagosMinimo: 2, pagosMaximo: 3, frecuencias: ['MENSUAL' as const], inicial: 'OBLIGATORIO' as const };
+    expect(frecuenciasDe(diez).map((f) => f.valor)).toEqual(['MENSUAL']);
+    expect(frecuenciasDe(REGLA_ABIERTA)).toHaveLength(4);
+    expect(calcularPlan(base, diez)).toContain('máximo es de 10 %');
+    expect(calcularPlan({ ...base, descuento: 10, numeroPagos: 4 }, diez)).toContain('de 2 a 3');
+    expect(calcularPlan({ ...base, descuento: 10 }, diez)).toContain('pago inicial');
+    expect((calcularPlan({ ...base, descuento: 10, inicial: 1000 }, diez) as Plan).final).toBe(9000);
+  });
+
+  it('pagos fijos: el inicial opcional puede ir vacío', () => {
+    const regla = { ...REGLA_ABIERTA, calculo: 'LIBRE' as const };
+    const d = { inicial: null, monto: 50, numeroPagos: 2, frecuencia: 'MENSUAL' as const, primerPago: '2026-12-03', saldo: 500 };
+    expect((calcularPagosFijos(d, regla) as Plan).pagos.map((p) => p.numero)).toEqual([1, 2]);
+    expect((calcularPagosFijos({ ...d, inicial: 10 }, regla) as Plan).final).toBe(110);
+    expect((calcularPagosFijos({ ...d, inicial: 10 }, { ...regla, inicial: 'NO' }) as Plan).final).toBe(100);
+    expect(calcularPagosFijos(d, { ...regla, inicial: 'OBLIGATORIO' })).toContain('pago inicial');
   });
 
   it('se lee completo en una línea', () => {

@@ -16,6 +16,7 @@ import {
   GestionResumen,
   OpcionGestion,
   ProductividadDia,
+  PagoReportadoResumen,
   PromesaResumen,
   TelefonoResumen,
   GestionAjena,
@@ -24,34 +25,44 @@ import {
   UsoCuenta,
 } from '../../core/gestion/gestion.models';
 import { GestionService } from '../../core/gestion/gestion.service';
-import { AgendaResumen, NegociacionResumen, NotaResumen, TipoReceso } from '../../core/herramientas/herramientas.models';
+import { AgendaResumen, NegociacionResumen, TipoReceso } from '../../core/herramientas/herramientas.models';
 import { HerramientasService } from '../../core/herramientas/herramientas.service';
 import { RecesoService } from '../../core/herramientas/receso.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { AvisosService } from '../../shared/avisos/avisos.service';
 import {
   Contacto,
+  DIAS_PAGO_REPORTADO,
+  errorPago,
   errorPromesa,
+  errorRespuestas,
+  nivelesDe,
+  rutaDe,
+  sinDescuentos,
+  pidePago,
   textoConflicto,
   textoGestionadaHoy,
   textoEnUso,
   textoNovedades,
   pidePromesa,
+  proximas,
+  textoDeQuien,
   comentarioAutomatico,
   dinero,
   fechaCorta,
   fechaLocal,
   mmss,
   nombreBonito,
-  resultadosPara,
   telefonoBonito,
   valorDato,
 } from './gestion-reglas';
 import { Bienvenida } from '../../shared/bienvenida/bienvenida';
-import { Plan, textoPlan } from './negociacion-reglas';
+import { Frecuencia, Plan, REGLA_ABIERTA, calcularPagosFijos, capturaDe, frecuenciasDe, textoPlan } from './negociacion-reglas';
 import { DatosNegociar, NegociarDialogo } from './negociar-dialogo';
+import { DatosDomicilio, DomicilioDialogo } from './domicilio-dialogo';
+import { DatosTelefono, TelefonoDialogo } from './telefono-dialogo';
 
-type Pestana = 'gestiones' | 'promesas' | 'negociaciones' | 'agenda' | 'domicilios' | 'notas';
+type Pestana = 'gestiones' | 'promesas' | 'negociaciones' | 'pagos' | 'agenda' | 'domicilios';
 
 /**
  * Gestión en UNA sola pantalla (30/11/2026; reemplaza a FRM_GESTION_CARTERA y sus ventanas).
@@ -77,7 +88,12 @@ export class Gestion {
   protected readonly campana = computed(() => this.sesion.sesion()?.cartera ?? '');
   protected readonly hoy = fechaLocal(new Date());
   /** Reglas de la promesa de la campaña (#7); por defecto las de BABEL hasta que carguen. */
-  protected readonly reglas = signal<ReglasCampana>({ promesaDiasMaximo: 30, promesaTopeSaldo: false, montoMinimo: 0.5 });
+  protected readonly reglas = signal<ReglasCampana>({
+    promesaDiasMaximo: 30,
+    promesaTopeSaldo: false,
+    montoMinimo: 0.5,
+    promesasActivasMaximo: 1,
+  });
   protected readonly maxPromesa = computed(() =>
     fechaLocal(new Date(Date.now() + this.reglas().promesaDiasMaximo * 86_400_000)),
   );
@@ -85,6 +101,7 @@ export class Gestion {
   protected readonly fechaCorta = fechaCorta;
   protected readonly telefonoBonito = telefonoBonito;
   protected readonly valorDato = valorDato;
+  protected readonly textoDeQuien = textoDeQuien;
   protected readonly nombreBonito = nombreBonito;
 
   // ---------- Búsqueda ----------
@@ -109,36 +126,52 @@ export class Gestion {
   protected readonly promesas = signal<PromesaResumen[]>([]);
   protected readonly agenda = signal<AgendaResumen[]>([]);
   protected readonly domicilios = signal<DemograficoResumen[]>([]);
-  protected readonly notas = signal<NotaResumen[]>([]);
   protected readonly negociaciones = signal<NegociacionResumen[]>([]);
+  protected readonly pagosReportados = signal<PagoReportadoResumen[]>([]);
   protected readonly cargandoCuenta = signal(false);
   protected readonly ultimaGestion = computed(() => this.gestiones()[0] ?? null);
-  /** Promesa ACTIVA (pendiente con fecha de hoy en adelante): solo puede haber una por cuenta, como BABEL. */
-  protected readonly promesaActiva = computed(
-    () =>
-      this.promesas()
-        .filter((p) => p.estatus === 'PENDIENTE' && p.fechaPromesa.slice(0, 10) >= this.hoy)
-        .sort((a, b) => a.fechaPromesa.localeCompare(b.fechaPromesa))[0] ?? null,
+  /** Promesas ACTIVAS (pendientes con fecha de hoy en adelante), la más próxima primero. */
+  private readonly promesasActivas = computed(() =>
+    this.promesas()
+      .filter((p) => p.estatus === 'PENDIENTE' && p.fechaPromesa.slice(0, 10) >= this.hoy)
+      .sort((a, b) => a.fechaPromesa.localeCompare(b.fechaPromesa)),
   );
+  protected readonly promesaActiva = computed(() => this.promesasActivas()[0] ?? null);
+  /** Por qué ya no cabe otra promesa ('' = sí cabe). Cuántas puede tener lo decide la campaña. */
+  protected readonly sinCupo = computed(() => {
+    const activas = this.promesasActivas();
+    if (activas.length < this.reglas().promesasActivasMaximo) return '';
+    return activas.length === 1
+      ? `ya tiene una promesa activa por ${dinero(activas[0].monto)} para el ${fechaCorta(activas[0].fechaPromesa)}`
+      : `ya tiene ${activas.length} promesas activas, el máximo`;
+  });
   protected readonly pestana = signal<Pestana>('gestiones');
 
-  // ---------- Teléfono nuevo ----------
-  protected readonly agregandoTelefono = signal(false);
-  protected readonly telefonoNuevo = signal('');
-
   // ---------- Captura de la gestión ----------
-  protected readonly tipos = signal<TipoGestion[]>([]);
+  private readonly arbol = signal<TipoGestion[]>([]);
+  /** Dar descuento pide el permiso Negociar. */
+  private readonly tipos = computed(() => (this.puedeNegociar() ? this.arbol() : sinDescuentos(this.arbol())));
   protected readonly idTelefono = signal<number | null>(null);
   protected readonly entrante = signal(false);
   protected readonly contacto = signal<Contacto | null>(null);
-  protected readonly idTipo = signal<number | null>(null);
+  /** Lo elegido en cada nivel del árbol: [Tercero, Recado]. */
+  protected readonly camino = signal<number[]>([]);
+  /** Lo contestado en las preguntas de la opción. */
+  protected readonly respuestas = signal<Record<string, string>>({});
+  /** Monto del pago reportado o de la promesa (con pagos fijos: inicial y montoPago). */
   protected readonly monto = signal<number | null>(null);
+  protected readonly inicial = signal<number | null>(null);
+  protected readonly montoPago = signal<number | null>(null);
+  protected readonly numeroPagos = signal<number | null>(null);
+  protected readonly frecuencia = signal<Frecuencia>('MENSUAL');
+  protected readonly fechaPago = signal('');
+  protected readonly minFechaPago = fechaLocal(new Date(Date.now() - DIAS_PAGO_REPORTADO * 86_400_000));
   protected readonly fechaPromesa = signal('');
   protected readonly lugar = signal('');
   /** Negociación hecha en la ventana Negociar: su primer pago es la promesa. Se guarda con la gestión. */
   protected readonly negociacion = signal<Plan | null>(null);
   protected readonly textoPlan = textoPlan;
-  protected readonly puedeNegociar = computed(() => this.sesion.tienePermiso('herramientas-calculadora'));
+  protected readonly puedeNegociar = computed(() => this.sesion.tienePermiso('gestion-negociar'));
   protected readonly razonMora = signal('');
   protected readonly fuenteIngreso = signal('');
   protected readonly comentarioEditado = signal<string | null>(null);
@@ -147,23 +180,52 @@ export class Gestion {
   protected readonly guardando = signal(false);
   protected readonly error = signal('');
 
-  protected readonly opciones = computed(() => resultadosPara(this.contacto(), this.tipos()));
-  protected readonly esPromesa = computed(() => pidePromesa(this.tipos().find((t) => t.idTipoGestion === this.idTipo())));
+  protected readonly niveles = computed(() => nivelesDe(this.contacto(), this.camino(), this.tipos()));
+  /** Las elegidas, nivel por nivel. */
+  protected readonly elegidas = computed(() => this.camino().flatMap((id) => this.tipos().find((t) => t.idTipoGestion === id) ?? []));
+  /** Opción final elegida; null = todavía falta un nivel. */
+  protected readonly resultado = computed(() => (this.niveles().length > this.camino().length ? null : (this.elegidas().at(-1) ?? null)));
+  protected readonly campos = computed(() => this.resultado()?.campos ?? []);
+  protected readonly regla = computed(() => this.resultado()?.regla ?? null);
+  protected readonly captura = computed(() => capturaDe(this.regla()));
+  protected readonly frecuencias = computed(() => frecuenciasDe(this.regla() ?? REGLA_ABIERTA).filter((f) => f.valor !== 'UN SOLO PAGO'));
+  protected readonly esPromesa = computed(() => pidePromesa(this.resultado()));
+  protected readonly esPago = computed(() => pidePago(this.resultado()));
+  private readonly pagosFijos = computed(() =>
+    calcularPagosFijos(
+      {
+        inicial: this.inicial(),
+        monto: this.montoPago(),
+        numeroPagos: this.numeroPagos(),
+        frecuencia: this.frecuencia(),
+        primerPago: this.fechaPromesa(),
+        saldo: this.cuenta()?.saldo ?? null,
+      },
+      this.regla() ?? REGLA_ABIERTA,
+    ),
+  );
+  /** Calendario que se guarda con la promesa: el de Negociar o el de los pagos fijos. null = un solo pago o faltan datos. */
+  protected readonly plan = computed<Plan | null>(() => {
+    if (this.negociacion()) return this.negociacion();
+    const p = this.captura() === 'FIJOS' ? this.pagosFijos() : null;
+    return typeof p === 'string' ? null : p;
+  });
+  /** La promesa es el primer pago. */
+  private readonly montoPromesa = computed(() => (this.captura() === 'FIJOS' ? (this.plan()?.pagos[0].monto ?? null) : this.monto()));
   /** Cómo quedará calificado el teléfono al guardar (lo decide el resultado, como BABEL). */
   protected readonly calificacionResultado = computed(
-    () => this.tipos().find((t) => t.idTipoGestion === this.idTipo())?.calificacion ?? null,
+    () => this.resultado()?.calificacion ?? null,
   );
   protected readonly telefonoElegido = computed(() => this.telefonos().find((t) => t.idTelefono === this.idTelefono()) ?? null);
   protected readonly comentarioSugerido = computed(() =>
     comentarioAutomatico({
-      contacto: this.contacto(),
-      resultado: this.tipos().find((t) => t.idTipoGestion === this.idTipo())?.nombre ?? null,
-      esPromesa: this.esPromesa(),
-      monto: this.monto(),
-      fecha: this.fechaPromesa(),
+      resultado: this.resultado(),
+      arriba: this.elegidas().slice(0, -1).map((t) => t.nombre),
+      monto: this.esPromesa() ? this.montoPromesa() : this.monto(),
+      fecha: this.esPago() ? this.fechaPago() : this.fechaPromesa(),
       lugar: this.lugar(),
       razonMora: this.razonMora(),
-      negociacion: this.negociacion() ? textoPlan(this.negociacion()!) : '',
+      plan: this.plan() ? textoPlan(this.plan()!) : '',
     }),
   );
   /** Lo que se ve en el comentario: lo que escribió el gestor o el automático. */
@@ -210,20 +272,26 @@ export class Gestion {
 
   private async inicializar(): Promise<void> {
     try {
-      const [tipos, opciones, reglas] = await Promise.all([
-        this.servicio.tipos(),
-        this.servicio.opciones(),
-        this.servicio.reglas().catch(() => null),
-      ]);
-      if (reglas) this.reglas.set(reglas);
-      this.tipos.set(tipos);
-      this.opcionesGestion.set(opciones);
+      await this.cargarConfiguracion();
       void this.cargarProductividad();
       const id = Number(this.ruta.snapshot.queryParamMap.get('id'));
       if (id > 0) await this.abrir(id);
     } catch (e) {
       this.avisos.error(this.mensaje(e, 'No se pudo cargar Gestión.'));
     }
+  }
+
+  /** Árbol, listas y reglas de la campaña. Se repite con cada cuenta: lo que cambien en Configuración llega sin volver a entrar. */
+  private async cargarConfiguracion(): Promise<void> {
+    const [tipos, opciones, reglas] = await Promise.all([
+      this.servicio.tipos(),
+      this.servicio.opciones(),
+      this.servicio.reglas().catch(() => null),
+    ]);
+    if (this.contacto()) return; // ya empezó a capturar: se queda con lo que está viendo
+    if (reglas) this.reglas.set(reglas);
+    this.opcionesGestion.set(opciones);
+    this.arbol.set(tipos);
   }
 
   private async cargarProductividad(): Promise<void> {
@@ -275,6 +343,11 @@ export class Gestion {
   protected async elegir(c: CuentaResumen): Promise<void> {
     this.mostrarResultados.set(false);
     this.texto.set('');
+    if (this.contacto()) {
+      // La misma cuenta: se queda como está. Otra: se pregunta, para no borrar lo capturado sin avisar.
+      if (c.idCuenta !== this.cuenta()?.idCuenta) this.porConfirmar.set(c);
+      return;
+    }
     await this.abrir(c.idCuenta);
   }
 
@@ -383,19 +456,32 @@ export class Gestion {
     if (await this.cargarDatos(idCuenta)) {
       this.limpiarCaptura();
       this.tMuerto.set(0);
+      void this.cargarConfiguracion().catch(() => undefined);
       // "Ya se gestionó hoy" se avisa solo con la franja azul, sin ventana (pedido del usuario, 02/12/2026).
       await this.marcarPresencia(idCuenta);
     }
   }
 
-  /** Pregunta antes de cerrar la cuenta con una gestión a medias. */
-  protected readonly confirmandoCierre = signal(false);
+  /** Con una gestión a medias se pregunta antes de cerrar la cuenta o de abrir otra. null = nada por confirmar. */
+  protected readonly porConfirmar = signal<'cerrar' | CuentaResumen | null>(null);
+  protected readonly otraCuenta = computed(() => {
+    const p = this.porConfirmar();
+    return p === 'cerrar' ? null : p;
+  });
+
+  protected async seguirSinGuardar(): Promise<void> {
+    const otra = this.otraCuenta();
+    if (!otra) return this.cerrarCuenta(true);
+    if (this.guardando() || this.cargandoCuenta()) return;
+    this.porConfirmar.set(null);
+    await this.abrir(otra.idCuenta);
+  }
 
   /** X de la cuenta: deja la pantalla como al entrar. "Sin gestionar" sigue contando (pedido del usuario, 03/12/2026). */
   protected cerrarCuenta(confirmado = false): void {
     if (this.guardando() || this.cargandoCuenta()) return;
     if (this.contacto() && !confirmado) {
-      this.confirmandoCierre.set(true);
+      this.porConfirmar.set('cerrar');
       return;
     }
     if (this.idAbierta) void this.servicio.liberar(this.idAbierta).catch(() => undefined);
@@ -405,8 +491,6 @@ export class Gestion {
     this.novedades.set([]);
     this.conflicto.set(null);
     this.limpiarCaptura();
-    this.agregandoTelefono.set(false);
-    this.telefonoNuevo.set('');
     this.escribir('');
     this.cuenta.set(null);
     this.campoBuscar().nativeElement.focus();
@@ -430,10 +514,10 @@ export class Gestion {
       this.gestiones.set(gestiones);
       this.promesas.set(promesas);
       this.domicilios.set(domicilios);
-      // Agenda y notas no detienen la pantalla si fallan (son de Herramientas).
-      this.herramientas.agenda(idCuenta).then((a) => this.agenda.set(a)).catch(() => this.agenda.set([]));
+      // Estas listas no detienen la pantalla si fallan.
+      this.servicio.pagosReportados(idCuenta).then((p) => this.pagosReportados.set(p)).catch(() => this.pagosReportados.set([]));
+      this.herramientas.agenda(idCuenta).then((a) => this.agenda.set(proximas(a, new Date()))).catch(() => this.agenda.set([]));
       this.herramientas.negociaciones(idCuenta).then((n) => this.negociaciones.set(n)).catch(() => this.negociaciones.set([]));
-      this.herramientas.notas(idCuenta).then((n) => this.notas.set(n)).catch(() => this.notas.set([]));
       return true;
     } catch (e) {
       this.avisos.error(this.mensaje(e, 'No se pudo abrir la cuenta.'));
@@ -449,24 +533,58 @@ export class Gestion {
     this.error.set('');
   }
 
-  protected async guardarTelefono(): Promise<void> {
+  /** Agrega un teléfono o, con uno de la lista, cambia de quién es. La ventana es la que guarda. */
+  protected abrirTelefono(telefono: TelefonoResumen | null = null): void {
     const cuenta = this.cuenta();
-    const numero = this.telefonoNuevo().replace(/\D/g, '');
     if (!cuenta) return;
-    if (numero.length !== 10) {
-      this.avisos.aviso('El teléfono debe tener 10 dígitos.');
-      return;
-    }
+    this.dialogo
+      .open<TelefonoDialogo, DatosTelefono, string>(TelefonoDialogo, {
+        data: { idCuenta: cuenta.idCuenta, telefono },
+        width: '460px',
+        maxWidth: '95vw',
+        disableClose: true,
+      })
+      .afterClosed()
+      .subscribe((numero) => {
+        if (numero) void this.recargarTelefonos(cuenta.idCuenta, telefono ? null : numero);
+      });
+  }
+
+  /** @param nuevo número recién agregado; null = solo se editó uno. */
+  private async recargarTelefonos(idCuenta: number, nuevo: string | null): Promise<void> {
     try {
-      await this.servicio.registrarTelefono(cuenta.idCuenta, { numero, origen: 'GESTOR' });
-      this.telefonos.set(await this.servicio.telefonos(cuenta.idCuenta));
-      const nuevo = this.telefonos().find((t) => t.numero === numero);
-      if (nuevo) this.elegirTelefono(nuevo);
-      this.telefonoNuevo.set('');
-      this.agregandoTelefono.set(false);
+      const telefonos = await this.servicio.telefonos(idCuenta);
+      if (this.cuenta()?.idCuenta !== idCuenta) return;
+      this.telefonos.set(telefonos);
+      // Si ya está en una llamada, la gestión se queda con el número que marcó.
+      const t = telefonos.find((x) => x.numero === nuevo && x.activo);
+      if (t && !this.idTelefono()) this.elegirTelefono(t);
     } catch (e) {
-      this.avisos.error(this.mensaje(e, 'No se pudo agregar el teléfono.'));
+      this.avisos.error(this.mensaje(e, 'Se guardó, pero no se pudo actualizar la lista de teléfonos.'));
     }
+  }
+
+  /** Agrega un domicilio o edita el elegido (domicilio y correo). La ventana es la que guarda. */
+  protected abrirDomicilio(domicilio: DemograficoResumen | null = null): void {
+    const idCuenta = this.cuenta()?.idCuenta;
+    if (!idCuenta) return;
+    this.dialogo
+      .open<DomicilioDialogo, DatosDomicilio, boolean>(DomicilioDialogo, {
+        data: { idCuenta, domicilio },
+        width: '560px',
+        maxWidth: '95vw',
+        disableClose: true,
+      })
+      .afterClosed()
+      .subscribe(async (guardado) => {
+        if (!guardado) return;
+        try {
+          const domicilios = await this.servicio.demograficos(idCuenta);
+          if (this.cuenta()?.idCuenta === idCuenta) this.domicilios.set(domicilios);
+        } catch (e) {
+          this.avisos.error(this.mensaje(e, 'Se guardó, pero no se pudo actualizar la lista de domicilios.'));
+        }
+      });
   }
 
   // ================= Negociar =================
@@ -474,8 +592,11 @@ export class Gestion {
   protected negociar(): void {
     const cuenta = this.cuenta();
     if (!cuenta) return;
-    const tipo = resultadosPara('titular', this.tipos()).find(pidePromesa);
-    const activa = this.promesaActiva();
+    // Si ya eligió una opción que se negocia (p. ej. la de un tercero que se responsabiliza), se respeta.
+    const seNegocia = (t: TipoGestion | null) => capturaDe(t?.regla) === 'NEGOCIAR';
+    const elegido = this.resultado();
+    const tipo = seNegocia(elegido) ? elegido : this.tipos().find(seNegocia);
+    const sinCupo = this.sinCupo();
     const datos: DatosNegociar = {
       numeroCuenta: cuenta.numeroCuenta,
       cliente: cuenta.nombreCliente || 'Sin nombre',
@@ -483,11 +604,12 @@ export class Gestion {
       hoy: this.hoy,
       maxPromesa: this.maxPromesa(),
       reglas: this.reglas(),
-      impedimento: activa
-        ? `Solo para hacer cuentas: ya tiene una promesa activa por ${dinero(activa.monto)} para el ${fechaCorta(activa.fechaPromesa)}.`
+      regla: tipo?.regla ?? REGLA_ABIERTA,
+      impedimento: sinCupo
+        ? `Solo para hacer cuentas: ${sinCupo}.`
         : tipo
           ? ''
-          : 'Solo para hacer cuentas: esta campaña no tiene un resultado de promesa de pago.',
+          : 'Solo para hacer cuentas: esta campaña no tiene una promesa que se negocie.',
       plan: this.negociacion(),
     };
     this.dialogo
@@ -495,8 +617,8 @@ export class Gestion {
       .afterClosed()
       .subscribe((plan) => {
         if (!plan || !tipo || this.cuenta()?.idCuenta !== cuenta.idCuenta) return;
-        this.contacto.set('titular');
-        this.idTipo.set(tipo.idTipoGestion);
+        this.contacto.set('si');
+        this.camino.set(rutaDe(tipo, this.tipos()).map((t) => t.idTipoGestion));
         this.negociacion.set(plan);
         this.monto.set(plan.pagos[0].monto);
         this.fechaPromesa.set(plan.pagos[0].fecha);
@@ -505,7 +627,6 @@ export class Gestion {
   }
 
   protected quitarNegociacion(): void {
-    if (!this.negociacion()) return;
     this.negociacion.set(null);
     this.monto.set(null);
     this.fechaPromesa.set('');
@@ -518,17 +639,43 @@ export class Gestion {
       return;
     }
     this.contacto.set(c);
-    this.idTipo.set(null);
-    this.quitarNegociacion();
+    this.camino.set([]);
+    this.alCambiarRuta();
+  }
+
+  /** Elige una opción de un nivel (0 = el primero) y borra lo de abajo. Volver a dar clic en la misma no borra nada. */
+  protected elegirOpcion(nivel: number, t: TipoGestion): void {
+    if (this.camino()[nivel] === t.idTipoGestion) return;
+    this.camino.update((r) => [...r.slice(0, nivel), t.idTipoGestion]);
+    this.alCambiarRuta();
+  }
+
+  private alCambiarRuta(): void {
+    this.limpiarPago();
     this.comentarioEditado.set(null);
     this.error.set('');
   }
 
-  protected elegirResultado(t: TipoGestion): void {
-    this.idTipo.set(t.idTipoGestion);
-    if (!pidePromesa(t)) this.quitarNegociacion();
-    this.comentarioEditado.set(null);
-    this.error.set('');
+  protected contestar(etiqueta: string, valor: unknown): void {
+    this.respuestas.update((r) => ({ ...r, [etiqueta]: valor == null ? '' : String(valor) }));
+  }
+
+  /** Deja la promesa, el pago y las preguntas como los pide la opción elegida. */
+  private limpiarPago(): void {
+    const saldo = this.cuenta()?.saldo ?? 0;
+    const regla = this.regla();
+    this.negociacion.set(null);
+    this.monto.set(this.captura() === 'SALDO' && saldo > 0 ? saldo : null);
+    this.inicial.set(null);
+    this.montoPago.set(null);
+    this.numeroPagos.set(regla && regla.pagosMinimo === regla.pagosMaximo ? regla.pagosMaximo : null);
+    this.frecuencia.set((this.frecuencias().find((f) => f.valor === 'MENSUAL') ?? this.frecuencias()[0])?.valor ?? 'MENSUAL');
+    this.fechaPromesa.set('');
+    this.respuestas.set({});
+    this.fechaPago.set('');
+    this.lugar.set('');
+    this.razonMora.set('');
+    this.fuenteIngreso.set('');
   }
 
   protected escribirComentario(valor: string): void {
@@ -548,16 +695,11 @@ export class Gestion {
   }
 
   private limpiarCaptura(): void {
-    this.confirmandoCierre.set(false);
+    this.porConfirmar.set(null);
     this.idTelefono.set(null);
     this.contacto.set(null);
-    this.idTipo.set(null);
-    this.monto.set(null);
-    this.fechaPromesa.set('');
-    this.lugar.set('');
-    this.negociacion.set(null);
-    this.razonMora.set('');
-    this.fuenteIngreso.set('');
+    this.camino.set([]);
+    this.limpiarPago();
     this.comentarioEditado.set(null);
     this.proxFecha.set('');
     this.proxHora.set('');
@@ -574,15 +716,25 @@ export class Gestion {
     const tel = this.telefonoElegido();
     if (!tel) return this.error.set('Elige el teléfono que marcaste.');
     if (!this.contacto()) return this.error.set('Indica si tuviste contacto.');
-    if (!this.idTipo()) return this.error.set('Elige qué pasó en la llamada.');
+    const opcion = this.resultado();
+    if (!opcion) {
+      const ultima = this.elegidas().at(-1);
+      return this.error.set(ultima ? `Elige una opción de ${nombreBonito(ultima.nombre)}.` : 'Elige qué pasó en la llamada.');
+    }
+    if (this.esPago()) {
+      const errorR = errorPago(this.monto(), this.fechaPago(), this.lugar(), this.hoy, this.minFechaPago);
+      if (errorR) return this.error.set(errorR);
+    }
     if (this.esPromesa()) {
-      const activa = this.promesaActiva();
-      if (activa)
-        return this.error.set(
-          `La cuenta ya tiene una promesa activa por ${dinero(activa.monto)} para el ${fechaCorta(activa.fechaPromesa)}. Elige otro resultado (por ejemplo, Sin acuerdo).`,
-        );
+      const regla = this.regla()!;
+      if (this.sinCupo()) return this.error.set(`La cuenta ${this.sinCupo()}. Elige otra opción.`);
+      if (this.captura() === 'NEGOCIAR' && !this.negociacion()) return this.error.set('Calcula los pagos para saber cuánto va a pagar.');
+      const fijos = this.captura() === 'FIJOS' ? this.pagosFijos() : null;
+      if (typeof fijos === 'string') return this.error.set(fijos);
+      if (fijos && this.reglas().promesaTopeSaldo && (cuenta.saldo ?? 0) > 0 && fijos.final > cuenta.saldo!)
+        return this.error.set(`Los pagos suman ${dinero(fijos.final)} y el cliente debe ${dinero(cuenta.saldo!)}.`);
       const errorP = errorPromesa(
-        this.monto(),
+        this.montoPromesa(),
         this.fechaPromesa(),
         this.hoy,
         this.maxPromesa(),
@@ -590,8 +742,12 @@ export class Gestion {
         cuenta.saldo ?? null,
       );
       if (errorP) return this.error.set(errorP);
-      if (!this.razonMora()) return this.error.set('Elige la razón de mora.');
+      if (regla.lugarPago === 'OBLIGATORIO' && !this.lugar()) return this.error.set('Elige dónde va a pagar.');
+      if (regla.razonMora === 'OBLIGATORIO' && !this.razonMora()) return this.error.set('Elige la razón de mora.');
+      if (regla.fuenteIngreso === 'OBLIGATORIO' && !this.fuenteIngreso()) return this.error.set('Elige la fuente de ingreso.');
     }
+    const errorC = errorRespuestas(this.campos(), this.respuestas());
+    if (errorC) return this.error.set(errorC);
     if (this.proxFecha() && !this.proxHora()) return this.error.set('Captura la hora de la siguiente llamada.');
 
     // Justo antes de guardar: ¿alguien más la gestionó mientras yo la tenía abierta?
@@ -612,21 +768,37 @@ export class Gestion {
 
     this.guardando.set(true);
     this.error.set('');
-    const plan = this.esPromesa() ? this.negociacion() : null;
+    const plan = this.esPromesa() ? this.plan() : null;
     try {
+      // ¿Cambiaron la opción en Configuración mientras capturaba? Se revisa antes, para no guardar la gestión sin su promesa.
+      if (this.esPromesa()) {
+        const tipos = await this.servicio.tipos();
+        const actual = tipos.find((t) => t.idTipoGestion === opcion.idTipoGestion);
+        if (JSON.stringify(actual) !== JSON.stringify(opcion) || tipos.some((t) => t.idPadre === opcion.idTipoGestion)) {
+          this.arbol.set(tipos);
+          this.camino.set([]);
+          this.limpiarPago();
+          this.error.set(`Cambiaron “${nombreBonito(opcion.nombre)}” en Configuración. Elige otra vez qué pasó.`);
+          return;
+        }
+      }
       // La carga del día pudo cambiar el saldo con la cuenta abierta: se revisa ANTES de guardar la gestión.
-      if (plan) {
+      const esperado = this.captura() === 'SALDO' ? this.monto() : (this.negociacion()?.saldo ?? null);
+      if (this.esPromesa() && esperado !== null) {
         const actual = await this.servicio.cuenta(cuenta.idCuenta);
-        if ((actual.saldo ?? 0) > 0 && actual.saldo !== plan.saldo) {
+        if ((actual.saldo ?? 0) > 0 && actual.saldo !== esperado) {
           this.cuenta.set(actual);
-          this.quitarNegociacion();
-          this.error.set('El saldo de la cuenta cambió. Haz otra vez la negociación.');
+          this.limpiarPago();
+          this.error.set('El saldo de la cuenta cambió. Captura otra vez la promesa.');
           return;
         }
       }
       const r = await this.servicio.registrarGestion({
         idCuenta: cuenta.idCuenta,
-        idTipoGestion: this.idTipo()!,
+        idTipoGestion: opcion.idTipoGestion,
+        respuestas: this.campos()
+          .map(({ etiqueta }) => ({ etiqueta, valor: (this.respuestas()[etiqueta] ?? '').trim() }))
+          .filter((r) => r.valor),
         comentario: this.comentario() || null,
         idTelefono: tel.idTelefono,
         telefonoMarcado: tel.numero,
@@ -634,16 +806,18 @@ export class Gestion {
         tiempoLlamadaSegundos: this.tLlamada(),
         tiempoEscrituraSegundos: this.tEscritura(),
         tiempoMuertoSegundos: this.tMuerto(),
+        pago: this.esPago() ? { monto: this.monto()!, fecha: this.fechaPago(), medioPago: this.lugar() } : null,
       });
       if (this.esPromesa()) {
         await this.servicio.registrarPromesa({
           idCuenta: cuenta.idCuenta,
           idGestion: r.id,
-          monto: this.monto()!,
+          monto: this.montoPromesa()!,
           fechaPromesa: this.fechaPromesa(),
           lugarPago: this.lugar() || null,
           razonMora: this.razonMora() || null,
           fuenteIngreso: this.fuenteIngreso() || null,
+          idTipoGestion: opcion.idTipoGestion,
           negociacion: plan
             ? { saldo: plan.saldo, porcentajeDescuento: plan.descuento, frecuencia: plan.frecuencia, pagos: plan.pagos }
             : null,

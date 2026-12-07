@@ -13,24 +13,6 @@ public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : 
 {
     private const string Base = "BABEL_UNIFICADA.ope.";
 
-    // ------------------------------- Notas ---------------------------------
-    public Task<IReadOnlyList<NotaResumen>> ConsultarNotasAsync(
-        byte idCartera, long idCuenta, CancellationToken cancelacion = default) =>
-        ejecutor.ConsultarAsync(
-            Base + "USP_CONSULTA_NOTAS",
-            ParametrosCuenta(idCartera, idCuenta),
-            r => new NotaResumen(
-                Convert.ToInt64(r["IdNota"]),
-                Convert.ToString(r["TipoSeguimiento"]) ?? string.Empty,
-                Convert.ToDateTime(r["FechaSeguimiento"]),
-                LeerTextoNulo(r, "Telefono"),
-                LeerEnteroNulo(r, "Pagos"),
-                LeerDecimalNulo(r, "Importe"),
-                LeerTextoNulo(r, "Texto"),
-                Convert.ToDateTime(r["FechaRegistro"]),
-                LeerTextoNulo(r, "Empleado")),
-            cancelacion);
-
     // --------------------------- Recesos / break ----------------------------
     public async Task<RecesoActivo> IniciarRecesoAsync(
         byte idCartera, int idEmpleado, string tipoReceso, CancellationToken cancelacion = default)
@@ -87,9 +69,9 @@ public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : 
                 Convert.ToInt32(r["MinutosMaximo"])),
             cancelacion);
 
-    // --------------------------- Agendar llamada ----------------------------
+    // -------------------------- Siguiente llamada ---------------------------
     public Task<IReadOnlyList<AgendaResumen>> ConsultarAgendaAsync(
-        byte idCartera, long? idCuenta, CancellationToken cancelacion = default) =>
+        byte idCartera, long idCuenta, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
             Base + "USP_CONSULTA_AGENDA",
             [
@@ -125,21 +107,6 @@ public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : 
         return Unico(filas, "El registro de la agenda no devolvió resultado.");
     }
 
-    public async Task<ResultadoOperacion> CambiarEstatusAgendaAsync(
-        long idAgenda, byte idCartera, string estatus, CancellationToken cancelacion = default)
-    {
-        var filas = await ejecutor.ConsultarAsync(
-            Base + "USP_CAMBIA_ESTATUS_AGENDA",
-            [
-                new ParametroSp("IdAgenda", idAgenda, DbType.Int64),
-                new ParametroSp("IdCartera", idCartera, DbType.Byte),
-                new ParametroSp("Estatus", estatus, DbType.AnsiString, 20),
-            ],
-            MapearResultado,
-            cancelacion);
-        return Unico(filas, "El cambio de estatus no devolvió resultado.");
-    }
-
     // ------------------------ Negociación / Calculadora ---------------------
     public Task<IReadOnlyList<NegociacionResumen>> ConsultarNegociacionesAsync(
         byte idCartera, long idCuenta, CancellationToken cancelacion = default) =>
@@ -163,7 +130,7 @@ public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : 
                     : []),
             cancelacion);
 
-    // ------------------------ Actualiza información -------------------------
+    // ------------------------- Domicilio y correo ---------------------------
     public async Task<ResultadoOperacion> ActualizarDemograficoAsync(
         SolicitudActualizaDemografico solicitud, byte idCartera, string usuario, CancellationToken cancelacion = default)
     {
@@ -171,12 +138,12 @@ public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : 
             Base + "USP_ACTUALIZA_DEMOGRAFICO",
             [
                 .. ParametrosCuenta(idCartera, solicitud.IdCuenta),
+                new ParametroSp("IdDemografico", solicitud.IdDemografico, DbType.Int64),
                 new ParametroSp("Calle", solicitud.Calle, DbType.AnsiString, 200),
-                new ParametroSp("Colonia", solicitud.Colonia, DbType.AnsiString, 150),
+                new ParametroSp("Colonia", solicitud.Colonia, DbType.AnsiString, 200),
                 new ParametroSp("CodigoPostal", solicitud.CodigoPostal, DbType.AnsiString, 10),
-                new ParametroSp("Delegacion", solicitud.Delegacion, DbType.AnsiString, 150),
-                new ParametroSp("Estado", solicitud.Estado, DbType.AnsiString, 100),
-                new ParametroSp("Telefono", solicitud.Telefono, DbType.AnsiString, 30),
+                new ParametroSp("Delegacion", solicitud.Delegacion, DbType.AnsiString, 200),
+                new ParametroSp("Estado", solicitud.Estado, DbType.AnsiString, 200),
                 new ParametroSp("Email", solicitud.Email, DbType.AnsiString, 150),
                 new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
             ],
@@ -217,12 +184,6 @@ public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : 
     {
         var i = r.GetOrdinal(columna);
         return r.IsDBNull(i) ? null : Convert.ToInt32(r.GetValue(i));
-    }
-
-    private static decimal? LeerDecimalNulo(IDataRecord r, string columna)
-    {
-        var i = r.GetOrdinal(columna);
-        return r.IsDBNull(i) ? null : Convert.ToDecimal(r.GetValue(i));
     }
 
     private static DateTime? LeerFechaNulo(IDataRecord r, string columna)

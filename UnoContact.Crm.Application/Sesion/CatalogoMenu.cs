@@ -20,7 +20,8 @@ public sealed record OpcionMenu(
 /// </summary>
 public static class CatalogoMenu
 {
-    public const string Calculadora = "herramientas-calculadora";
+    public const string Negociar = "gestion-negociar";
+    public const string TipificacionGeneral = "configuracion-tipificacion-general";
 
     public static IReadOnlyList<OpcionMenu> Opciones { get; } =
     [
@@ -28,15 +29,14 @@ public static class CatalogoMenu
 
         // --- Gestión ---
         new("gestion-nueva", "Gestión", "support_agent", "/gestion/nueva", "Gestión"),
-        new("gestion-agendar", "Agendar Llamada", "event", "/gestion/agendar-llamada", "Gestión"),
+        // Botón Negociar dentro de Gestión (antes iba junto con la calculadora).
+        new(Negociar, "Negociar", "handshake", "", "Gestión", EsMenu: false),
 
         // --- Herramientas ---
         // "Notas" no es una pantalla: es el botón junto al reloj que abre la nota flotante (layout/nota-rapida).
         new("herramientas-notas", "Notas", "sticky_note_2", "", "Herramientas", EsMenu: false),
-        // Tampoco es una pantalla (03/12/2026): calculadora flotante junto a Notas y botón Negociar en Nueva gestión.
-        new(Calculadora, "Calculadora y negociaciones", "calculate", "", "Herramientas", EsMenu: false),
-        new("herramientas-actualiza", "Actualiza Información", "update", "/herramientas/actualiza-informacion", "Herramientas"),
-        new("herramientas-expedientes", "Expedientes", "folder", "/herramientas/expedientes", "Herramientas"),
+        // Tampoco es una pantalla (03/12/2026): calculadora flotante junto a Notas.
+        new("herramientas-calculadora", "Calculadora", "calculate", "", "Herramientas", EsMenu: false),
 
         // --- Área de Administración (las cinco pantallas del BABEL ADMINISTRATIVO) ---
         new("empleados", "Consulta de empleados", "badge", "/administracion/empleados", "Administración"),
@@ -50,6 +50,8 @@ public static class CatalogoMenu
         // Configuración general en pestañas (01/12/2026): tipos de receso y, después, otros catálogos.
         // Sin perfil base: solo ROOT y a quien se le dé el permiso.
         new("configuracion", "Configuración", "settings", "/administracion/configuracion", "Administración"),
+        // Dentro de Configuración: cambia lo que ven todas las campañas sin lista propia.
+        new(TipificacionGeneral, "Editar la tipificación general", "account_tree", "", "Administración", EsMenu: false),
         new("carga-asignaciones", "Carga de asignaciones", "upload_file", "/administracion/carga-asignaciones", "Administración"),
         new("usuarios", "Usuarios", "manage_accounts", "/administracion/usuarios", "Administración"),
 

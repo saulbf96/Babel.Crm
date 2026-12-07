@@ -10,6 +10,7 @@ import { SesionService } from '../../core/sesion/sesion.service';
 import { AvisosService } from '../../shared/avisos/avisos.service';
 import { Gestion } from './gestion';
 import { fechaLocal } from './gestion-reglas';
+import { REGLA_ABIERTA, REGLA_INICIAL } from './negociacion-reglas';
 
 /** LUIS tiene abierta la cuenta 1; ANA la gestiona mientras tanto (02/12/2026). */
 describe('Gestión: aviso mientras la cuenta está abierta', () => {
@@ -48,6 +49,7 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
       gestiones: lista(),
       promesas: lista(),
       demograficos: lista(),
+      pagosReportados: lista(),
       presencia: vi.fn().mockResolvedValue(presencia('A')),
       liberar: vi.fn().mockResolvedValue(null),
     };
@@ -55,7 +57,7 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: GestionService, useValue: servicio },
-        { provide: HerramientasService, useValue: { agenda: lista(), notas: lista(), negociaciones: lista() } },
+        { provide: HerramientasService, useValue: { agenda: lista(), negociaciones: lista() } },
         { provide: RecesoService, useValue: { activo: signal(null), tipos: signal([]), ocupado: signal(false) } },
         { provide: SesionService, useValue: { sesion: signal({ cartera: 'PRUEBA' }), tienePermiso: () => true } },
         { provide: AvisosService, useValue: avisos },
@@ -172,13 +174,13 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
 
     it('con una gestión a medias pregunta antes', async () => {
       await abrirCuenta();
-      pantalla().contacto.set('titular');
+      pantalla().contacto.set('si');
       boton('Cerrar cuenta')!.click();
       await avanzar(0);
       expect(bienvenida()).toBeNull();
       boton('Seguir aquí')!.click();
       await avanzar(0);
-      expect(pantalla().contacto()).toBe('titular');
+      expect(pantalla().contacto()).toBe('si');
       expect(boton('Cerrar sin guardar')).toBeUndefined();
 
       boton('Cerrar cuenta')!.click();
@@ -187,6 +189,35 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
       await avanzar(0);
       expect(bienvenida()).not.toBeNull();
       expect(pantalla().contacto()).toBeNull();
+    });
+
+    it('al abrir otra cuenta con una gestión a medias también pregunta', async () => {
+      await abrirCuenta();
+      const p = fixture.componentInstance as unknown as { elegir(c: unknown): Promise<void> };
+      const otra = { idCuenta: 2, numeroCuenta: 'PRUEBA-2' };
+      pantalla().contacto.set('si');
+
+      await p.elegir({ idCuenta: 1, numeroCuenta: 'PRUEBA-1' }); // la misma: no se borra ni pregunta
+      await avanzar(0);
+      expect(boton('Seguir aquí')).toBeUndefined();
+      expect(pantalla().contacto()).toBe('si');
+
+      await p.elegir(otra);
+      await avanzar(0);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('¿Abrir la cuenta PRUEBA-2?');
+      boton('Seguir aquí')!.click();
+      await avanzar(0);
+      expect(pantalla().contacto()).toBe('si');
+      expect(servicio['cuenta']).not.toHaveBeenCalledWith(2);
+
+      await p.elegir(otra);
+      await avanzar(0);
+      servicio['cuenta'].mockResolvedValue({ idCuenta: 2, numeroCuenta: 'PRUEBA-2', saldo: 100 });
+      boton('Abrir sin guardar')!.click();
+      await avanzar(10);
+      expect(servicio['cuenta']).toHaveBeenCalledWith(2);
+      expect(pantalla().contacto()).toBeNull();
+      expect(boton('Seguir aquí')).toBeUndefined();
     });
 
     it('si la cierra antes de que responda "en uso", no queda marcada', async () => {
@@ -202,9 +233,31 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
     });
   });
 
+  it('agregar un teléfono durante la llamada no cambia el que se está marcando', async () => {
+    await abrirCuenta();
+    const p = fixture.componentInstance as unknown as { abrirTelefono(): void; idTelefono: ReturnType<typeof signal<number | null>> };
+    vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of('5512345678') } as never);
+    servicio['telefonos'].mockResolvedValue([
+      { idTelefono: 9, numero: '5512345678', activo: true, deQuien: { pertenece: 'REFERIDO', parentesco: 'Hermano(a)', nota: 'Marcar más tarde' } },
+    ]);
+    p.idTelefono.set(7);
+    p.abrirTelefono();
+    await avanzar(10);
+    expect(p.idTelefono()).toBe(7);
+    const texto = (fixture.nativeElement as HTMLElement).textContent;
+    expect(texto).toContain('Referido: Hermano(a)');
+    expect(texto).toContain('Marcar más tarde');
+
+    p.idTelefono.set(null);
+    p.abrirTelefono();
+    await avanzar(10);
+    expect(p.idTelefono()).toBe(9);
+  });
+
   describe('Negociar', () => {
-    const promesa = { idTipoGestion: 2, nombre: 'PROMESA DE PAGO', contacto: 'TITULAR', orden: 1, accion: 'PROMESA' };
-    const otro = { idTipoGestion: 6, nombre: 'SIN ACUERDO', contacto: 'TITULAR', orden: 2, accion: 'COMENTARIO' };
+    const carpeta = { idTipoGestion: 2, idPadre: null, nombre: 'PROMESA DE PAGO', contacto: 'TITULAR', accion: 'COMENTARIO' };
+    const promesa = { idTipoGestion: 37, idPadre: 2, nombre: 'CON DESCUENTO', contacto: 'TITULAR', accion: 'PROMESA', regla: REGLA_ABIERTA };
+    const otro = { idTipoGestion: 6, idPadre: null, nombre: 'SIN ACUERDO', contacto: 'TITULAR', accion: 'COMENTARIO' };
     const plan = {
       saldo: 100,
       descuento: 20,
@@ -218,7 +271,7 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
     interface Pantalla {
       negociar(): void;
       guardar(): Promise<void>;
-      elegirResultado(t: unknown): void;
+      elegirOpcion(nivel: number, t: unknown): void;
       idTelefono: ReturnType<typeof signal<number | null>>;
       razonMora: ReturnType<typeof signal<string>>;
       comentario(): string;
@@ -228,7 +281,7 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
     }
 
     async function conPlan(): Promise<Pantalla> {
-      servicio['tipos'].mockResolvedValue([promesa, otro]);
+      servicio['tipos'].mockResolvedValue([carpeta, promesa, otro]);
       servicio['telefonos'].mockResolvedValue([{ idTelefono: 7, numero: '5512345678' }]);
       servicio['registrarGestion'] = vi.fn().mockResolvedValue({ id: 55, mensaje: '' });
       servicio['registrarPromesa'] = vi.fn().mockResolvedValue({ id: 9, mensaje: '' });
@@ -236,8 +289,8 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
       vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of(plan) } as never);
       const p = fixture.componentInstance as unknown as Pantalla;
       p.idTelefono.set(7);
-      p.razonMora.set('DESEMPLEO');
       p.negociar();
+      p.razonMora.set('DESEMPLEO');
       await avanzar(0);
       return p;
     }
@@ -253,6 +306,7 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
         expect.objectContaining({
           idGestion: 55,
           monto: 40,
+          idTipoGestion: 37,
           fechaPromesa: hoy,
           negociacion: { saldo: 100, porcentajeDescuento: 20, frecuencia: 'SEMANAL', pagos: plan.pagos },
         }),
@@ -269,9 +323,199 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
 
     it('si al final el cliente no acepta (otro resultado), se quita la negociación', async () => {
       const p = await conPlan();
-      p.elegirResultado(otro);
+      p.elegirOpcion(0, otro);
       expect(p.negociacion()).toBeNull();
       expect(p.monto()).toBeNull();
+    });
+  });
+
+  describe('Árbol de tipificación', () => {
+    const t = (idTipoGestion: number, idPadre: number | null, nombre: string, contacto: string, accion = 'COMENTARIO', mas = {}) => ({ idTipoGestion, idPadre, nombre, contacto, accion, ...mas });
+    const varios = { ...REGLA_INICIAL, pagosMaximo: 60, frecuencias: ['SEMANAL', 'MENSUAL'] };
+    const promesas = (id: number, padre: number, contacto: string) => [
+      t(id, padre, 'PLAN DE PAGOS', contacto, 'PROMESA', { regla: { ...varios, inicial: 'OBLIGATORIO' } }),
+      t(id + 1, padre, 'PARCIAL', contacto, 'PROMESA', { regla: REGLA_INICIAL }),
+      t(id + 2, padre, 'RECURRENTE', contacto, 'PROMESA', { regla: { ...varios, pagosMinimo: 2 } }),
+      t(id + 3, padre, 'LIQUIDACIÓN TOTAL', contacto, 'PROMESA', { regla: { ...REGLA_INICIAL, calculo: 'SALDO' } }),
+      t(id + 4, padre, 'LIQUIDACIÓN CON DESCUENTO', contacto, 'PROMESA', { regla: REGLA_ABIERTA }),
+    ];
+    const arbol = [
+      t(3, null, 'REPORTE DE PAGO', 'TITULAR', 'PAGO'),
+      t(2, null, 'PROMESA DE PAGO', 'TITULAR'),
+      t(30, null, 'TERCERO', 'TERCERO'),
+      t(31, null, 'ACLARACIÓN', 'TITULAR'),
+      t(5, null, 'NO CONTESTA', 'NO'),
+      ...promesas(33, 2, 'TITULAR'),
+      t(14, 30, 'SE RESPONSABILIZA DEL PAGO', 'TERCERO'),
+      t(15, 30, 'RECADO', 'TERCERO', 'COMENTARIO', {
+        campos: [
+          { etiqueta: 'Parentesco', tipo: 'LISTA', obligatorio: true, opciones: ['Mamá', 'Otro'] },
+          { etiqueta: 'Dejó fecha', tipo: 'FECHA', obligatorio: false },
+        ],
+      }),
+      ...promesas(38, 14, 'TERCERO'),
+      t(20, 31, 'FRAUDE', 'TITULAR'),
+    ];
+    interface Pantalla {
+      guardar(): Promise<void>;
+      error(): string;
+      comentario(): string;
+      [campo: string]: unknown;
+    }
+    const captura = () => (fixture.nativeElement as HTMLElement).querySelector('.captura')!;
+    const botones = () => [...captura().querySelectorAll<HTMLButtonElement>('button.opcion')].map((b) => b.textContent!.trim());
+    const clic = async (texto: string) => {
+      [...captura().querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.trim() === texto)!.click();
+      await avanzar(0);
+    };
+    const etiquetas = () => [...captura().querySelectorAll('.promesa label')].map((l) => l.childNodes[0].textContent!.trim());
+    const poner = (p: Pantalla, datos: Record<string, unknown>) => {
+      for (const [k, v] of Object.entries(datos)) (p[k] as { set(x: unknown): void }).set(v);
+    };
+
+    async function iniciar(): Promise<Pantalla> {
+      servicio['tipos'].mockResolvedValue(arbol);
+      servicio['telefonos'].mockResolvedValue([{ idTelefono: 7, numero: '5512345678', activo: true }]);
+      servicio['registrarGestion'] = vi.fn().mockResolvedValue({ id: 55, mensaje: '' });
+      servicio['registrarPromesa'] = vi.fn().mockResolvedValue({ id: 9, mensaje: '' });
+      await abrirCuenta();
+      const p = fixture.componentInstance as unknown as Pantalla;
+      poner(p, { idTelefono: 7 });
+      return p;
+    }
+
+    it('cada nivel depende del anterior y cambiarlo borra lo de abajo', async () => {
+      const p = await iniciar();
+      await clic('No');
+      expect(botones()).toEqual(['Sí', 'No', 'No contesta']);
+      await clic('Sí');
+      expect(botones()).toEqual(['Sí', 'No', 'Reporte de pago', 'Promesa de pago', 'Tercero', 'Aclaración']);
+      await clic('Tercero');
+      expect(botones().slice(6)).toEqual(['Se responsabiliza del pago', 'Recado']);
+      await p.guardar();
+      expect(p.error()).toBe('Elige una opción de Tercero.');
+
+      await clic('Se responsabiliza del pago');
+      expect(botones().slice(8)).toEqual(['Plan de pagos', 'Parcial', 'Recurrente', 'Liquidación total', 'Liquidación con descuento']);
+      await p.guardar();
+      expect(p.error()).toBe('Elige una opción de Se responsabiliza del pago.');
+
+      await clic('Aclaración');
+      expect(botones().slice(6)).toEqual(['Fraude']);
+      await clic('Fraude');
+      await p.guardar();
+      expect(servicio['registrarGestion']).toHaveBeenCalledWith(expect.objectContaining({ idTipoGestion: 20, pago: null }));
+      expect(servicio['registrarPromesa']).not.toHaveBeenCalled();
+    });
+
+    it('reporte de pago: monto, día y medio, en la misma gestión', async () => {
+      const p = await iniciar();
+      await clic('Sí');
+      await clic('Reporte de pago');
+      expect(etiquetas()).toEqual(['Monto', 'Día en que pagó', 'Medio de pago']);
+      await p.guardar();
+      expect(p.error()).toContain('monto');
+      poner(p, { monto: 350, fechaPago: hoy, lugar: 'SPEI' });
+      await p.guardar();
+      expect(servicio['registrarGestion']).toHaveBeenCalledWith(
+        expect.objectContaining({ idTipoGestion: 3, pago: { monto: 350, fecha: hoy, medioPago: 'SPEI' } }),
+      );
+    });
+
+    it('plan de pagos (por un tercero): inicial, cada cuándo, cuántos y monto', async () => {
+      const p = await iniciar();
+      await clic('Sí');
+      await clic('Tercero');
+      await clic('Se responsabiliza del pago');
+      await clic('Plan de pagos');
+      expect(etiquetas().slice(0, 5)).toEqual(['Pago inicial', 'Fecha del pago inicial', 'Monto de cada pago', 'Cada cuándo paga', 'Cuántos pagos']);
+      poner(p, { inicial: 20, fechaPromesa: hoy, montoPago: 15, frecuencia: 'SEMANAL', razonMora: 'DESEMPLEO' });
+      await p.guardar();
+      expect(p.error()).toContain('cuántos pagos');
+      poner(p, { numeroPagos: 2 });
+      expect(p.comentario()).toContain('PLAN DE PAGOS: PAGA $50.00 EN 3 PAGOS');
+      await p.guardar();
+      const promesa = servicio['registrarPromesa'].mock.calls[0][0];
+      expect(promesa).toMatchObject({ idTipoGestion: 38, monto: 20, fechaPromesa: hoy });
+      expect(promesa.negociacion).toMatchObject({ saldo: 100, porcentajeDescuento: 0, frecuencia: 'SEMANAL' });
+      expect(promesa.negociacion.pagos.map((x: { numero: number; monto: number }) => [x.numero, x.monto])).toEqual([[0, 20], [1, 15], [2, 15]]);
+    });
+
+    it('recurrente pide monto y periodos; parcial, un solo pago', async () => {
+      const p = await iniciar();
+      await clic('Sí');
+      await clic('Promesa de pago');
+      await clic('Recurrente');
+      expect(etiquetas().slice(0, 4)).toEqual(['Fecha del primer pago', 'Monto de cada pago', 'Cada cuándo paga', 'Cuántos pagos']);
+      poner(p, { montoPago: 10, numeroPagos: 3 });
+      await clic('Parcial');
+      expect(etiquetas().slice(0, 3)).toEqual(['Monto', 'Fecha de pago', 'Dónde va a pagar']);
+      poner(p, { monto: 30, fechaPromesa: hoy, razonMora: 'DESEMPLEO' });
+      await p.guardar();
+      expect(servicio['registrarPromesa']).toHaveBeenCalledWith(expect.objectContaining({ idTipoGestion: 34, monto: 30, negociacion: null }));
+    });
+
+    it('liquidación total toma el saldo; si cambió, no guarda nada', async () => {
+      const p = await iniciar();
+      await clic('Sí');
+      await clic('Promesa de pago');
+      await clic('Liquidación total');
+      expect((p['monto'] as () => number)()).toBe(100);
+      poner(p, { fechaPromesa: hoy, razonMora: 'DESEMPLEO' });
+      servicio['cuenta'].mockResolvedValue({ idCuenta: 1, numeroCuenta: 'PRUEBA-1', saldo: 150 });
+      await p.guardar();
+      expect(p.error()).toContain('El saldo de la cuenta cambió');
+      expect(servicio['registrarGestion']).not.toHaveBeenCalled();
+    });
+
+    it('liquidación con descuento pide calcularlo antes de guardar', async () => {
+      const p = await iniciar();
+      await clic('Sí');
+      await clic('Promesa de pago');
+      await clic('Liquidación con descuento');
+      expect(etiquetas()).toEqual([]);
+      await p.guardar();
+      expect(p.error()).toContain('Calcula los pagos');
+    });
+
+    it('las preguntas de la opción se contestan y se guardan con la gestión', async () => {
+      const p = await iniciar();
+      await clic('Sí');
+      await clic('Tercero');
+      await clic('Recado');
+      await p.guardar();
+      expect(p.error()).toBe('Contesta “Parentesco”.');
+      const lista = captura().querySelector<HTMLSelectElement>('.preguntas select')!;
+      lista.selectedIndex = 1;
+      lista.dispatchEvent(new Event('change'));
+      await p.guardar();
+      expect(servicio['registrarGestion']).toHaveBeenCalledWith(
+        expect.objectContaining({ idTipoGestion: 15, respuestas: [{ etiqueta: 'Parentesco', valor: 'Mamá' }] }),
+      );
+    });
+
+    it('la campaña decide cuántas promesas activas caben', async () => {
+      servicio['promesas'].mockResolvedValue([{ idPromesa: 1, monto: 50, fechaPromesa: '2099-01-01', estatus: 'PENDIENTE' }]);
+      const p = await iniciar();
+      await clic('Sí');
+      await clic('Promesa de pago');
+      await clic('Parcial');
+      expect(captura().textContent).toContain('ya tiene una promesa activa por $50.00');
+      (p['reglas'] as { update(f: (r: object) => object): void }).update((r) => ({ ...r, promesasActivasMaximo: 2 }));
+      await avanzar(0);
+      expect(etiquetas().slice(0, 2)).toEqual(['Monto', 'Fecha de pago']);
+    });
+
+    it('si cambiaron la opción en Configuración mientras capturaba, no guarda nada', async () => {
+      const p = await iniciar();
+      await clic('Sí');
+      await clic('Promesa de pago');
+      await clic('Parcial');
+      poner(p, { monto: 30, fechaPromesa: hoy, razonMora: 'DESEMPLEO' });
+      servicio['tipos'].mockResolvedValue(arbol.map((x) => (x.idTipoGestion === 34 ? { ...x, regla: { ...REGLA_INICIAL, lugarPago: 'OBLIGATORIO' } } : x)));
+      await p.guardar();
+      expect(p.error()).toContain('Cambiaron “Parcial”');
+      expect(servicio['registrarGestion']).not.toHaveBeenCalled();
     });
   });
 });

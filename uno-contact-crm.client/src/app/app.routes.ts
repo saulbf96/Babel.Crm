@@ -32,29 +32,6 @@ export const routes: Routes = [
           import('./features/gestion/gestion').then((m) => m.Gestion),
         title: 'Gestión · UNO Contact',
       },
-      {
-        path: 'gestion/agendar-llamada',
-        canMatch: [permisoGuard('gestion-agendar')],
-        loadComponent: () => import('./features/herramienta/herramienta').then((m) => m.Herramienta),
-        data: { modo: 'agendar-llamada' },
-        title: 'Agendar Llamada · UNO Contact',
-      },
-
-      // --- Herramientas ---
-      {
-        path: 'herramientas/actualiza-informacion',
-        canMatch: [permisoGuard('herramientas-actualiza')],
-        loadComponent: () => import('./features/herramienta/herramienta').then((m) => m.Herramienta),
-        data: { modo: 'actualiza-informacion' },
-        title: 'Actualiza Información · UNO Contact',
-      },
-      {
-        path: 'herramientas/expedientes',
-        canMatch: [permisoGuard('herramientas-expedientes')],
-        loadComponent: () => import('./features/herramienta/herramienta').then((m) => m.Herramienta),
-        data: { modo: 'expedientes' },
-        title: 'Expedientes · UNO Contact',
-      },
 
       // --- Área de Administración ---
       {
