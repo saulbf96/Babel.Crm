@@ -18,6 +18,7 @@ import {
   ProductividadDia,
   PagoReportadoResumen,
   PromesaResumen,
+  ResultadoAnulacion,
   ResultadoCancelacion,
   TelefonoResumen,
   GestionAjena,
@@ -61,6 +62,7 @@ import { Bienvenida } from '../../shared/bienvenida/bienvenida';
 import { Frecuencia, Plan, REGLA_ABIERTA, calcularPagosFijos, capturaDe, frecuenciasDe, textoPlan } from './negociacion-reglas';
 import { DatosNegociar, NegociarDialogo } from './negociar-dialogo';
 import { CancelarPromesaDialogo, DatosCancelarPromesa } from './cancelar-promesa-dialogo';
+import { AnularGestionDialogo, DatosAnularGestion } from './anular-gestion-dialogo';
 import { DatosDomicilio, DomicilioDialogo } from './domicilio-dialogo';
 import { DatosTelefono, TelefonoDialogo } from './telefono-dialogo';
 
@@ -632,6 +634,64 @@ export class Gestion {
       if (this.cuenta()?.idCuenta !== idCuenta) return; // ya cambió de cuenta
       this.promesas.set(promesas);
       this.negociaciones.set(negociaciones);
+    } catch {
+      /* el siguiente latido lo vuelve a traer */
+    }
+  }
+
+  // ================= Anular gestión (07/12/2026, script 67) =================
+  /** Solo las guardadas hoy y no anuladas (la base lo vuelve a revisar). */
+  protected sePuedeAnular(g: GestionResumen): boolean {
+    return !g.fechaAnulacion && (g.fechaRegistro ?? g.fechaInicio).slice(0, 10) === this.hoy;
+  }
+
+  /** Sin el permiso "gestion-anular" pide la clave de quien lo tenga. Al anular refresca el historial sin tocar la captura. */
+  protected anularGestion(g: GestionResumen): void {
+    const cuenta = this.cuenta();
+    if (!cuenta) return;
+    const datos: DatosAnularGestion = {
+      idCuenta: cuenta.idCuenta,
+      cliente: cuenta.nombreCliente || cuenta.numeroCuenta,
+      gestion: g,
+      tienePromesa: this.promesas().some((p) => p.idGestion === g.idGestion && p.estatus === 'PENDIENTE'),
+      pedirClave: !this.sesion.tienePermiso('gestion-anular'),
+    };
+    this.dialogo
+      .open<AnularGestionDialogo, DatosAnularGestion, ResultadoAnulacion>(AnularGestionDialogo, {
+        data: datos,
+        width: '560px',
+        maxWidth: '95vw',
+        maxHeight: '90vh',
+        disableClose: true,
+        autoFocus: 'first-tabbable',
+      })
+      .afterClosed()
+      .subscribe((r) => {
+        if (!r) return;
+        const promesa = r.promesasCanceladas > 0 ? ' Su promesa se canceló.' : '';
+        const quien = r.autorizo ? ` Autorizó ${r.autorizo}.` : '';
+        this.avisos.exito(`Gestión anulada.${promesa}${quien} Registra la gestión correcta.`, 6000);
+        void this.refrescarTrasAnular(cuenta.idCuenta);
+      });
+  }
+
+  /** Lo que cambia al anular: historial, promesas, negociaciones, pagos, intentos del teléfono y productividad. */
+  private async refrescarTrasAnular(idCuenta: number): Promise<void> {
+    try {
+      const [telefonos, gestiones, promesas, negociaciones, pagos] = await Promise.all([
+        this.servicio.telefonos(idCuenta, true),
+        this.servicio.gestiones(idCuenta, true),
+        this.servicio.promesas(idCuenta, true),
+        this.herramientas.negociaciones(idCuenta),
+        this.servicio.pagosReportados(idCuenta),
+      ]);
+      if (this.cuenta()?.idCuenta !== idCuenta) return; // ya cambió de cuenta
+      this.telefonos.set(telefonos);
+      this.gestiones.set(gestiones);
+      this.promesas.set(promesas);
+      this.negociaciones.set(negociaciones);
+      this.pagosReportados.set(pagos);
+      this.productividad.set(await this.servicio.productividad());
     } catch {
       /* el siguiente latido lo vuelve a traer */
     }
