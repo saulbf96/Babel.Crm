@@ -260,6 +260,14 @@
                   <button type="button" class="opcion cielo" [class.activa]="camino()[i] === o.idTipoGestion" [attr.aria-pressed]="camino()[i] === o.idTipoGestion" (click)="elegirOpcion(i, o)">{{ nombreBonito(o.nombre) }}</button>
                 }
               </div>
+            } @empty {
+              <p class="error" role="alert">
+                @if (sinArbol()) {
+                  Esta campaña aún no tiene tipificaciones. Pide a tu supervisor que las configure en Configuración › Tipificación.
+                } @else {
+                  Esta campaña no tiene opciones para “{{ contacto() === 'si' ? 'Sí' : 'No' }}”. Pide a tu supervisor que las agregue en Configuración › Tipificación.
+                }
+              </p>
             }
             @if (calificacionResultado() && telefonoElegido()) {
               <span class="nota-calif">

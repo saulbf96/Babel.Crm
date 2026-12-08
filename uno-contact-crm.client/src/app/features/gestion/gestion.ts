@@ -185,6 +185,8 @@ export class Gestion {
   protected readonly error = signal('');
 
   protected readonly niveles = computed(() => nivelesDe(this.contacto(), this.camino(), this.tipos()));
+  /** La campaña todavía no arma su árbol (en la base nueva cada campaña hace el suyo). */
+  protected readonly sinArbol = computed(() => this.tipos().length === 0);
   /** Las elegidas, nivel por nivel. */
   protected readonly elegidas = computed(() => this.camino().flatMap((id) => this.tipos().find((t) => t.idTipoGestion === id) ?? []));
   /** Opción final elegida; null = todavía falta un nivel. */

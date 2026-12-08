@@ -392,6 +392,22 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
       return p;
     }
 
+    it('campaña sin árbol: avisa en vez de dejar el paso vacío', async () => {
+      const p = await iniciar();
+      servicio['tipos'].mockResolvedValue([]);
+      (p['arbol'] as { set(x: unknown): void }).set([]);
+      await clic('Sí');
+      expect(captura().querySelector('[role=alert]')?.textContent).toContain('aún no tiene tipificaciones');
+      expect(botones()).toEqual(['Sí', 'No']);
+    });
+
+    it('sin opciones para «No»: lo dice', async () => {
+      const p = await iniciar();
+      (p['arbol'] as { set(x: unknown): void }).set(arbol.filter((x) => x.contacto !== 'NO'));
+      await clic('No');
+      expect(captura().querySelector('[role=alert]')?.textContent).toContain('no tiene opciones para “No”');
+    });
+
     it('cada nivel depende del anterior y cambiarlo borra lo de abajo', async () => {
       const p = await iniciar();
       await clic('No');
