@@ -557,9 +557,9 @@
   margin: 0;
   padding: 10px 12px;
   border-radius: 8px;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #991b1b;
+  background: var(--aviso-rojo-fondo);
+  border: 1px solid var(--aviso-rojo-borde);
+  color: var(--aviso-rojo-texto);
   font-size: 13px;
 }
 

@@ -73,7 +73,7 @@
 }
 
 .jornada.error-jornada {
-  color: #c20412;
+  color: var(--aviso-rojo-texto);
 }
 
 @media (max-width: 800px) {
@@ -255,7 +255,7 @@
 }
 
 .error-rango {
-  color: #c20412;
+  color: var(--aviso-rojo-texto);
   margin: 0 0 8px;
 }
 

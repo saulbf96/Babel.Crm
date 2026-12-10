@@ -23,45 +23,8 @@ test('configuración: abre todas sus pestañas sin error', async ({ page }) => {
   await expect(avisoError(page)).toBeHidden();
 });
 
-for (const [pestana, titulo] of [
-  ['Lugares de pago', 'Lugar de pago'],
-  ['Razones de mora', 'Razón de mora'],
-  ['Fuentes de ingreso', 'Fuente de ingreso'],
-] as const) {
-  test(`configuración: agrega, edita y borra en ${pestana}`, async ({ page }) => {
-    await page.goto('/administracion/configuracion');
-    await page.getByRole('tab', { name: pestana }).click();
-    const panel = page.getByRole('tabpanel', { name: pestana });
-
-    // Si la campaña usa la lista general no se toca: crear su lista propia cambiaría la configuración real.
-    await expect(panel.getByRole('table').first()).toBeVisible();
-    // Esperar a que diga de quién es la lista: "Usa la lista general" o "Lista de <campaña>".
-    const general = panel.getByText('Usa la lista general');
-    await expect(general.or(panel.getByText(/^Lista de /))).toBeVisible();
-    const usaGeneral = await general.isVisible();
-    test.skip(usaGeneral, `La campaña activa usa la lista general de ${pestana}: no se modifica.`);
-
-    // Agregar
-    await panel.getByRole('button', { name: /Agregar/ }).first().click();
-    await panel.getByRole('textbox', { name: titulo }).fill('PRUEBA PLAYWRIGHT');
-    await panel.getByRole('button', { name: /Guardar/ }).click();
-    const fila = panel.getByRole('row').filter({ hasText: /PRUEBA PLAYWRIGHT/i });
-    await expect(fila).toHaveCount(1);
-
-    // Editar
-    await fila.getByRole('button', { name: /Editar/ }).click();
-    await panel.getByRole('textbox', { name: titulo }).fill('PRUEBA PLAYWRIGHT EDITADA');
-    await panel.getByRole('button', { name: /Guardar/ }).click();
-    await expect(panel.getByRole('row').filter({ hasText: /PRUEBA PLAYWRIGHT EDITADA/i })).toHaveCount(1);
-
-    // Borrar
-    const editada = panel.getByRole('row').filter({ hasText: /PRUEBA PLAYWRIGHT EDITADA/i });
-    await editada.getByRole('button', { name: /Eliminar/ }).click();
-    await editada.getByRole('button', { name: 'Sí, eliminar' }).click();
-    await expect(panel.getByRole('row').filter({ hasText: /PRUEBA PLAYWRIGHT/i })).toHaveCount(0);
-    await expect(avisoError(page)).toBeHidden();
-  });
-}
+// Agregar, editar y borrar en Lugares de pago, Razones de mora y Fuentes de ingreso lo prueba campana-propia.spec.ts
+// en su campaña de prueba (aquí no se toca la lista general real).
 
 test('campañas: busca, abre editar y layout, y valida la nueva sin nombre', async ({ page }) => {
   await page.goto('/administracion/campanas');
@@ -94,6 +57,8 @@ test('carga de asignaciones: sin archivo no deja revisar y el historial carga', 
 
 test('cambio de cartera: se cambia a otra y regresa', async ({ page }) => {
   await page.goto('/administracion/cambiar-cartera');
+  // Se espera a que cargue la tabla (si se cuenta antes, salen 0 y la prueba se salta).
+  await expect(page.getByRole('row').filter({ hasText: CAMPANA_PRUEBA })).toBeVisible();
   const otra = page.getByRole('row').filter({ hasNotText: CAMPANA_PRUEBA }).getByRole('button', { name: /Entrar/ }).first();
   test.skip((await otra.count()) === 0, 'El administrador solo tiene una cartera.');
   await otra.click();

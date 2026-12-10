@@ -131,13 +131,13 @@ mat-checkbox {
 }
 
 .eliminar:not([disabled]):hover {
-  color: #b42318;
+  color: var(--rojo-suave);
 }
 
 .boton-suave.peligro {
-  --mat-button-filled-container-color: #fdecec;
-  --mat-button-filled-label-text-color: #b42318;
-  --mat-button-filled-state-layer-color: #b42318;
+  --mat-button-filled-container-color: var(--rojo-suave-boton);
+  --mat-button-filled-label-text-color: var(--rojo-suave);
+  --mat-button-filled-state-layer-color: var(--rojo-suave);
 }
 
 .col-acciones .tenue {

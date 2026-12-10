@@ -20,6 +20,8 @@ public static class ClaimsBabel
     public const string Permiso = "uc:permiso";
     public const string Root = "uc:root";
     public const string MinutosInactividad = "uc:minutos_inactividad";
+    /// <summary>Sello de la única sesión vigente del usuario (10/12/2026).</summary>
+    public const string SelloSesion = "uc:sello";
 }
 
 /// <summary>Usuario actual leído de la cookie de sesión del CRM.</summary>

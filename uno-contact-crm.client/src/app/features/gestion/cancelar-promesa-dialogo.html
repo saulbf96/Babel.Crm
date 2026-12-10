@@ -1,7 +1,7 @@
 <div class="ventana">
   <div class="titulo">
-    <mat-icon>event_busy</mat-icon>
-    <h2>Cancelar {{ datos.promesa.numeroPagosNegociacion ? 'negociación' : 'promesa' }} de {{ datos.cliente }}</h2>
+    <span class="avatar-suave"><mat-icon>event_busy</mat-icon></span>
+    <h2>¿Cancelar {{ datos.promesa.numeroPagosNegociacion ? 'negociación' : 'promesa' }} de {{ datos.cliente }}?</h2>
     <app-cerrar-ventana />
   </div>
   <p class="detalle">
@@ -69,8 +69,8 @@
     }
 
     <div class="acciones">
-      <button mat-button type="button" mat-dialog-close [disabled]="enviando()">No cancelar</button>
-      <button mat-flat-button type="submit" class="peligro" [disabled]="enviando()">
+      <button mat-stroked-button type="button" class="btn-volver" mat-dialog-close [disabled]="enviando()">No cancelar</button>
+      <button mat-flat-button type="submit" class="btn-tonal-rojo" [disabled]="enviando()">
         {{ enviando() ? 'Cancelando…' : datos.pedirClave ? 'Autorizar y cancelar' : 'Confirmar cancelación' }}
       </button>
     </div>

@@ -55,6 +55,7 @@ public static class DependencyInjection
         services.AddSingleton<IHashContrasenas, HashContrasenasPbkdf2>();
         services.AddScoped<IRepositorioUsuarios, RepositorioUsuariosCrm>();
         services.AddScoped<IRepositorioUsuariosAdmin, RepositorioUsuariosAdmin>();
+        services.AddScoped<Application.Acceso.IRepositorioSesiones, Seguridad.RepositorioSesiones>();   // una sola sesión (10/12)
         services.AddScoped<IRepositorioEmpleados, RepositorioEmpleados>();
         services.AddScoped<IRepositorioBajas, RepositorioBajas>();
         services.AddScoped<Application.Promesas.IRepositorioPromesasAdmin, Promesas.RepositorioPromesasAdmin>();

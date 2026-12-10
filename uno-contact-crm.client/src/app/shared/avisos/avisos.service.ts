@@ -4,7 +4,7 @@ import { AvisoDialogo, DatosAviso } from './aviso-dialogo';
 
 /**
  * Avisos como ventana pequeña al centro de la pantalla, con los colores de UNO Contact
- * (marino/azul cielo; rojo de la marca solo para errores). Se cierran solos o con un clic.
+ * (marino/azul cielo; rojo suave solo para errores). Se cierran solos o con un clic.
  */
 @Injectable({ providedIn: 'root' })
 export class AvisosService {
@@ -31,6 +31,7 @@ export class AvisosService {
       autoFocus: false,
       restoreFocus: true,
       panelClass: 'aviso-ventana',
+      backdropClass: 'aviso-fondo',
     });
   }
 }

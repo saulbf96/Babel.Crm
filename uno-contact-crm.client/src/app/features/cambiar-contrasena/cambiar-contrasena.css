@@ -124,7 +124,7 @@ form {
 }
 
 .error {
-  color: #c20412;
+  color: var(--aviso-rojo-texto);
   font-weight: 500;
   margin: 0 0 12px;
 }

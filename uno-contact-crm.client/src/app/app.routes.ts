@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
 import { cambioContrasenaGuard, inicioGuard, permisoGuard, requiereCambioGuard, sesionGuard } from './core/sesion/perfil.guard';
 import { Acceso } from './features/acceso/acceso';
-import { AccesoDenegado } from './features/acceso-denegado/acceso-denegado';
 import { Inicio } from './features/inicio/inicio';
 import { Shell } from './layout/shell';
 
@@ -109,7 +108,6 @@ export const routes: Routes = [
           import('./features/bajas/bajas').then((m) => m.Bajas),
         title: 'Bajas de personal · UNO Contact',
       },
-      { path: 'acceso-denegado', component: AccesoDenegado, title: 'Acceso denegado · UNO Contact' },
     ],
   },
   { path: '**', redirectTo: '' },

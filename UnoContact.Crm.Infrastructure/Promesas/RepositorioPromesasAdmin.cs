@@ -7,7 +7,7 @@ namespace UnoContact.Crm.Infrastructure.Promesas;
 /// <summary>Promesas y negociaciones en BABEL_UNIFICADA (script 65_cancelar_promesas.sql).</summary>
 public sealed class RepositorioPromesasAdmin(IEjecutorProcedimientos ejecutor) : IRepositorioPromesasAdmin
 {
-    private const string Base = "BABEL_UNIFICADA.ope.";
+    private const string Base = "gestion.";
 
     public Task<IReadOnlyList<PromesaAdmin>> ConsultarAsync(byte? idCartera, EstatusPromesa estatus, TipoRegistro tipo, string? texto, CancellationToken cancelacion) =>
         ejecutor.ConsultarAsync(

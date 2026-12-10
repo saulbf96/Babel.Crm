@@ -42,7 +42,7 @@ test('registra una negociación con descuento y la cancela con autorización', a
   await expect(activa).toBeVisible(); // la tabla ya cargó (si no, se cuentan 0 canceladas por adelantarse)
   const antes = await canceladas.count();
   await activa.getByRole('button', { name: /Cancelar/ }).click();
-  const cancelar = ventanaPorTitulo(page, /^Cancelar (promesa|negociación) de/);
+  const cancelar = ventanaPorTitulo(page, /^¿?Cancelar (promesa|negociación) de/);
   await expect(cancelar).toContainText('Se cancela la negociación completa');
   const pidioClave = await llenarAutorizacion(cancelar, 'Prueba: el cliente ya no acepta el plan');
   const confirmar = cancelar.getByRole('button', { name: pidioClave ? 'Autorizar y cancelar' : 'Confirmar cancelación' });

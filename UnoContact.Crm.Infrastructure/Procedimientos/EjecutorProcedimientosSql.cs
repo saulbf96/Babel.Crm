@@ -95,8 +95,16 @@ public sealed partial class EjecutorProcedimientosSql(
         // Solo se registra el nombre del procedimiento: los valores pueden traer datos personales.
         LogEjecucion(bitacora, procedimiento);
         return comando;
+
+
     }
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Ejecutando procedimiento {Procedimiento}")]
     private static partial void LogEjecucion(ILogger logger, string procedimiento);
+
+
+
+    
+
+
 }

@@ -214,15 +214,6 @@ export interface DemograficoResumen {
   fechaRegistro: string;
 }
 
-export interface SolicitudCuenta {
-  idControlLegacy: number;
-  numeroCuenta: string;
-  nombreCliente?: string | null;
-  situacionCuenta?: string | null;
-  razonMora?: string | null;
-  saldo?: number | null;
-}
-
 export interface SolicitudTelefono {
   numero: string;
   tipo?: string | null;

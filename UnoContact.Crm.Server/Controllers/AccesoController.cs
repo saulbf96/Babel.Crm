@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace UnoContact.Crm.Server.Controllers;
 
@@ -26,6 +27,8 @@ public sealed class AccesoController(
     IServicioCambioContrasena cambioContrasena,
     IServicioConfiguracionCampana configuracion,
     IUsuarioActual usuarioActual,
+    IRepositorioSesiones sesiones,
+    IMemoryCache cache,
     ILogger<AccesoController> bitacora) : ControllerBase
 {
     public const string PoliticaLimiteAcceso = "acceso";
@@ -65,6 +68,9 @@ public sealed class AccesoController(
         claims.AddRange((resultado.Perfiles ?? []).Select(p => new Claim(ClaimsBabel.Perfil, p)));
         claims.AddRange((resultado.Permisos ?? []).Select(p => new Claim(ClaimsBabel.Permiso, p)));
         claims.Add(new Claim(ClaimsBabel.Root, usuario.EsRoot ? "1" : "0"));
+        // Una sola sesión: el sello nuevo deja sin servir la sesión de cualquier otra computadora.
+        claims.Add(new Claim(ClaimsBabel.SelloSesion, (await sesiones.IniciarAsync(usuario.IdUsuario, cancelacion)).ToString()));
+        CookieSesion.Olvidar(cache, usuario.IdUsuario); // la sesión de la otra computadora deja de servir ya
 
         await CookieSesion.EmitirAsync(HttpContext, claims, await configuracion.ConsultarMinutosAsync(usuario.IdCartera, cancelacion));
 
@@ -104,8 +110,15 @@ public sealed class AccesoController(
     }
 
     [HttpPost("cerrar")]
-    public async Task<IActionResult> Cerrar()
+    public async Task<IActionResult> Cerrar(CancellationToken cancelacion)
     {
+        if (int.TryParse(User.FindFirstValue(ClaimsBabel.IdUsuario), out var idUsuario)
+            && Guid.TryParse(User.FindFirstValue(ClaimsBabel.SelloSesion), out var sello))
+        {
+            await sesiones.CerrarAsync(idUsuario, sello, cancelacion);
+            CookieSesion.Olvidar(cache, idUsuario);
+        }
+
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return NoContent();
     }

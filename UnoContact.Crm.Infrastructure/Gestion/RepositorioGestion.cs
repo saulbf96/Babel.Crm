@@ -12,7 +12,7 @@ namespace UnoContact.Crm.Infrastructure.Gestion;
 /// </summary>
 public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepositorioGestion
 {
-    private const string Base = "BABEL_UNIFICADA.ope.";
+    private const string Base = "gestion.";
 
     public async Task<ReglasCampana?> ConsultarReglasAsync(byte idCartera, CancellationToken cancelacion = default)
     {
@@ -20,10 +20,10 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
             Base + "USP_CONSULTA_REGLAS_CAMPANA",
             [new ParametroSp("IdCartera", idCartera, DbType.Byte)],
             r => new ReglasCampana(
-                Convert.ToInt32(r["PromesaDiasMaximo"]),
-                Convert.ToBoolean(r["PromesaTopeSaldo"]),
+                Convert.ToInt32(r["MaxDiasPromesa"]),
+                Convert.ToBoolean(r["MaxSaldoPromesa"]),
                 Convert.ToDecimal(r["MontoMinimo"]),
-                Convert.ToInt32(r["PromesasActivasMaximo"])),
+                Convert.ToInt32(r["MaxPromesasActivas"])),
             cancelacion);
         return filas.Count > 0 ? filas[0] : null;
     }
@@ -57,33 +57,6 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 Activo: Convert.ToBoolean(r["Activo"]),
                 FechaRegistro: Convert.ToDateTime(r["FechaRegistro"])),
             cancelacion);
-
-    public async Task<ResultadoCuenta> CrearCuentaAsync(
-        SolicitudCuenta solicitud, byte idCartera, int? idEmpleado, string usuario,
-        CancellationToken cancelacion = default)
-    {
-        var filas = await ejecutor.ConsultarAsync(
-            Base + "USP_CREA_CUENTA",
-            [
-                new ParametroSp("IdCartera", idCartera, DbType.Byte),
-                new ParametroSp("IdControlLegacy", solicitud.IdControlLegacy, DbType.Int32),
-                new ParametroSp("NumeroCuenta", solicitud.NumeroCuenta, DbType.AnsiString, 50),
-                new ParametroSp("NombreCliente", solicitud.NombreCliente, DbType.AnsiString, 200),
-                new ParametroSp("SituacionCuenta", solicitud.SituacionCuenta, DbType.AnsiString, 50),
-                new ParametroSp("RazonMora", solicitud.RazonMora, DbType.AnsiString, 100),
-                new ParametroSp("Saldo", solicitud.Saldo, DbType.Decimal),
-                new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32),
-                new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
-            ],
-            r => new ResultadoCuenta(
-                Convert.ToInt64(r["IdCuenta"]),
-                Convert.ToString(r["Mensaje"]) ?? string.Empty),
-            cancelacion);
-
-        return filas.Count > 0
-            ? filas[0]
-            : throw new InvalidOperationException("El alta de cuenta no devolvió resultado.");
-    }
 
     public async Task<CuentaDetalle?> ConsultarCuentaAsync(
         byte idCartera, long idCuenta, CancellationToken cancelacion = default)
@@ -210,8 +183,8 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 Inbound: Convert.ToBoolean(r["Inbound"]),
                 FechaInicio: Convert.ToDateTime(r["FechaInicio"]),
                 FechaFin: LeerFechaNulo(r, "FechaFin"),
-                TiempoLlamadaSegundos: LeerEnteroNulo(r, "TiempoLlamadaSegundos"),
-                TiempoEscrituraSegundos: LeerEnteroNulo(r, "TiempoEscrituraSegundos"),
+                TiempoLlamadaSegundos: LeerEnteroNulo(r, "SegundosLlamada"),
+                TiempoEscrituraSegundos: LeerEnteroNulo(r, "SegundosEscritura"),
                 Empleado: LeerTextoNulo(r, "Empleado"),
                 Datos: LeerTextoNulo(r, "Datos"),
                 FechaRegistro: LeerFechaNulo(r, "FechaRegistro"),
@@ -236,9 +209,9 @@ public sealed class RepositorioGestion(IEjecutorProcedimientos ejecutor) : IRepo
                 new ParametroSp("IdTelefono", solicitud.IdTelefono, DbType.Int64),
                 new ParametroSp("TelefonoMarcado", solicitud.TelefonoMarcado, DbType.AnsiString, 30),
                 new ParametroSp("Inbound", solicitud.Inbound, DbType.Boolean),
-                new ParametroSp("TiempoLlamadaSegundos", solicitud.TiempoLlamadaSegundos, DbType.Int32),
-                new ParametroSp("TiempoEscrituraSegundos", solicitud.TiempoEscrituraSegundos, DbType.Int32),
-                new ParametroSp("TiempoMuertoSegundos", solicitud.TiempoMuertoSegundos, DbType.Int32),
+                new ParametroSp("SegundosLlamada", solicitud.TiempoLlamadaSegundos, DbType.Int32),
+                new ParametroSp("SegundosEscritura", solicitud.TiempoEscrituraSegundos, DbType.Int32),
+                new ParametroSp("SegundosMuerto", solicitud.TiempoMuertoSegundos, DbType.Int32),
                 new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
                 new ParametroSp("PagoMonto", solicitud.Pago?.Monto, DbType.Decimal),
                 new ParametroSp("PagoFecha", solicitud.Pago?.Fecha.ToDateTime(TimeOnly.MinValue), DbType.Date),

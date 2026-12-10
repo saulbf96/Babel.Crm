@@ -8,12 +8,11 @@ namespace UnoContact.Crm.Infrastructure.Carteras;
 /// <summary>Acceso a carteras y "Asignación de cartera" en BABEL_UNIFICADA.</summary>
 public sealed class RepositorioCarteras(IEjecutorProcedimientos ejecutor) : IRepositorioCarteras
 {
-    private const string Base = "BABEL_UNIFICADA";
 
     public async Task<CarteraDto?> ValidarAsync(int idUsuario, byte idCartera, CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
-            $"{Base}.cart.USP_VALIDA_CARTERA",
+            "campanas.USP_VALIDA_CARTERA",
             [
                 new ParametroSp("IdUsuario", idUsuario, DbType.Int32),
                 new ParametroSp("IdCartera", idCartera, DbType.Byte),
@@ -32,7 +31,7 @@ public sealed class RepositorioCarteras(IEjecutorProcedimientos ejecutor) : IRep
 
     public Task<IReadOnlyList<PersonalCartera>> ConsultarPersonalAsync(int idUsuario, byte? idCartera, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            $"{Base}.cart.USP_CONSULTA_PERSONAL",
+            "campanas.USP_CONSULTA_PERSONAL",
             [
                 new ParametroSp("IdUsuario", idUsuario, DbType.Int32),
                 new ParametroSp("IdCartera", idCartera, DbType.Byte),
@@ -51,7 +50,7 @@ public sealed class RepositorioCarteras(IEjecutorProcedimientos ejecutor) : IRep
     /// <summary>Sin @IdUsuario, cart.USP_CONSULTA_CARTERAS regresa todas las activas.</summary>
     public Task<IReadOnlyList<CarteraDto>> ConsultarDestinosAsync(CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            $"{Base}.cart.USP_CONSULTA_CARTERAS",
+            "campanas.USP_CONSULTA_CARTERAS",
             [new ParametroSp("IdUsuario", null, DbType.Int32)],
             r => new CarteraDto(
                 IdCartera: Convert.ToByte(r["IdCartera"]),
@@ -66,7 +65,7 @@ public sealed class RepositorioCarteras(IEjecutorProcedimientos ejecutor) : IRep
         SolicitudAsignacionPersonal solicitud, int idUsuario, byte? idCarteraOrigen, string usuario, CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
-            $"{Base}.cart.USP_ASIGNA_PERSONAL",
+            "campanas.USP_ASIGNA_PERSONAL",
             [
                 new ParametroSp("IdsEmpleados", string.Join(',', solicitud.IdsEmpleados), DbType.AnsiString, -1),
                 new ParametroSp("IdCartera", solicitud.IdCartera, DbType.Byte),

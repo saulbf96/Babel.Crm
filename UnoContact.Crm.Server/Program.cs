@@ -32,6 +32,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         opciones.ExpireTimeSpan = TimeSpan.FromMinutes(30); // cierre por inactividad; el de cada campaña lo pone CookieSesion
         opciones.SlidingExpiration = true;
         opciones.Events.OnCheckSlidingExpiration = CookieSesion.AlRevisarVigencia;
+        opciones.Events.OnValidatePrincipal = CookieSesion.AlValidarAsync;   // una sola sesión por usuario (10/12)
         // Es una API: responde 401/403 en lugar de redirigir a una página de login.
         opciones.Events.OnRedirectToLogin = c => { c.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
         opciones.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
@@ -75,6 +76,9 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+// La bitácora de peticiones va ANTES del manejador de errores: así registra la respuesta real (un rechazo
+// controlado es 400) y no un 500 con todo el detalle por cada validación.
+app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 if (!app.Environment.IsDevelopment())
 {
@@ -108,7 +112,6 @@ app.Use(async (contexto, siguiente) =>
     await siguiente();
 });
 
-app.UseSerilogRequestLogging();
 app.UseDefaultFiles();
 app.MapStaticAssets().AllowAnonymous();
 

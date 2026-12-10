@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, NgZone, computed, inject, signal } from '@angul
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { ACCESO_SESION_EXPIRADA } from './perfil.guard';
 import { SesionService } from './sesion.service';
 
 /** Si el servidor no dice otra cosa. Los de cada campaña se ponen en Configuración → Sesión. */
@@ -127,7 +128,7 @@ export class InactividadService {
     if (this.cerrando) return;
     this.cerrando = true;
     this.detener();
-    await this.sesion.cerrarSesion(); // aunque el servidor ya la haya vencido, limpia la sesión local
-    await this.router.navigateByUrl('/acceso');
+    await this.sesion.cerrarSesion().catch(() => undefined); // aunque el servidor ya la haya vencido, limpia la sesión local
+    await this.router.navigateByUrl(ACCESO_SESION_EXPIRADA);
   }
 }

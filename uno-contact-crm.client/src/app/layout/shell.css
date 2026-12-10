@@ -203,8 +203,8 @@ a.submenu {
 }
 
 .reloj.critico {
-  background: #c20412;
-  color: #ffffff;
+  background: var(--rojo-suave-claro);
+  color: var(--rojo-suave);
   animation: parpadeo 1s steps(2, start) infinite;
 }
 

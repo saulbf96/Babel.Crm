@@ -1,5 +1,56 @@
 /* You can add global styles to this file, and also import other style files */
 
+/* ---- Rojo de AVISOS y mensajes de error (08/12/2026) ----
+   El rojo de la marca (#c20412) se veía muy intenso. TODO lo rojo usa este estilo suave (el de la
+   ventana de Bajas, aprobado por el usuario): fondo blanco, título gris oscuro, el color solo en el
+   círculo del icono y en el botón "tonal" (fondo muy claro con letra roja). */
+:root {
+  --rojo-suave: #e53935;                       /* icono y texto del botón */
+  --rojo-suave-claro: #ffebee;                 /* círculo del icono */
+  --rojo-suave-boton: rgba(229, 57, 53, 0.12); /* fondo del botón tonal */
+  --aviso-rojo-texto: #d32f2f;                 /* texto de un mensaje de error (legible) */
+  --aviso-rojo-icono: #e53935;
+  --aviso-rojo-fondo: #fff5f5;                 /* recuadros de error: casi blanco */
+  --aviso-rojo-borde: #ffcdd2;
+}
+/* Errores de los campos de captura (mat-error y el contorno del campo con error). */
+html {
+  --mat-sys-error: #d32f2f;
+  --mat-sys-error-container: #fff5f5;
+  --mat-sys-on-error-container: #d32f2f;
+}
+
+/* Círculo con el icono (título de las ventanas de confirmación). Color con --tono / --tono-claro. */
+.avatar-suave {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--tono-claro, var(--rojo-suave-claro));
+  color: var(--tono, var(--rojo-suave));
+}
+/* Botón de confirmar una acción peligrosa: "tonal" rojo (fondo muy claro, letra roja). */
+.btn-tonal-rojo {
+  --mat-button-filled-container-color: var(--rojo-suave-boton);
+  --mat-button-filled-label-text-color: var(--rojo-suave);
+  --mat-button-filled-state-layer-color: var(--rojo-suave);
+  font-weight: 600;
+}
+/* Botón para regresar sin hacer nada: contorno gris. */
+.btn-volver {
+  --mat-button-outlined-label-text-color: #616161;
+  --mat-button-outlined-outline-color: #bdbdbd;
+}
+/* Botón rojo de un renglón (Dar de baja, Cancelar): contorno rosa claro, letra roja suave. */
+.btn-linea-roja {
+  --mat-button-outlined-label-text-color: var(--rojo-suave);
+  --mat-button-outlined-outline-color: var(--aviso-rojo-borde);
+  --mat-button-outlined-state-layer-color: var(--rojo-suave);
+  --mat-button-outlined-ripple-color: var(--rojo-suave-boton);
+}
+
 /* Numeración de renglones (en lugar del ID interno) */
 .col-num {
   width: 48px;
@@ -14,7 +65,16 @@
 .aviso-ventana .mat-mdc-dialog-surface {
   border-radius: 14px;
   overflow: hidden;
-  box-shadow: 0 18px 50px rgba(1, 33, 105, 0.35);
+  box-shadow: 0 12px 36px rgba(1, 33, 105, 0.18);
+}
+/* Fondo detrás del aviso: apenas un velo claro (el oscuro de siempre se veía pesado). */
+.aviso-fondo {
+  background: rgba(1, 33, 105, 0.08);
+}
+
+/* Ventanas de confirmación con estilo suave: esquinas muy redondas. */
+.ventana-suave .mat-mdc-dialog-surface {
+  border-radius: 24px;
 }
 
 /* Nombre y apellidos se ven en mayúsculas al escribir (así se guardan). */

@@ -143,9 +143,26 @@ form {
 }
 
 .error {
-  color: #c20412;
+  color: var(--aviso-rojo-texto);
   font-weight: 500;
   margin: 0 0 12px;
+}
+
+/* Llegó al login porque la sesión terminó (o entró por dirección a algo que no le toca). */
+.aviso-expiro {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff4d6;
+  color: #7a4b00;
+  font-weight: 600;
+}
+
+.aviso-expiro mat-icon {
+  flex: none;
 }
 
 /* Usuario bloqueado: aviso fuerte; contraseña y botón quedan deshabilitados. */
@@ -155,8 +172,8 @@ form {
   gap: 8px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #fdecee;
-  color: #c20412;
+  background: var(--aviso-rojo-fondo);
+  color: var(--aviso-rojo-texto);
   font-weight: 600;
 }
 

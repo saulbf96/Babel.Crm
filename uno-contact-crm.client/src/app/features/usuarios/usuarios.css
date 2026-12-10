@@ -51,8 +51,8 @@ h1 {
 }
 
 .chip.alerta {
-  background: #fce4e6;
-  color: #c20412;
+  background: var(--aviso-rojo-fondo);
+  color: var(--aviso-rojo-texto);
 }
 
 .chip.aviso {

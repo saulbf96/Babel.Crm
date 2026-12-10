@@ -7,11 +7,10 @@ namespace UnoContact.Crm.Infrastructure.Catalogos;
 /// <summary>Catálogos de BABEL_UNIFICADA para los combos de Administración.</summary>
 public sealed class RepositorioCatalogos(IEjecutorProcedimientos ejecutor) : IRepositorioCatalogos
 {
-    private const string Base = "BABEL_UNIFICADA"; 
 
     public Task<IReadOnlyList<CarteraDto>> ConsultarCarterasAsync(int? idUsuario, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            $"{Base}.cart.USP_CONSULTA_CARTERAS",
+            "campanas.USP_CONSULTA_CARTERAS",
             [new ParametroSp("IdUsuario", idUsuario, DbType.Int32)],
             r => new CarteraDto(
                 IdCartera: Convert.ToByte(r["IdCartera"]),
@@ -24,7 +23,7 @@ public sealed class RepositorioCatalogos(IEjecutorProcedimientos ejecutor) : IRe
 
     public Task<IReadOnlyList<PuestoDto>> ConsultarPuestosAsync(CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            $"{Base}.rh.USP_CONSULTA_PUESTOS",
+            "personal.USP_CONSULTA_PUESTOS",
             [],
             r => new PuestoDto(
                 IdPuesto: Convert.ToByte(r["IdPuesto"]),
@@ -35,7 +34,7 @@ public sealed class RepositorioCatalogos(IEjecutorProcedimientos ejecutor) : IRe
 
     public Task<IReadOnlyList<DepartamentoDto>> ConsultarDepartamentosAsync(CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            $"{Base}.rh.USP_CONSULTA_DEPARTAMENTOS",
+            "personal.USP_CONSULTA_DEPARTAMENTOS",
             [],
             r => new DepartamentoDto(
                 IdDepartamento: Convert.ToByte(r["IdDepartamento"]),
@@ -45,7 +44,7 @@ public sealed class RepositorioCatalogos(IEjecutorProcedimientos ejecutor) : IRe
 
     public Task<IReadOnlyList<SexoDto>> ConsultarSexosAsync(CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            $"{Base}.rh.USP_CONSULTA_SEXOS",
+            "personal.USP_CONSULTA_SEXOS",
             [],
             r => new SexoDto(
                 IdSexo: Convert.ToByte(r["IdSexo"]),
@@ -54,7 +53,7 @@ public sealed class RepositorioCatalogos(IEjecutorProcedimientos ejecutor) : IRe
 
     public Task<IReadOnlyList<TurnoDto>> ConsultarTurnosAsync(CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            $"{Base}.rh.USP_CONSULTA_TURNOS",
+            "personal.USP_CONSULTA_TURNOS",
             [],
             r => new TurnoDto(
                 IdTurno: Convert.ToByte(r["IdTurno"]),
