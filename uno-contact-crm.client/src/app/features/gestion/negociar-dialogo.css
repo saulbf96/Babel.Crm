@@ -166,7 +166,7 @@ td.num {
 .error {
   margin: 0;
   font-size: 13px;
-  color: #c20412;
+  color: var(--aviso-rojo-texto);
 }
 
 .botones {

@@ -3,26 +3,26 @@ import {
   avisoError, CAMPANA_PRUEBA, cerrarAvisos, cerrarSesion, elegirEnLista, elegirPrimera, entrarComoAdminEnCampanaPrueba,
   intentarEntrar, ventana as ventanaPorTitulo,
 } from './ayudantes';
-import { limpiarDatosDePrueba } from './limpieza';
+import { guardarEstado, leerEstado, limpiarUnaVez } from './limpieza';
 
 // GUARDA: la vida completa de un empleado de prueba, de principio a fin y en orden. La prueba crea TODO lo que usa:
 //   empleado PLAYWRIGHT AUTOMATICO PRUEBA (perfil Gestor) y el perfil "PRUEBA PLAYWRIGHT".
 // Nunca toca un usuario real. La limpieza los borra al empezar la siguiente corrida.
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'default' });
 
 const NOMBRE = { nombre: 'PLAYWRIGHT', paterno: 'AUTOMATICO', materno: 'PRUEBA' };
 const BUSCAR = 'PLAYWRIGHT AUTOMATICO';
 const PERFIL = 'PRUEBA PLAYWRIGHT';
-let usuario = '';
-let contrasena = '';
+let { usuario, contrasena } = leerEstado('ciclo-usuario', { usuario: '', contrasena: '' });
 const nueva = () => `Pw!${Date.now()}a`; // mayúscula, minúscula, número y carácter especial
 
-test.beforeAll(() => limpiarDatosDePrueba());
+test.beforeAll(() => limpiarUnaVez('ciclo-usuario'));
 
 // ---------------------------------------------------------------- pasos que se repiten
 async function cambiarContrasenaObligatoria(page: Page): Promise<void> {
   await expect(page).toHaveURL(/cambiar-contrasena/);
   contrasena = nueva();
+  guardarEstado('ciclo-usuario', { usuario, contrasena });
   await page.getByLabel('Contraseña nueva', { exact: true }).fill(contrasena);
   await page.getByLabel('Confirmar contraseña', { exact: true }).fill(contrasena);
   await page.getByRole('button', { name: 'Guardar contraseña' }).click();
@@ -43,6 +43,7 @@ async function leerCredenciales(page: Page): Promise<void> {
   await expect(codigos).toHaveCount(2);
   usuario = (await codigos.nth(0).innerText()).trim();
   contrasena = (await codigos.nth(1).innerText()).trim();
+  guardarEstado('ciclo-usuario', { usuario, contrasena });
   await ventana.getByRole('button', { name: 'Entendido' }).click();
 }
 
@@ -325,7 +326,7 @@ test('16. el administrador lo da de baja y ya no puede entrar', async ({ page })
   await page.getByRole('row').filter({ hasText: BUSCAR }).getByRole('button', { name: /Dar de baja/ }).click();
   await elegirPrimera(page, 'Causa de la baja');
   await page.getByLabel('Comentario', { exact: true }).fill('Prueba Playwright: baja automática de prueba');
-  await page.getByRole('button', { name: 'Confirmar baja' }).click();
+  await page.getByRole('button', { name: 'Sí, dar de baja' }).click();
   await expect(page.getByText(/quedó dado de baja/)).toBeVisible();
   await cerrarSesion(page);
 
@@ -341,7 +342,7 @@ test('17. el administrador lo reactiva y al entrar debe cambiar su contraseña',
   await page.getByPlaceholder('Ej. blanco, supervisor, faltas').fill(BUSCAR);
   await page.getByRole('row').filter({ hasText: BUSCAR }).getByRole('button', { name: /Reactivar/ }).click();
   await page.getByLabel('Comentario', { exact: true }).fill('Prueba Playwright: reactivación automática');
-  await page.getByRole('button', { name: 'Confirmar reactivación' }).click();
+  await page.getByRole('button', { name: 'Sí, reactivar' }).click();
   await expect(page.getByText(/reactivado/)).toBeVisible();
   await cerrarSesion(page);
 

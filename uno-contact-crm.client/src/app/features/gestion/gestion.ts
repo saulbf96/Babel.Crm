@@ -185,6 +185,8 @@ export class Gestion {
   protected readonly error = signal('');
 
   protected readonly niveles = computed(() => nivelesDe(this.contacto(), this.camino(), this.tipos()));
+  /** La campaña todavía no arma su árbol (en la base nueva cada campaña hace el suyo). */
+  protected readonly sinArbol = computed(() => this.tipos().length === 0);
   /** Las elegidas, nivel por nivel. */
   protected readonly elegidas = computed(() => this.camino().flatMap((id) => this.tipos().find((t) => t.idTipoGestion === id) ?? []));
   /** Opción final elegida; null = todavía falta un nivel. */
@@ -859,6 +861,10 @@ export class Gestion {
     const errorC = errorRespuestas(this.campos(), this.respuestas());
     if (errorC) return this.error.set(errorC);
     if (this.proxFecha() && !this.proxHora()) return this.error.set('Captura la hora de la siguiente llamada.');
+    // Se revisa ANTES de guardar: si no, la gestión se guardaba y luego la agenda fallaba ("ya pasaron"), el gestor
+    // veía un error, creía que no se guardó y la capturaba otra vez (gestión duplicada).
+    if (this.proxFecha() && new Date(`${this.proxFecha()}T${this.proxHora()}:00`).getTime() <= Date.now())
+      return this.error.set('La siguiente llamada debe ser en una fecha y hora que todavía no pasan.');
 
     // Justo antes de guardar: ¿alguien más la gestionó mientras yo la tenía abierta?
     if (!confirmado && this.idAbierta === cuenta.idCuenta && this.abiertaDesde) {

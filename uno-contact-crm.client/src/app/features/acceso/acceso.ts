@@ -6,7 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { SesionService } from '../../core/sesion/sesion.service';
 
 /** Inicio de sesión con usuario y contraseña de BABEL (equivale a FRM_ACCESO). */
@@ -26,6 +26,9 @@ import { SesionService } from '../../core/sesion/sesion.service';
 export class Acceso {
   private readonly sesion = inject(SesionService);
   private readonly router = inject(Router);
+
+  /** Llegó porque se le venció la sesión o entró por dirección a algo que no le toca (?expiro=1). */
+  protected readonly sesionExpirada = signal(inject(ActivatedRoute).snapshot.queryParamMap.has('expiro'));
 
   protected readonly enviando = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -90,6 +93,7 @@ export class Acceso {
 
     this.enviando.set(true);
     this.error.set(null);
+    this.sesionExpirada.set(false);
     const { usuario, contrasena } = this.formulario.getRawValue();
     try {
       const resultado = await this.sesion.iniciarSesion(usuario.trim(), contrasena);

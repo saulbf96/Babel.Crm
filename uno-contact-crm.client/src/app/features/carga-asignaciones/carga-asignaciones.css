@@ -207,12 +207,12 @@ h1 {
 }
 
 .nota.alerta {
-  background: #fce4e6;
-  color: #8b0a14;
+  background: var(--aviso-rojo-fondo);
+  color: var(--aviso-rojo-texto);
 }
 
 .nota.alerta mat-icon {
-  color: #c20412;
+  color: var(--aviso-rojo-icono);
 }
 
 .btn-excel mat-icon {

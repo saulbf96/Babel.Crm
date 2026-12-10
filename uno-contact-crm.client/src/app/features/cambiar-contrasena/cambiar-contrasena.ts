@@ -9,6 +9,7 @@ import {
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -73,6 +74,14 @@ export class CambiarContrasena {
     },
     { validators: (grupo) => (grupo.get('nueva')!.value === grupo.get('confirmar')!.value ? null : { noCoincide: true }) },
   );
+
+  /**
+   * "No coinciden" es un error del formulario completo, no de la casilla "Confirmar"; sin esto la casilla
+   * no se pintaba en rojo y el mensaje "Las contraseñas no coinciden." nunca se veía.
+   */
+  protected readonly confirmarMatcher: ErrorStateMatcher = {
+    isErrorState: (control) => !!control && control.touched && (control.invalid || this.formulario.hasError('noCoincide')),
+  };
 
   /** Lista de requisitos y si ya se cumplen, para mostrar checklist en vivo. */
   protected readonly requisitos = computed(() => {

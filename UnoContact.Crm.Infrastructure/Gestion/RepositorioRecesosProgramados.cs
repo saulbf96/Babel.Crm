@@ -7,7 +7,7 @@ namespace UnoContact.Crm.Infrastructure.Gestion;
 /// <summary>Recesos programados por campaña (script 53_ope_recesos_programados.sql).</summary>
 public sealed class RepositorioRecesosProgramados(IEjecutorProcedimientos ejecutor) : IRepositorioRecesosProgramados
 {
-    private const string Base = "BABEL_UNIFICADA.ope.";
+    private const string Base = "gestion.";
 
     public async Task<EstadoRecesoProgramado> ConsultarEstadoAsync(byte idCartera, int idEmpleado, CancellationToken cancelacion = default) =>
         EstadoRecesoProgramado.DeFilas(await ejecutor.ConsultarAsync(

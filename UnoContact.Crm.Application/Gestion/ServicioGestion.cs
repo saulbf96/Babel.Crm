@@ -28,28 +28,6 @@ public sealed class ServicioGestion(
         string? texto, CancellationToken cancelacion = default) =>
         repositorio.ConsultarCuentasAsync(Cartera(), Normalizar(texto), cancelacion);
 
-    public Task<ResultadoCuenta> CrearCuentaAsync(
-        SolicitudCuenta solicitud, CancellationToken cancelacion = default)
-    {
-        if (solicitud.IdControlLegacy <= 0)
-            throw new ArgumentException("El ID de control es obligatorio.", nameof(solicitud));
-
-        var normalizada = solicitud with
-        {
-            NumeroCuenta = (solicitud.NumeroCuenta ?? string.Empty).Trim(),
-            NombreCliente = Normalizar(solicitud.NombreCliente),
-            SituacionCuenta = Normalizar(solicitud.SituacionCuenta),
-            RazonMora = Normalizar(solicitud.RazonMora),
-        };
-
-        if (normalizada.NumeroCuenta.Length == 0)
-            throw new ArgumentException("Ingresa el número de cuenta.", nameof(solicitud));
-
-        var idEmpleado = usuario.IdEmpleado > 0 ? usuario.IdEmpleado : (int?)null;
-        return repositorio.CrearCuentaAsync(
-            normalizada, Cartera(), idEmpleado, usuario.Usuario, cancelacion);
-    }
-
     public Task<CuentaDetalle?> ConsultarCuentaAsync(
         long idCuenta, CancellationToken cancelacion = default)
     {

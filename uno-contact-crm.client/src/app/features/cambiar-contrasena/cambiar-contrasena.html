@@ -39,6 +39,7 @@
             <input
               matInput
               formControlName="confirmar"
+              [errorStateMatcher]="confirmarMatcher"
               [type]="verConfirmar() ? 'text' : 'password'"
               autocomplete="new-password"
               maxlength="30"

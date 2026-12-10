@@ -3,6 +3,7 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
+import { ACCESO_SESION_EXPIRADA } from '../sesion/perfil.guard';
 import { SesionService } from '../sesion/sesion.service';
 import { EN_SEGUNDO_PLANO } from './segundo-plano';
 
@@ -16,7 +17,7 @@ const MENSAJES: Record<number, string> = {
 
 /**
  * - Agrega el encabezado anti-CSRF que exige la API en las peticiones que modifican datos.
- * - Si la sesión vence (401), regresa al login.
+ * - Si la sesión vence (401), regresa al login con el aviso "Tu sesión expiró".
  * - Muestra un aviso entendible; el detalle técnico se queda en la bitácora del servidor.
  */
 export const erroresInterceptor: HttpInterceptorFn = (req, next) => {
@@ -31,8 +32,10 @@ export const erroresInterceptor: HttpInterceptorFn = (req, next) => {
       if (error instanceof HttpErrorResponse) {
         const esAcceso = req.url.startsWith('/api/acceso') || req.url === '/api/sesion';
         if (error.status === 401 && !esAcceso) {
+          // Con sesión abierta = se le venció: login con aviso. Sin sesión (ya salió) = petición atrasada: nada.
+          const teniaSesion = sesion.autenticado();
           sesion.limpiar();
-          void router.navigateByUrl('/acceso');
+          if (teniaSesion && !router.url.startsWith('/acceso')) void router.navigateByUrl(ACCESO_SESION_EXPIRADA);
         } else if (!esAcceso && error.status !== 400 && !req.context.get(EN_SEGUNDO_PLANO)) {
           // 400 = regla de negocio con mensaje propio (title): cada pantalla lo muestra en su ventana;
           // aquí solo los errores generales, para no encimar dos ventanas.

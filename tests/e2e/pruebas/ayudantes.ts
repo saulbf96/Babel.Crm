@@ -166,8 +166,11 @@ export async function cerrarSesion(page: Page): Promise<void> {
   // Tras cerrar una ventana (p. ej. Editar empleado) con un aviso encima, la pantalla puede quedar marcada como
   // "oculta" para lectores de pantalla y el botón no se encuentra por su nombre: se recarga la página.
   if (!(await boton.waitFor({ timeout: 3000 }).then(() => true, () => false))) await page.reload();
+  // Al cerrar, la sesión guardada de este usuario deja de servir (sesión única): se borra para no reutilizarla.
+  const yo = await page.request.get('/api/sesion').then((r) => (r.ok() ? r.json() : null), () => null) as { usuario?: string } | null;
   await boton.click();
   await expect(page).toHaveURL(/\/acceso/);
+  if (yo?.usuario) fs.rmSync(path.join(__dirname, '..', '.auth', `${yo.usuario.toUpperCase()}.json`), { force: true });
 }
 
 /** Escribe usuario y contraseña y da Entrar, SIN esperar a dónde llega. */
@@ -184,6 +187,11 @@ export async function intentarEntrar(page: Page, usuario: string, contrasena: st
       page.waitForURL((url) => !url.pathname.startsWith('/acceso'), { timeout: 15000 }).then(() => 'entro'),
       page.getByRole('alert').first().waitFor({ timeout: 15000 }).then(() => 'aviso'),
     ]).catch(() => 'nada');
+    if (resultado === 'entro') {
+      // Una sola sesión por usuario: la sesión guardada de este usuario (si había) ya no sirve.
+      fs.rmSync(path.join(__dirname, '..', '.auth', `${usuario.toUpperCase()}.json`), { force: true });
+      return;
+    }
     if (resultado !== 'aviso' || !(await limite.isVisible())) return;
     await page.waitForTimeout(61_000);
   }
@@ -191,8 +199,26 @@ export async function intentarEntrar(page: Page, usuario: string, contrasena: st
 
 /** Elige una opción de una lista de Angular Material (mat-select) por su etiqueta. */
 export async function elegirEnLista(page: Page, etiqueta: string, opcion: string | RegExp): Promise<void> {
-  await page.getByLabel(etiqueta, { exact: true }).click();
-  await page.getByRole('option', { name: opcion }).first().click();
+  const lista = page.getByLabel(etiqueta, { exact: true });
+  const elegida = page.getByRole('option', { name: opcion }).first();
+  await expect(lista).toBeVisible();
+  try {
+    await lista.click({ timeout: 4000 });
+  } catch {
+    // A veces la etiqueta de la lista queda encima y "se queda" con el clic: se abre por su disparador.
+    await lista.locator('.mat-mdc-select-trigger').dispatchEvent('click');
+  }
+  if (!(await elegida.isVisible({ timeout: 3000 }).catch(() => false))) {
+    // Último recurso: con el teclado (la lista enfocada + Alt+Flecha abajo la abre).
+    await lista.focus();
+    await page.keyboard.press('Alt+ArrowDown');
+  }
+  // 10/12/2026: si aún no se ve (la lista se abrió y cerró, o tardó en llenarse), se cierra y se vuelve a abrir.
+  for (let intento = 0; intento < 2 && !(await elegida.isVisible({ timeout: 3000 }).catch(() => false)); intento++) {
+    await page.keyboard.press('Escape');
+    await lista.click({ timeout: 4000 }).catch(() => lista.locator('.mat-mdc-select-trigger').dispatchEvent('click'));
+  }
+  await elegida.click();
 }
 
 /** Elige la primera opción habilitada de una lista de Angular Material. */
@@ -205,7 +231,8 @@ export async function elegirPrimera(page: Page, etiqueta: string): Promise<void>
 export const avisoError = (page: Page) => page.getByText('No se pudo completar');
 
 /** Campaña de la cuenta de prueba (el Administrador debe tenerla activa). */
-export const CAMPANA_PRUEBA = 'BANCO_AZTECA_LEGAL';
+// Base vieja: BANCO_AZTECA_LEGAL. Base nueva (UNO_CRM_ENSAYO): $env:E2E_CAMPANA = 'PRUEBAS E2E'.
+export const CAMPANA_PRUEBA = process.env.E2E_CAMPANA ?? 'BANCO_AZTECA_LEGAL';
 
 /**
  * El administrador puede entrar con otra campaña activa (p. ej. BANCO_AZTECA): lo cambia a la de la cuenta de prueba.
@@ -229,4 +256,94 @@ export async function asegurarCampanaPrueba(page: Page, campana = CAMPANA_PRUEBA
 export async function entrarComoAdminEnCampanaPrueba(page: Page): Promise<void> {
   await entrarComo(page, admin());
   await asegurarCampanaPrueba(page);
+}
+
+// ================================================================ Ayudas de las pruebas completas (09/12/2026)
+
+/** Contraseña nueva que cumple las reglas (mayúscula, minúscula, número y carácter especial). */
+export const contrasenaNueva = () => `Pw!${Date.now()}a`;
+
+/** En la pantalla obligatoria de cambio de contraseña escribe una nueva y la guarda. Regresa la nueva. */
+export async function cambiarContrasenaObligatoria(page: Page): Promise<string> {
+  await expect(page).toHaveURL(/cambiar-contrasena/);
+  const nueva = contrasenaNueva();
+  await page.getByLabel('Contraseña nueva', { exact: true }).fill(nueva);
+  await page.getByLabel('Confirmar contraseña', { exact: true }).fill(nueva);
+  await page.getByRole('button', { name: 'Guardar contraseña' }).click();
+  await expect(page).not.toHaveURL(/cambiar-contrasena|acceso/);
+  return nueva;
+}
+
+export interface EmpleadoPrueba { usuario: string; contrasena: string; nombre: string }
+
+/**
+ * El administrador da de alta un empleado de prueba "PLAYWRIGHT <paterno> PRUEBA" en la campaña de prueba
+ * con el perfil dado, y regresa su usuario y contraseña YA CAMBIADA (entra una vez para cambiarla).
+ * La limpieza borra a los empleados PLAYWRIGHT … PRUEBA.
+ */
+export async function crearEmpleadoPrueba(page: Page, paterno: string, perfil = 'Gestor'): Promise<EmpleadoPrueba> {
+  await entrarComoAdminEnCampanaPrueba(page);
+  await page.goto('/administracion/alta-empleados');
+  await page.getByLabel('Campañas', { exact: true }).click();
+  await page.getByRole('option', { name: CAMPANA_PRUEBA, exact: true }).click();
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Nombre', { exact: true }).fill('PLAYWRIGHT');
+  await page.getByLabel('Apellido paterno', { exact: true }).fill(paterno);
+  await page.getByLabel('Apellido materno', { exact: true }).fill('PRUEBA');
+  await elegirPrimera(page, 'Puesto');
+  await elegirEnLista(page, 'Perfil de acceso', perfil);
+  await elegirPrimera(page, 'Sexo');
+  await page.getByRole('checkbox', { name: 'Sin restricción de horario' }).check();
+  await page.getByRole('button', { name: 'Dar de alta' }).click();
+  const homonimo = page.getByRole('button', { name: /Es otra persona con el mismo nombre/ });
+  if (await homonimo.isVisible({ timeout: 3000 }).catch(() => false)) await homonimo.click();
+
+  const dlg = ventana(page, 'Empleado dado de alta');
+  const codigos = dlg.locator('code');
+  await expect(codigos).toHaveCount(2);
+  const usuario = (await codigos.nth(0).innerText()).trim();
+  const temporal = (await codigos.nth(1).innerText()).trim();
+  await dlg.getByRole('button', { name: 'Entendido' }).click();
+
+  // Primera entrada en otra ventana (no se pierde la sesión del administrador)
+  const otra = await page.context().browser()!.newContext({ ignoreHTTPSErrors: true });
+  const p2 = await otra.newPage();
+  await intentarEntrar(p2, usuario, temporal);
+  const contrasena = await cambiarContrasenaObligatoria(p2);
+  await otra.close();
+  return { usuario, contrasena, nombre: `PLAYWRIGHT ${paterno} PRUEBA` };
+}
+
+/** Entra con un empleado de prueba en una ventana NUEVA (sesión propia) y la regresa. */
+export async function ventanaDe(page: Page, e: { usuario: string; contrasena: string }): Promise<Page> {
+  const ctx = await page.context().browser()!.newContext({ ignoreHTTPSErrors: true });
+  const p = await ctx.newPage();
+  await intentarEntrar(p, e.usuario, e.contrasena);
+  await expect(p).not.toHaveURL(/acceso|cambiar-contrasena/);
+  await cerrarAvisos(p, 1500);
+  await cerrarFlotantes(p);
+  return p;
+}
+
+/** Encabezado que pone Angular en cada llamada a /api (sin él, el servidor rechaza lo que modifica: protección CSRF). */
+export const CABECERA_CRM = { 'X-UnoContact-Crm': '1' };
+
+/** Llama la API con la sesión de la página (sus cookies) y regresa el código HTTP. */
+export async function codigoApi(page: Page, metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, datos?: unknown): Promise<number> {
+  const r = await page.request.fetch(url, { method: metodo, data: datos, headers: CABECERA_CRM, failOnStatusCode: false });
+  return r.status();
+}
+
+/** Llama la API con la sesión de la página y regresa el JSON. */
+export async function jsonApi<T>(page: Page, metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, datos?: unknown): Promise<T> {
+  const r = await page.request.fetch(url, { method: metodo, data: datos, headers: CABECERA_CRM });
+  expect(r.ok(), `${metodo} ${url} respondió ${r.status()}: ${await r.text()}`).toBeTruthy();
+  return (await r.json()) as T;
+}
+
+/** Espera la descarga que dispara `accion` y regresa su tamaño en bytes. */
+export async function descargar(page: Page, accion: () => Promise<void>): Promise<{ nombre: string; bytes: number }> {
+  const [d] = await Promise.all([page.waitForEvent('download'), accion()]);
+  const ruta = await d.path();
+  return { nombre: d.suggestedFilename(), bytes: ruta ? fs.statSync(ruta).size : 0 };
 }

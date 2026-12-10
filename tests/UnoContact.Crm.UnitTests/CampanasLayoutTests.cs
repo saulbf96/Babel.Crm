@@ -22,6 +22,7 @@ public sealed class CampanasLayoutTests
             Campo("GENERO_CLIENTE", TiposDato.Texto, DestinosCampo.Ignorar),
         ]);
 
+
         Assert.Empty(ReglasLayout.Validar(campos));
         Assert.Equal("CLIENTE_UNICO", campos[0].Columna);
         Assert.Equal("CLIENTE_UNICO", campos[0].Etiqueta); // sin etiqueta = nombre de la columna

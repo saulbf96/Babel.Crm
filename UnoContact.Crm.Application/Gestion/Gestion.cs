@@ -167,16 +167,6 @@ public sealed record DemograficoResumen(
     string? Email,
     DateTime FechaRegistro);
 
-public sealed record SolicitudCuenta(
-    [Range(1, int.MaxValue)] int IdControlLegacy,
-    [Required][StringLength(50)] string NumeroCuenta,
-    [StringLength(200)] string? NombreCliente,
-    [StringLength(50)] string? SituacionCuenta,
-    [StringLength(100)] string? RazonMora,
-    [Range(0, double.MaxValue)] decimal? Saldo);
-
-public sealed record ResultadoCuenta(long IdCuenta, string Mensaje);
-
 public sealed record SolicitudTelefono(
     [Required][StringLength(30)] string Numero,
     [StringLength(20)] string? Tipo,
@@ -233,10 +223,6 @@ public interface IRepositorioGestion
     Task<IReadOnlyList<CuentaResumen>> ConsultarCuentasAsync(
         byte idCartera, string? texto, CancellationToken cancelacion = default);
 
-    Task<ResultadoCuenta> CrearCuentaAsync(
-        SolicitudCuenta solicitud, byte idCartera, int? idEmpleado, string usuario,
-        CancellationToken cancelacion = default);
-
     Task<CuentaDetalle?> ConsultarCuentaAsync(
         byte idCartera, long idCuenta, CancellationToken cancelacion = default);
 
@@ -292,9 +278,6 @@ public interface IServicioGestion
 
     Task<IReadOnlyList<CuentaResumen>> ConsultarCuentasAsync(
         string? texto, CancellationToken cancelacion = default);
-
-    Task<ResultadoCuenta> CrearCuentaAsync(
-        SolicitudCuenta solicitud, CancellationToken cancelacion = default);
 
     Task<CuentaDetalle?> ConsultarCuentaAsync(
         long idCuenta, CancellationToken cancelacion = default);

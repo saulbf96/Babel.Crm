@@ -8,12 +8,11 @@ namespace UnoContact.Crm.Infrastructure.Campanas;
 /// <summary>Campañas y layouts en BABEL_UNIFICADA (script 28_cart_campanas_layouts.sql).</summary>
 public sealed class RepositorioCampanas(IEjecutorProcedimientos ejecutor) : IRepositorioCampanas
 {
-    private const string Base = "BABEL_UNIFICADA";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public Task<IReadOnlyList<CampanaAdmin>> ConsultarAsync(CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            $"{Base}.cart.USP_CONSULTA_CAMPANAS_ADMIN",
+            "campanas.USP_CONSULTA_CAMPANAS_ADMIN",
             [],
             r => new CampanaAdmin(
                 IdCartera: Convert.ToByte(r["IdCartera"]),
@@ -26,16 +25,16 @@ public sealed class RepositorioCampanas(IEjecutorProcedimientos ejecutor) : IRep
                 Campos: Convert.ToInt32(r["Campos"]),
                 Cuentas: Convert.ToInt32(r["Cuentas"]),
                 Empleados: Convert.ToInt32(r["Empleados"]),
-                ResultadosPropios: Convert.ToBoolean(r["ResultadosPropios"]),
+                ResultadosPropios: Convert.ToBoolean(r["TieneResultadosPropios"]),
                 ResultadosEnLista: Convert.ToInt32(r["ResultadosEnLista"]),
-                PromesaDiasMaximo: Convert.ToInt32(r["PromesaDiasMaximo"])),
+                PromesaDiasMaximo: Convert.ToInt32(r["MaxDiasPromesa"])),
             cancelacion);
 
     public async Task<ResultadoCampana> GuardarAsync(
         byte? idCartera, SolicitudCampana solicitud, CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
-            $"{Base}.cart.USP_GUARDA_CAMPANA",
+            "campanas.USP_GUARDA_CAMPANA",
             [
                 new ParametroSp("IdCartera", idCartera, DbType.Byte),
                 new ParametroSp("Nombre", solicitud.Nombre, DbType.AnsiString, 75),
@@ -49,7 +48,7 @@ public sealed class RepositorioCampanas(IEjecutorProcedimientos ejecutor) : IRep
     public async Task<LayoutCampana?> ConsultarLayoutAsync(byte idCartera, int? version, CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
-            $"{Base}.cart.USP_CONSULTA_LAYOUT",
+            "campanas.USP_CONSULTA_LAYOUT",
             [
                 new ParametroSp("IdCartera", idCartera, DbType.Byte),
                 new ParametroSp("Version", version, DbType.Int32),
@@ -57,7 +56,7 @@ public sealed class RepositorioCampanas(IEjecutorProcedimientos ejecutor) : IRep
             r => new
             {
                 Version = Convert.ToInt32(r["Version"]),
-                Vigente = Convert.ToBoolean(r["Vigente"]),
+                Vigente = Convert.ToBoolean(r["EsVigente"]),
                 Origen = Convert.ToString(r["Origen"]) ?? string.Empty,
                 NombreArchivo = r["NombreArchivo"] is DBNull ? null : Convert.ToString(r["NombreArchivo"]),
                 Usuario = r["Usuario"] is DBNull ? null : Convert.ToString(r["Usuario"]),
@@ -68,8 +67,8 @@ public sealed class RepositorioCampanas(IEjecutorProcedimientos ejecutor) : IRep
                     Etiqueta: Convert.ToString(r["Etiqueta"]) ?? string.Empty,
                     TipoDato: Convert.ToString(r["TipoDato"]) ?? string.Empty,
                     Destino: Convert.ToString(r["Destino"]) ?? string.Empty,
-                    Obligatorio: Convert.ToBoolean(r["Obligatorio"]),
-                    VisibleGestor: Convert.ToBoolean(r["VisibleGestor"])),
+                    Obligatorio: Convert.ToBoolean(r["EsObligatorio"]),
+                    VisibleGestor: Convert.ToBoolean(r["EsVisibleGestor"])),
             },
             cancelacion);
 
@@ -81,11 +80,11 @@ public sealed class RepositorioCampanas(IEjecutorProcedimientos ejecutor) : IRep
 
     public Task<IReadOnlyList<VersionLayout>> ConsultarVersionesAsync(byte idCartera, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            $"{Base}.cart.USP_CONSULTA_LAYOUT_VERSIONES",
+            "campanas.USP_CONSULTA_LAYOUT_VERSIONES",
             [new ParametroSp("IdCartera", idCartera, DbType.Byte)],
             r => new VersionLayout(
                 Version: Convert.ToInt32(r["Version"]),
-                Vigente: Convert.ToBoolean(r["Vigente"]),
+                Vigente: Convert.ToBoolean(r["EsVigente"]),
                 Origen: Convert.ToString(r["Origen"]) ?? string.Empty,
                 NombreArchivo: r["NombreArchivo"] is DBNull ? null : Convert.ToString(r["NombreArchivo"]),
                 Usuario: r["Usuario"] is DBNull ? null : Convert.ToString(r["Usuario"]),
@@ -97,7 +96,7 @@ public sealed class RepositorioCampanas(IEjecutorProcedimientos ejecutor) : IRep
         byte idCartera, SolicitudLayout solicitud, int idUsuario, string usuario, CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
-            $"{Base}.cart.USP_GUARDA_LAYOUT",
+            "campanas.USP_GUARDA_LAYOUT",
             [
                 new ParametroSp("IdCartera", idCartera, DbType.Byte),
                 new ParametroSp("CamposJson", JsonSerializer.Serialize(solicitud.Campos, Json), DbType.String, -1),

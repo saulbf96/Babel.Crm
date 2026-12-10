@@ -7,7 +7,7 @@ namespace UnoContact.Crm.Infrastructure.Configuracion;
 /// <summary>Catálogos generales de la pantalla Configuración.</summary>
 public sealed class RepositorioConfiguracion(IEjecutorProcedimientos ejecutor) : IRepositorioConfiguracion
 {
-    private const string Base = "BABEL_UNIFICADA.ope.";
+    private const string Base = "gestion.";
 
     public Task<IReadOnlyList<TipoRecesoAdmin>> ConsultarTiposRecesoAsync(byte? idCartera, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
@@ -16,7 +16,7 @@ public sealed class RepositorioConfiguracion(IEjecutorProcedimientos ejecutor) :
             r => new TipoRecesoAdmin(
                 Convert.ToByte(r["IdTipoReceso"]),
                 Convert.ToString(r["Nombre"]) ?? string.Empty,
-                Convert.ToInt32(r["MinutosMaximo"]),
+                Convert.ToInt32(r["MaxMinutos"]),
                 Convert.ToBoolean(r["Activo"]),
                 Convert.ToInt32(r["Usos"])),
             cancelacion);
@@ -65,7 +65,7 @@ public sealed class RepositorioConfiguracion(IEjecutorProcedimientos ejecutor) :
 
     public Task<IReadOnlyList<CalificacionTelefonoConfig>> ConsultarCalificacionesAsync(CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            "BABEL_UNIFICADA.cart.USP_CONSULTA_CALIFICACIONES_TELEFONO",
+            "campanas.USP_CONSULTA_CALIFICACIONES_TELEFONO",
             [],
             r => new CalificacionTelefonoConfig(
                 Convert.ToByte(r["IdCalificacion"]),
@@ -76,7 +76,7 @@ public sealed class RepositorioConfiguracion(IEjecutorProcedimientos ejecutor) :
     // ---------------- Puestos ----------------
     public Task<IReadOnlyList<PuestoAdmin>> ConsultarPuestosAsync(CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            "BABEL_UNIFICADA.rh.USP_CONSULTA_PUESTOS_ADMIN",
+            "personal.USP_CONSULTA_PUESTOS_ADMIN",
             [],
             r => new PuestoAdmin(
                 Convert.ToByte(r["IdPuesto"]),
@@ -87,7 +87,7 @@ public sealed class RepositorioConfiguracion(IEjecutorProcedimientos ejecutor) :
 
     public Task GuardarPuestoAsync(byte? idPuesto, string nombre, bool activo, string usuario, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            "BABEL_UNIFICADA.rh.USP_GUARDA_PUESTO",
+            "personal.USP_GUARDA_PUESTO",
             [
                 new ParametroSp("IdPuesto", idPuesto, DbType.Byte),
                 new ParametroSp("Nombre", nombre, DbType.AnsiString, 100),
@@ -99,7 +99,7 @@ public sealed class RepositorioConfiguracion(IEjecutorProcedimientos ejecutor) :
 
     public Task EliminarPuestoAsync(byte idPuesto, string usuario, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            "BABEL_UNIFICADA.rh.USP_ELIMINA_PUESTO",
+            "personal.USP_ELIMINA_PUESTO",
             [new ParametroSp("IdPuesto", idPuesto, DbType.Byte), new ParametroSp("Usuario", usuario, DbType.AnsiString, 50)],
             r => Convert.ToInt64(r.GetValue(0)),
             cancelacion);
@@ -112,7 +112,7 @@ public sealed class RepositorioConfiguracion(IEjecutorProcedimientos ejecutor) :
             [
                 new ParametroSp("IdTipoReceso", idTipoReceso, DbType.Byte),
                 new ParametroSp("Nombre", nombre, DbType.AnsiString, 50),
-                new ParametroSp("MinutosMaximo", (short)minutosMaximo, DbType.Int16),
+                new ParametroSp("MaxMinutos", (short)minutosMaximo, DbType.Int16),
                 new ParametroSp("Activo", activo, DbType.Boolean),
                 new ParametroSp("IdCartera", idCartera, DbType.Byte),
             ],

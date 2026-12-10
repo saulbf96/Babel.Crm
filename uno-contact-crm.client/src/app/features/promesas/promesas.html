@@ -54,8 +54,8 @@
     @if (seleccionada(); as p) {
       <div class="panel">
         <div class="panel-titulo">
-          <mat-icon>event_busy</mat-icon>
-          <h2>Cancelar {{ p.idNegociacion ? 'negociación' : 'promesa' }} de {{ p.nombreCliente || p.numeroCuenta }}</h2>
+          <span class="avatar-suave"><mat-icon>event_busy</mat-icon></span>
+          <h2>¿Cancelar {{ p.idNegociacion ? 'negociación' : 'promesa' }} de {{ p.nombreCliente || p.numeroCuenta }}?</h2>
           <app-cerrar-ventana />
         </div>
         <p class="panel-detalle">
@@ -104,8 +104,8 @@
           }
 
           <div class="panel-acciones">
-            <button mat-button type="button" (click)="cerrar()" [disabled]="guardando()">No cancelar</button>
-            <button mat-flat-button type="submit" class="btn-baja" [disabled]="guardando()">
+            <button mat-stroked-button type="button" class="btn-volver" (click)="cerrar()" [disabled]="guardando()">No cancelar</button>
+            <button mat-flat-button type="submit" class="btn-tonal-rojo" [disabled]="guardando()">
               {{ guardando() ? 'Cancelando…' : 'Confirmar cancelación' }}
             </button>
           </div>
@@ -183,6 +183,12 @@
               <div class="secundario">{{ p.fechaCancelacion | date: 'dd/MM/yyyy HH:mm' }} · {{ p.usuarioCancelacion }}</div>
               <div class="secundario comentario-baja">“{{ p.motivoCancelacion }}”</div>
             }
+            @case ('CUMPLIDA') {
+              <span class="chip ok">Cumplida</span>
+            }
+            @case ('ROTA') {
+              <span class="chip vencida">Rota</span>
+            }
             @default {
               <span class="chip">{{ p.estatus }}</span>
             }
@@ -193,8 +199,8 @@
       <ng-container matColumnDef="acciones">
         <th mat-header-cell *matHeaderCellDef>Acciones</th>
         <td mat-cell *matCellDef="let p">
-          @if (p.estatus !== 'CANCELADA') {
-            <button mat-stroked-button type="button" class="btn-baja-linea" (click)="abrir(p)">
+          @if (p.estatus === 'ACTIVA' || p.estatus === 'VENCIDA') {
+            <button mat-stroked-button type="button" class="btn-linea-roja" (click)="abrir(p)">
               <mat-icon>event_busy</mat-icon> Cancelar
             </button>
           }

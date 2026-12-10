@@ -65,6 +65,13 @@ public sealed class ServicioPerfiles(IRepositorioPerfiles repositorio, Abstracci
         var perfil = perfiles.FirstOrDefault(p => p.IdPerfil == idPerfil)
             ?? throw new ArgumentException("El perfil no existe.", nameof(idPerfil));
 
+        // Mismas reglas que al dar permisos a un empleado (lo encontraron las pruebas automáticas el 09/12/2026:
+        // sin esto, cualquiera con Configuración cambiaba los permisos de los perfiles, incluso los del suyo).
+        if (!ReglasPermisos.PuedeAdministrar(usuario.Permisos, usuario.EsRoot))
+            throw new ArgumentException("No tienes permiso para dar ni quitar permisos.");
+        if (!usuario.EsRoot && usuario.Perfiles.Any(n => string.Equals(n?.Trim(), perfil.Nombre.Trim(), StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException("No puedes cambiar tus propios permisos (es tu perfil); pídelo a otro administrador.");
+
         var nuevos = (solicitud.Permisos ?? []).Where(ReglasPermisos.Todas.Contains).ToHashSet(StringComparer.Ordinal);
         nuevos.Add(ReglasPermisos.Inicio);
         var antes = perfil.Permisos.ToHashSet(StringComparer.Ordinal);

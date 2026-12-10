@@ -14,7 +14,6 @@ public sealed class RepositorioUsuariosCrm(
     IEjecutorProcedimientos procedimientos,
     IHashContrasenas hash) : IRepositorioUsuarios
 {
-    private const string BaseDatos = "BABEL_UNIFICADA";
 
     private sealed record RenglonUsuario(
         int IdUsuario, string Usuario, string Hash, int IdEmpleado, short IdCartera, string Cartera,
@@ -26,7 +25,7 @@ public sealed class RepositorioUsuariosCrm(
     public async Task<UsuarioCrm?> ValidarAsync(string usuario, string contrasena, CancellationToken cancelacion)
     {
         var renglones = await procedimientos.ConsultarAsync(
-            $"{BaseDatos}.seg.USP_CONSULTA_USUARIO",
+            "seguridad.USP_CONSULTA_USUARIO",
             [new ParametroSp("@Usuario", usuario, DbType.AnsiString, 50)],
             r => new RenglonUsuario(
                 Convert.ToInt32(r["IdUsuario"]),
@@ -39,7 +38,7 @@ public sealed class RepositorioUsuariosCrm(
                 Convert.ToInt16(r["IdDepartamento"]),
                 Convert.ToBoolean(r["Activo"]),
                 Convert.ToBoolean(r["Bloqueado"]),
-                Convert.ToBoolean(r["AplicaHorario"]),
+                Convert.ToBoolean(r["TieneHorario"]),
                 Hora(r["HoraEntrada"]),
                 Hora(r["HoraSalida"]),
                 Convert.ToBoolean(r["EsRoot"])),
@@ -70,7 +69,7 @@ public sealed class RepositorioUsuariosCrm(
     public async Task<MotivoCambioContrasena> EstadoContrasenaAsync(int idUsuario, int diasVigencia, CancellationToken cancelacion)
     {
         var renglones = await procedimientos.ConsultarAsync(
-            $"{BaseDatos}.seg.USP_ESTADO_CONTRASENA",
+            "seguridad.USP_ESTADO_CONTRASENA",
             [
                 new ParametroSp("@IdUsuario", idUsuario, DbType.Int32),
                 new ParametroSp("@DiasVigencia", diasVigencia, DbType.Int32),
@@ -89,7 +88,7 @@ public sealed class RepositorioUsuariosCrm(
     public async Task<ReusoContrasena> RevisarReusoAsync(int idUsuario, string contrasena, int recordadas, CancellationToken cancelacion)
     {
         var hashes = await procedimientos.ConsultarAsync(
-            $"{BaseDatos}.seg.USP_CONSULTA_HASHES_RECIENTES",
+            "seguridad.USP_CONSULTA_HASHES_RECIENTES",
             [
                 new ParametroSp("@IdUsuario", idUsuario, DbType.Int32),
                 new ParametroSp("@Recordadas", recordadas, DbType.Int32),
@@ -110,7 +109,7 @@ public sealed class RepositorioUsuariosCrm(
     public async Task<bool> EstaBloqueadoAsync(string usuario, CancellationToken cancelacion)
     {
         var renglones = await procedimientos.ConsultarAsync(
-            $"{BaseDatos}.seg.USP_CONSULTA_USUARIO",
+            "seguridad.USP_CONSULTA_USUARIO",
             [new ParametroSp("@Usuario", usuario, DbType.AnsiString, 50)],
             r => Convert.ToBoolean(r["Bloqueado"]),
             cancelacion);
@@ -119,7 +118,7 @@ public sealed class RepositorioUsuariosCrm(
 
     public Task BloquearAsync(string usuario, string ip, string equipo, byte intentos, CancellationToken cancelacion) =>
         procedimientos.EjecutarAsync(
-            $"{BaseDatos}.seg.USP_BLOQUEAR_USUARIO",
+            "seguridad.USP_BLOQUEAR_USUARIO",
             [
                 new ParametroSp("@Usuario", usuario, DbType.AnsiString, 50),
                 new ParametroSp("@Ip", ip, DbType.AnsiString, 45),
@@ -130,7 +129,7 @@ public sealed class RepositorioUsuariosCrm(
 
     public Task CambiarContrasenaAsync(int idUsuario, string contrasenaNueva, CancellationToken cancelacion) =>
         procedimientos.EjecutarAsync(
-            $"{BaseDatos}.seg.USP_CAMBIAR_CONTRASENA",
+            "seguridad.USP_CAMBIAR_CONTRASENA",
             [
                 new ParametroSp("@IdUsuario", idUsuario, DbType.Int32),
                 new ParametroSp("@HashContrasena", hash.Hashear(contrasenaNueva), DbType.AnsiString, 200),

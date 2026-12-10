@@ -377,11 +377,6 @@ public sealed class ServicioGestionTests
             return Task.FromResult<IReadOnlyList<CuentaResumen>>([]);
         }
 
-        public Task<ResultadoCuenta> CrearCuentaAsync(
-            SolicitudCuenta solicitud, byte idCartera, int? idEmpleado, string usuario,
-            CancellationToken cancelacion = default) =>
-            Task.FromResult(new ResultadoCuenta(1, "Cuenta capturada."));
-
         public Task<CuentaDetalle?> ConsultarCuentaAsync(
             byte idCartera, long idCuenta, CancellationToken cancelacion = default) =>
             Task.FromResult<CuentaDetalle?>(null);
