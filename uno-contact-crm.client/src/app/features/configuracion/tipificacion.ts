@@ -126,7 +126,7 @@ export class Tipificacion implements OnInit {
   protected async crearPropia(): Promise<void> {
     this.confirmar.set(null);
     if (await this.enviar(this.http.post<ConfiguracionArbol>(`${this.url}/propia`, null)))
-      this.avisos.exito(`${this.nombre()} ya tiene su propia lista (copia de la general).`);
+      this.avisos.exito(`${this.nombre()} ya tiene su propia lista (vacía): agrega sus opciones y guarda.`);
   }
 
   protected async volverAGeneral(): Promise<void> {

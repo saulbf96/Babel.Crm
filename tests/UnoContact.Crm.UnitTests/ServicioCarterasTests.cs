@@ -72,6 +72,39 @@ public sealed class ServicioCarterasTests
         Assert.Equal((byte)3, repo.Recibida!.IdCartera);
     }
 
+    // 12/12/2026 "Moverlo a <mi campaña>" en Alta de empleados (antes fallaba siempre: buscaba al empleado en MI campaña)
+    [Fact]
+    public async Task Traer_lo_mueve_a_mi_campana_si_tengo_acceso_a_la_suya()
+    {
+        var repo = new RepositorioFalso();
+        var servicio = new ServicioCarteras(repo, null!, new UsuarioFalso { CarteraActual = 10 });
+
+        await servicio.TraerAsync(7);
+
+        Assert.Equal((byte)10, repo.Recibida!.IdCartera);     // destino: la campaña de la sesión
+        Assert.Equal([7], repo.Recibida.IdsEmpleados);
+        Assert.Null(repo.CarteraOrigen);                       // origen: cualquiera de MIS campañas…
+        Assert.True(repo.DeMisCampanas);                       // …lo revisa la base
+        Assert.Equal("ADMINPRUEBA", repo.Usuario);
+    }
+
+    [Fact]
+    public async Task Root_trae_de_cualquier_campana()
+    {
+        var repo = new RepositorioFalso();
+        await new ServicioCarteras(repo, null!, new UsuarioFalso { Root = true, CarteraActual = 13 }).TraerAsync(7);
+        Assert.Equal((byte)13, repo.Recibida!.IdCartera);
+        Assert.False(repo.DeMisCampanas);
+    }
+
+    [Fact]
+    public async Task Traer_sin_empleado_no_llega_a_la_base()
+    {
+        var repo = new RepositorioFalso();
+        await Assert.ThrowsAsync<ArgumentException>(() => new ServicioCarteras(repo, null!, new UsuarioFalso()).TraerAsync(0));
+        Assert.Null(repo.Recibida);
+    }
+
     [Fact]
     public async Task Con_permiso_cambia_cartera_ve_y_entra_a_cualquier_campana()
     {
@@ -103,6 +136,7 @@ public sealed class ServicioCarterasTests
         public string? Usuario { get; private set; }
         public byte? CarteraConsulta { get; private set; }
         public byte? CarteraOrigen { get; private set; }
+        public bool DeMisCampanas { get; private set; }
 
         public bool ValidoPropia { get; private set; }
 
@@ -122,11 +156,12 @@ public sealed class ServicioCarterasTests
             Task.FromResult<IReadOnlyList<CarteraDto>>(
                 new byte[] { 1, 10, 13 }.Select(id => new CarteraDto(id, "C" + id, 1, "CLIENTE", null, null)).ToList());
 
-        public Task<ResultadoAsignacion> AsignarAsync(SolicitudAsignacionPersonal solicitud, int idUsuario, byte? idCarteraOrigen, string usuario, CancellationToken cancelacion = default)
+        public Task<ResultadoAsignacion> AsignarAsync(SolicitudAsignacionPersonal solicitud, int idUsuario, byte? idCarteraOrigen, string usuario, bool deMisCampanas = false, CancellationToken cancelacion = default)
         {
             Recibida = solicitud;
             IdUsuario = idUsuario;
             CarteraOrigen = idCarteraOrigen;
+            DeMisCampanas = deMisCampanas;
             Usuario = usuario;
             return Task.FromResult(new ResultadoAsignacion(solicitud.IdsEmpleados.Count, 0, "ok"));
         }

@@ -40,6 +40,8 @@ export class ListaOpciones {
 
   protected readonly cargando = signal(true);
   protected readonly guardando = signal(false);
+  /** Por qué no se guardó: se queda escrito en el panel (el aviso emergente se cerraba solo y parecía que Guardar no hacía nada). */
+  protected readonly errorEdicion = signal('');
   protected readonly lista = signal<OpcionGestionAdmin[]>([]);
   /** La campaña en la que se está; solo se edita si la lista es suya. */
   protected readonly de = signal<ListaCampana | null>(null);
@@ -71,24 +73,28 @@ export class ListaOpciones {
   }
 
   protected nuevo(): void {
+    this.errorEdicion.set('');
     this.confirmarEliminar.set(null);
     this.edicion.set({ id: null, nombre: '', activo: true });
   }
 
   protected editar(o: OpcionGestionAdmin): void {
+    this.errorEdicion.set('');
     this.confirmarEliminar.set(null);
     this.edicion.set({ id: o.idOpcion, nombre: o.nombre, activo: o.activo });
   }
 
   protected cancelar(): void {
+    this.errorEdicion.set('');
     this.edicion.set(null);
   }
 
   protected async guardar(): Promise<void> {
     const e = this.edicion();
     if (!e || this.guardando()) return;
+    this.errorEdicion.set('');
     const error = errorAntesDeGuardar(e.nombre, e.id, this.lista().map((o) => ({ id: o.idOpcion, nombreGuardado: o.nombre })), 'de la opción');
-    if (error) return this.avisos.aviso(error);
+    if (error) return this.errorEdicion.set(error);
     const nombre = e.nombre.trim();
     this.guardando.set(true);
     try {

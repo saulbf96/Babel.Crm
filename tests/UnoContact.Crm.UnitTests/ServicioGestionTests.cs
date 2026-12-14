@@ -39,6 +39,20 @@ public sealed class ServicioGestionTests
         Assert.Equal("5544332211", repositorio.TelefonoMarcado);
     }
 
+    // 12/12/2026: ROOT (sin empleado) al guardar gestión daba error 500. Ahora 400 con el porqué y no llega a la base.
+    [Fact]
+    public async Task Root_sin_empleado_no_guarda_gestion_y_dice_por_que()
+    {
+        var repositorio = new RepositorioFalso();
+        var servicio = new ServicioGestion(repositorio, Usuario(0, 5));
+
+        var e = await Assert.ThrowsAsync<ArgumentException>(() => servicio.RegistrarGestionAsync(new SolicitudGestion(
+            IdCuenta: 9, IdTipoGestion: 1, Comentario: "x", IdTelefono: null, TelefonoMarcado: "5544332211",
+            Inbound: false, TiempoLlamadaSegundos: 0, TiempoEscrituraSegundos: 0)));
+        Assert.Equal(ServicioGestion.SinEmpleado, e.Message);
+        Assert.Equal(0, repositorio.IdEmpleado);
+    }
+
     [Fact]
     public async Task Registrar_telefono_guarda_solo_los_10_digitos_y_de_quien_es()
     {

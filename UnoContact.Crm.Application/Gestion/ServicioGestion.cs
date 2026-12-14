@@ -86,12 +86,16 @@ public sealed class ServicioGestion(
         return repositorio.ConsultarGestionesAsync(Cartera(), idCuenta, cancelacion);
     }
 
+    public const string SinEmpleado =
+        "ROOT no es empleado: puede ver las cuentas, pero gestionar lo hace un usuario de empleado (cada gestión dice quién la hizo).";
+
     public async Task<ResultadoOperacion> RegistrarGestionAsync(
         SolicitudGestion solicitud, CancellationToken cancelacion = default)
     {
         ValidarId(solicitud.IdCuenta);
+        // 12/12/2026: ROOT (sin empleado) llegaba aquí y respondía 500. Ahora es 400 con el porqué.
         if (usuario.IdEmpleado <= 0)
-            throw new InvalidOperationException("La sesión no tiene un empleado válido.");
+            throw new ArgumentException(SinEmpleado);
 
         var comentario = Normalizar(solicitud.Comentario);
         var telefonoMarcado = Normalizar(solicitud.TelefonoMarcado);

@@ -56,7 +56,19 @@ public sealed class ServicioCarteras(
             throw new ArgumentException("Selecciona al menos un empleado.", nameof(solicitud));
 
         return repositorio.AsignarAsync(
-            solicitud with { IdsEmpleados = ids }, usuario.IdUsuario, CarteraSesion(), usuario.Usuario, cancelacion);
+            solicitud with { IdsEmpleados = ids }, usuario.IdUsuario, CarteraSesion(), usuario.Usuario, cancelacion: cancelacion);
+    }
+
+    public Task<ResultadoAsignacion> TraerAsync(int idEmpleado, CancellationToken cancelacion = default)
+    {
+        if (idEmpleado <= 0) throw new ArgumentException("Selecciona al menos un empleado.", nameof(idEmpleado));
+        // El destino es la campaña de la sesión (también para ROOT, que la elige al entrar).
+        var destino = usuario.IdCartera is >= 1 and <= 255
+            ? (byte)usuario.IdCartera
+            : throw new InvalidOperationException("La sesión no tiene una cartera activa.");
+        return repositorio.AsignarAsync(
+            new SolicitudAsignacionPersonal([idEmpleado], destino), usuario.IdUsuario, null, usuario.Usuario,
+            deMisCampanas: !usuario.EsRoot, cancelacion: cancelacion);
     }
 
     /// <summary>Campaña de la sesión; ROOT = null (todas las campañas, decisión del usuario 30/11/2026).</summary>

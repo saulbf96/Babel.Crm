@@ -3,7 +3,7 @@ import {
   asegurarCampanaPrueba, avisoError, CAMPANA_PRUEBA, cerrarAvisos, contrasenaNueva, crearEmpleadoPrueba, descargar,
   elegirEnLista, elegirPrimera, entrarComoAdminEnCampanaPrueba, intentarEntrar, ventana, ventanaDe, type EmpleadoPrueba,
 } from './ayudantes';
-import { guardarEstado, leerEstado, limpiarUnaVez } from './limpieza';
+import { consultarBase, guardarEstado, leerEstado, limpiarUnaVez } from './limpieza';
 
 // GUARDA: todo lo de Personal con su propio empleado "PLAYWRIGHT PERSONAL PRUEBA" (nunca un usuario real):
 // Alta, Consulta de empleados, Bajas, Asignación de cartera, Usuarios y las reglas de la contraseña.
@@ -180,6 +180,70 @@ test('consulta: a un empleado de otra campaña no lo deja editar y dice por qué
   await asegurarCampanaPrueba(page);
 });
 
+// ================================================================ "MOVERLO A <mi campaña>" (12/12/2026)
+// Antes fallaba SIEMPRE (buscaba al empleado en MI campaña). Ahora: se puede si también tengo acceso a la suya.
+const principalDe = (usuario: string) => consultarBase(`SELECT k.Nombre FROM personal.EmpleadoCampana ec
+  JOIN campanas.Campana k ON k.IdCampana = ec.IdCampana JOIN seguridad.Usuario u ON u.IdEmpleado = ec.IdEmpleado
+  WHERE u.Usuario = '${usuario}' AND ec.EsPrincipal = 1 AND ec.Activo = 1`).map((f) => f[0]);
+
+async function moverDesdeAlta(page: Page, destino: string): Promise<void> {
+  await asegurarCampanaPrueba(page, destino);
+  await page.goto('/administracion/alta-empleados');
+  await llenarAlta(page, destino);
+  await page.getByRole('button', { name: 'Dar de alta' }).click();
+  await expect(page.getByRole('heading', { name: 'Esta persona ya está registrada. No se dio de alta.' })).toBeVisible();
+  const mover = page.getByRole('alert').getByRole('button', { name: `Moverlo a ${destino}` });
+  await expect(mover).toBeVisible(); // tengo acceso a la campaña donde está
+  await mover.click();
+  await expect(avisoError(page)).toBeHidden();
+  await expect(page.getByText(new RegExp(`ahora está en ${destino}\\.`))).toBeVisible();
+  await cerrarAvisos(page, 2000);
+  await expect.poll(() => principalDe(emp.usuario)).toEqual([destino]);
+  const mov = consultarBase(`SELECT TOP 1 m.Usuario + '|' + m.Detalle FROM auditoria.Movimiento m
+    JOIN seguridad.Usuario u ON CAST(u.IdEmpleado AS varchar(20)) = m.IdEntidad
+    WHERE m.Accion = 'ASIGNA_CARTERA' AND u.Usuario = '${emp.usuario}' ORDER BY m.IdMovimiento DESC`)[0]?.join('|') ?? '';
+  expect(mov).toContain(`después: ${destino}`);
+}
+
+test('alta: "Moverlo a <mi campaña>" trae a la persona registrada en otra campaña (ida y vuelta) y queda en auditoría', async ({ page }) => {
+  await entrarComoAdminEnCampanaPrueba(page);
+  expect(principalDe(emp.usuario)).toEqual([CAMPANA_PRUEBA]);
+  await moverDesdeAlta(page, OTRA_CAMPANA);   // de la de prueba → a la otra
+  await moverDesdeAlta(page, CAMPANA_PRUEBA); // y de regreso
+  await asegurarCampanaPrueba(page);
+});
+
+test('"Moverlo a": sin permiso de Asignación de cartera la API no deja (403); sin acceso a su campaña la base no deja', async ({ page }) => {
+  await entrarComoAdminEnCampanaPrueba(page);
+  // El empleado de prueba es Gestor: no tiene el permiso
+  const p = await ventanaDe(page, emp);
+  const idEmp = consultarBase(`SELECT IdEmpleado FROM seguridad.Usuario WHERE Usuario = '${emp.usuario}'`)[0][0];
+  expect((await p.request.post(`/api/carteras/traer/${idEmp}`)).status()).toBe(403);
+  await p.context().close();
+
+  // Sin acceso: el empleado de prueba (solo tiene SU campaña) intenta traer a alguien que está en otra campaña.
+  // Se arma en una transacción que se deshace: nada queda cambiado.
+  const r = consultarBase(`
+    DECLARE @mueve int = (SELECT IdUsuario FROM seguridad.Usuario WHERE Usuario = '${emp.usuario}');
+    DECLARE @k smallint = (SELECT IdCampana FROM campanas.Campana WHERE Nombre = '${CAMPANA_PRUEBA}');
+    DECLARE @fuera smallint = (SELECT MIN(IdCampana) FROM campanas.Campana WHERE Activo = 1
+                               AND IdCampana NOT IN (SELECT IdCartera FROM campanas.FN_CARTERAS_USUARIO(@mueve)));
+    DECLARE @otro int = (SELECT TOP 1 ec.IdEmpleado FROM personal.EmpleadoCampana ec JOIN personal.Empleado e ON e.IdEmpleado = ec.IdEmpleado
+                         WHERE ec.IdCampana = @k AND ec.EsPrincipal = 1 AND ec.Activo = 1 AND e.Activo = 1
+                           AND ec.IdEmpleado <> (SELECT IdEmpleado FROM seguridad.Usuario WHERE IdUsuario = @mueve)
+                           AND NOT EXISTS (SELECT 1 FROM cuentas.Cuenta c WHERE c.IdEmpleadoAsignado = ec.IdEmpleado AND c.Activo = 1));
+    DECLARE @x TABLE (a int, o int, m nvarchar(400));
+    BEGIN TRAN;
+    BEGIN TRY
+      INSERT @x EXEC campanas.USP_ASIGNA_PERSONAL @IdsEmpleados = @otro, @IdCartera = @fuera, @IdUsuario = @mueve, @Usuario = 'PRUEBA';
+      INSERT @x EXEC campanas.USP_ASIGNA_PERSONAL @IdsEmpleados = @otro, @IdCartera = @k, @IdUsuario = @mueve, @Usuario = 'PRUEBA', @DeMisCampanas = 1;
+      SELECT 'MOVIO';
+    END TRY BEGIN CATCH SELECT CAST(ERROR_NUMBER() AS varchar(10)) END CATCH;
+    IF @@TRANCOUNT > 0 ROLLBACK;`);
+  test.skip(r.length === 0 || r.at(-1)?.[0] === '50011', 'No hay otra persona libre en la campaña de prueba para armar el caso.');
+  expect(r.at(-1)?.[0]).toBe('50014');
+});
+
 // ================================================================ USUARIOS
 test('usuarios: bloquear y "Solo bloqueados" lo muestra; desbloquear; el admin no se restablece a sí mismo', async ({ page }) => {
   await irA(page, '/administracion/usuarios', 'Usuarios');
@@ -319,6 +383,142 @@ test('asignación: "Marcar a todos" marca solo a quien se puede; quien tiene cue
   await expect(casilla).not.toBeChecked();
   await expect(page.locator('tr').filter({ hasText: emp.usuario }).locator('.mat-mdc-tooltip-trigger').filter({ has: page.locator('mat-checkbox') }).first())
     .toHaveAccessibleDescription(`Ya está en ${CAMPANA_PRUEBA}.`);
+});
+
+// ================================================================ CAMPAÑAS ADICIONALES (12/12/2026)
+// Una tercera campaña chica (ni la de prueba ni la otra) con al menos una cuenta activa sin gestor asignado.
+// Se busca al correr la prueba (no al listarlas), y una sola vez.
+let terceraCache: string | undefined;
+const tercera = (): string => (terceraCache ??= process.env.E2E_TERCERA_CAMPANA ?? consultarBase(`SELECT TOP 1 k.Nombre FROM campanas.Campana k
+  WHERE k.Activo = 1 AND k.Nombre NOT IN ('${CAMPANA_PRUEBA}', '${OTRA_CAMPANA}') AND k.Nombre NOT LIKE 'ZZ%'
+    AND EXISTS (SELECT 1 FROM cuentas.Cuenta c WHERE c.IdCampana = k.IdCampana AND c.Activo = 1 AND c.IdEmpleadoAsignado IS NULL)
+  ORDER BY (SELECT COUNT(*) FROM cuentas.Cuenta c WHERE c.IdCampana = k.IdCampana), k.Nombre`)[0]?.[0] ?? '');
+
+const idEmpleado = () => Number(consultarBase(`SELECT IdEmpleado FROM seguridad.Usuario WHERE Usuario = '${emp.usuario}'`)[0][0]);
+/** Campañas activas del empleado en la base: "NOMBRE:principal(1/0)". */
+const campanasEnBase = () => consultarBase(`SELECT k.Nombre + ':' + CAST(ec.EsPrincipal AS varchar(1)) FROM personal.EmpleadoCampana ec
+  JOIN campanas.Campana k ON k.IdCampana = ec.IdCampana WHERE ec.IdEmpleado = ${idEmpleado()} AND ec.Activo = 1 ORDER BY k.Nombre`).map((f) => f[0]);
+/** Campañas a las que el empleado se puede cambiar (lo que ve en "Cambio de cartera"). */
+async function campanasDelEmpleado(page: Page): Promise<string[]> {
+  const p = await ventanaDe(page, emp);
+  const lista = await (await p.request.get('/api/carteras')).json() as { nombre: string }[];
+  await p.context().close();
+  return lista.map((c) => c.nombre);
+}
+async function abrirEdicion(page: Page): Promise<void> {
+  await irA(page, '/administracion/empleados', 'Consulta de empleados');
+  await page.getByPlaceholder('Ej. blanco, supervisor, banco azteca').fill(emp.nombre);
+  await filaDe(page, emp.usuario).getByRole('button', { name: /Editar/ }).click();
+  await expect(page.getByRole('heading', { name: `Editar a ${emp.nombre}` })).toBeVisible();
+  await expect(page.getByText('Cargando campañas…')).toBeHidden();
+}
+const adicionales = (page: Page) => page.getByRole('combobox', { name: 'Campañas adicionales' });
+const opcionCampana = (page: Page, nombre: string) => page.getByRole('option', { name: new RegExp(`^${nombre}(\\s|$)`) });
+
+test('editar: agregarle una campaña adicional la guarda y el empleado ya se puede cambiar a ella', async ({ page }) => {
+  const TERCERA = tercera();
+  test.skip(!TERCERA, 'No hay una tercera campaña con cuentas libres.');
+  await abrirEdicion(page);
+  await expect(page.getByText(`Campaña principal: ${CAMPANA_PRUEBA}`)).toBeVisible();
+  await adicionales(page).click();
+  // La principal NO sale como opción de adicional
+  await expect(opcionCampana(page, CAMPANA_PRUEBA)).toHaveCount(0);
+  await opcionCampana(page, TERCERA).click();
+  await page.keyboard.press('Escape');
+  await expect(adicionales(page)).toContainText(TERCERA);
+  await page.getByRole('button', { name: /Guardar cambios/ }).click();
+  await expect(page.getByRole('button', { name: /Guardar cambios/ })).toBeHidden();
+  await expect(avisoError(page)).toBeHidden();
+
+  expect(campanasEnBase()).toEqual(expect.arrayContaining([`${CAMPANA_PRUEBA}:1`, `${TERCERA}:0`]));
+  expect(await campanasDelEmpleado(page)).toContain(TERCERA);
+  // La auditoría dice antes y después
+  const [mov] = consultarBase(`SELECT TOP 1 Detalle FROM auditoria.Movimiento WHERE Accion = 'CAMPANAS_EMPLEADO'
+    AND IdEntidad = '${idEmpleado()}' ORDER BY IdMovimiento DESC`);
+  expect(mov?.[0] ?? '').toContain(TERCERA);
+});
+
+test('editar: una campaña adicional donde tiene cuentas sale bloqueada con cuántas tiene y no se puede quitar', async ({ page }) => {
+  const TERCERA = tercera();
+  test.skip(!TERCERA, 'No hay una tercera campaña con cuentas libres.');
+  // Se le asigna UNA cuenta libre de esa campaña (sin gestor) y al final se deja libre otra vez.
+  const [[idCuenta]] = consultarBase(`SELECT TOP 1 c.IdCuenta FROM cuentas.Cuenta c JOIN campanas.Campana k ON k.IdCampana = c.IdCampana
+    WHERE k.Nombre = '${TERCERA}' AND c.Activo = 1 AND c.IdEmpleadoAsignado IS NULL ORDER BY c.IdCuenta`);
+  consultarBase(`UPDATE cuentas.Cuenta SET IdEmpleadoAsignado = ${idEmpleado()} WHERE IdCuenta = ${Number(idCuenta)} AND IdEmpleadoAsignado IS NULL`);
+  try {
+    await abrirEdicion(page);
+    await adicionales(page).click();
+    const opcion = opcionCampana(page, TERCERA);
+    await expect(opcion).toContainText('1 cuentas');
+    await expect(opcion).toHaveAttribute('aria-disabled', 'true');
+    await expect(opcion).toHaveAttribute('aria-selected', 'true');
+    await opcion.click({ force: true }); // aunque le den clic, sigue marcada
+    await expect(opcion).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+    expect(campanasEnBase()).toContain(`${TERCERA}:0`);
+  } finally {
+    consultarBase(`UPDATE cuentas.Cuenta SET IdEmpleadoAsignado = NULL WHERE IdCuenta = ${Number(idCuenta)} AND IdEmpleadoAsignado = ${idEmpleado()}`);
+  }
+});
+
+test('asignación: al cambiarlo de campaña dice "Se lleva sus adicionales" y la adicional se queda', async ({ page }) => {
+  const TERCERA = tercera();
+  test.skip(!TERCERA, 'No hay una tercera campaña con cuentas libres.');
+  await irA(page, '/administracion/asignar-personal', 'Asignación de cartera');
+  const buscar = page.getByPlaceholder('Ej. nombre, usuario, puesto o campaña');
+  await buscar.fill(emp.usuario);
+  await expect(filaDe(page, emp.usuario)).toContainText(TERCERA); // columna "Adicionales"
+  await elegirEnLista(page, 'Campaña destino', OTRA_CAMPANA);
+  await page.getByRole('checkbox', { name: `Marcar a ${emp.nombre}` }).check();
+  await page.getByRole('button', { name: /Cambiar campaña \(1\)/ }).click();
+  const dlg = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Cambiar campaña principal' }) });
+  await expect(dlg).toContainText('sus campañas adicionales se van con él');
+  await expect(dlg.getByText(/Se lleva sus adicionales:/)).toContainText(TERCERA);
+  await dlg.getByRole('button', { name: /Confirmar/ }).click();
+  await expect(dlg).toHaveCount(0);
+  await expect(avisoError(page)).toBeHidden();
+  await cerrarAvisos(page, 1500);
+
+  // Principal nueva = la otra; la de prueba se quitó; la adicional sigue
+  const ahora = campanasEnBase();
+  expect(ahora).toContain(`${OTRA_CAMPANA}:1`);
+  expect(ahora).toContain(`${TERCERA}:0`);
+  expect(ahora.some((c) => c.startsWith(`${CAMPANA_PRUEBA}:`))).toBe(false);
+  const [mov] = consultarBase(`SELECT TOP 1 Detalle FROM auditoria.Movimiento WHERE Accion = 'ASIGNA_CARTERA'
+    AND IdEntidad = '${idEmpleado()}' ORDER BY IdMovimiento DESC`);
+  expect(mov?.[0] ?? '').toContain(OTRA_CAMPANA);
+
+  // Se regresa a la de prueba (desde la otra campaña) y la adicional sigue ahí
+  await asegurarCampanaPrueba(page, OTRA_CAMPANA);
+  await page.goto('/administracion/asignar-personal');
+  await buscar.fill(emp.usuario);
+  await elegirEnLista(page, 'Campaña destino', CAMPANA_PRUEBA);
+  await page.getByRole('checkbox', { name: `Marcar a ${emp.nombre}` }).check();
+  await page.getByRole('button', { name: /Cambiar campaña \(1\)/ }).click();
+  await dlg.getByRole('button', { name: /Confirmar/ }).click();
+  await expect(dlg).toHaveCount(0);
+  await cerrarAvisos(page, 1500);
+  await asegurarCampanaPrueba(page);
+  expect(campanasEnBase()).toEqual(expect.arrayContaining([`${CAMPANA_PRUEBA}:1`, `${TERCERA}:0`]));
+});
+
+test('editar: quitarle la campaña adicional (sin cuentas) la quita y ya no se puede cambiar a ella', async ({ page }) => {
+  const TERCERA = tercera();
+  test.skip(!TERCERA, 'No hay una tercera campaña con cuentas libres.');
+  await abrirEdicion(page);
+  await adicionales(page).click();
+  const opcion = opcionCampana(page, TERCERA);
+  await expect(opcion).toHaveAttribute('aria-selected', 'true');
+  await opcion.click();
+  await expect(opcion).toHaveAttribute('aria-selected', 'false');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /Guardar cambios/ }).click();
+  await expect(page.getByRole('button', { name: /Guardar cambios/ })).toBeHidden();
+  await expect(avisoError(page)).toBeHidden();
+
+  expect(campanasEnBase().some((c) => c.startsWith(`${TERCERA}:`))).toBe(false);
+  expect(await campanasDelEmpleado(page)).not.toContain(TERCERA);
 });
 
 // ================================================================ BAJAS

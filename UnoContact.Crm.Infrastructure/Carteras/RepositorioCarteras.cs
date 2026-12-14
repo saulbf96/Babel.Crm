@@ -62,7 +62,8 @@ public sealed class RepositorioCarteras(IEjecutorProcedimientos ejecutor) : IRep
             cancelacion);
 
     public async Task<ResultadoAsignacion> AsignarAsync(
-        SolicitudAsignacionPersonal solicitud, int idUsuario, byte? idCarteraOrigen, string usuario, CancellationToken cancelacion = default)
+        SolicitudAsignacionPersonal solicitud, int idUsuario, byte? idCarteraOrigen, string usuario,
+        bool deMisCampanas = false, CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
             "campanas.USP_ASIGNA_PERSONAL",
@@ -72,6 +73,7 @@ public sealed class RepositorioCarteras(IEjecutorProcedimientos ejecutor) : IRep
                 new ParametroSp("IdUsuario", idUsuario, DbType.Int32),
                 new ParametroSp("IdCarteraOrigen", idCarteraOrigen, DbType.Byte),
                 new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
+                new ParametroSp("DeMisCampanas", deMisCampanas, DbType.Boolean),
             ],
             r => new ResultadoAsignacion(
                 Asignados: Convert.ToInt32(r["Asignados"]),

@@ -85,6 +85,9 @@
         </nav>
         <mat-tab-nav-panel #panelPestanas />
       }
+      @if (finHorario.aviso(); as t) {
+        <div class="franja-receso franja-horario" role="status"><mat-icon>schedule</mat-icon> {{ t }}</div>
+      }
       @if (recesoProgramado.aviso(); as t) {
         <div class="franja-receso" role="status"><mat-icon>free_breakfast</mat-icon> {{ t }}</div>
       }

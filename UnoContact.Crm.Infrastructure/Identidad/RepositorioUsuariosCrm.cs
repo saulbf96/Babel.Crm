@@ -116,8 +116,9 @@ public sealed class RepositorioUsuariosCrm(
         return renglones.Count == 1 && renglones[0];
     }
 
-    public Task BloquearAsync(string usuario, string ip, string equipo, byte intentos, CancellationToken cancelacion) =>
-        procedimientos.EjecutarAsync(
+    public async Task<bool> BloquearAsync(string usuario, string ip, string equipo, byte intentos, CancellationToken cancelacion)
+    {
+        var renglones = await procedimientos.ConsultarAsync(
             "seguridad.USP_BLOQUEAR_USUARIO",
             [
                 new ParametroSp("@Usuario", usuario, DbType.AnsiString, 50),
@@ -125,7 +126,10 @@ public sealed class RepositorioUsuariosCrm(
                 new ParametroSp("@Equipo", equipo, DbType.AnsiString, 100),
                 new ParametroSp("@Intentos", intentos, DbType.Byte),
             ],
+            r => Convert.ToBoolean(r["Bloqueado"]),
             cancelacion);
+        return renglones.Count == 1 && renglones[0];
+    }
 
     public Task CambiarContrasenaAsync(int idUsuario, string contrasenaNueva, CancellationToken cancelacion) =>
         procedimientos.EjecutarAsync(

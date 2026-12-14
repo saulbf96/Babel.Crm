@@ -18,8 +18,7 @@ interface Programado {
   idProgramado: number;
   idCartera: number;
   campana: string;
-  idTipoReceso: number;
-  tipoReceso: string;
+  nombre: string;
   horaInicio: string;
   horaFin: string;
   fecha: string | null;
@@ -43,12 +42,6 @@ interface Persona {
   idReceso: number;
   nombre: string;
   inicio: string;
-}
-
-interface Tipo {
-  idTipoReceso: number;
-  nombre: string;
-  activo: boolean;
 }
 
 const ESTADOS: Record<Programado['estado'], string> = {
@@ -83,9 +76,10 @@ export class RecesosProgramados implements OnInit {
 
   protected readonly cargando = signal(true);
   protected readonly guardando = signal(false);
+  /** Por qué no se guardó: se queda escrito en el panel (el aviso emergente se cerraba solo y parecía que Guardar no hacía nada). */
+  protected readonly errorEdicion = signal('');
   protected readonly lista = signal<Programado[]>([]);
   /** Los recesos que usa la campaña. */
-  protected readonly tipos = signal<Tipo[]>([]);
   protected readonly perfiles = signal<Perfil[]>([]);
   protected readonly edicion = signal<EdicionPrograma | null>(null);
   /** Qué se está confirmando: eliminar o terminar para todos. */
@@ -107,13 +101,11 @@ export class RecesosProgramados implements OnInit {
   private async cargar(): Promise<void> {
     this.cargando.set(true);
     try {
-      const [lista, tipos, perfiles] = await Promise.all([
+      const [lista, perfiles] = await Promise.all([
         firstValueFrom(this.http.get<Programado[]>(URL)),
-        firstValueFrom(this.http.get<Tipo[]>('/api/configuracion/tipos-receso', { params: { idCartera: this.idCartera } })),
         firstValueFrom(this.http.get<Perfil[]>('/api/configuracion/perfiles')),
       ]);
       this.lista.set(lista);
-      this.tipos.set(tipos.filter((t) => t.activo));
       this.perfiles.set(perfiles);
     } catch (e) {
       this.avisos.error(this.mensaje(e, 'No se pudieron cargar los recesos programados.'));
@@ -144,10 +136,11 @@ export class RecesosProgramados implements OnInit {
 
   protected nuevo(): void {
     this.confirmar.set(null);
+    this.errorEdicion.set('');
     this.edicion.set({
       id: null,
       idCartera: this.idCartera,
-      idTipoReceso: this.tipos().find((t) => t.nombre.toLowerCase() === 'comida')?.idTipoReceso ?? 0,
+      nombre: '',
       horaInicio: '',
       horaFin: '',
       modo: 'semana',
@@ -161,10 +154,11 @@ export class RecesosProgramados implements OnInit {
 
   protected editar(p: Programado): void {
     this.confirmar.set(null);
+    this.errorEdicion.set('');
     this.edicion.set({
       id: p.idProgramado,
       idCartera: p.idCartera,
-      idTipoReceso: p.idTipoReceso,
+      nombre: p.nombre,
       horaInicio: p.horaInicio,
       horaFin: p.horaFin,
       modo: p.fecha ? 'fecha' : 'semana',
@@ -177,6 +171,7 @@ export class RecesosProgramados implements OnInit {
   }
 
   protected cancelar(): void {
+    this.errorEdicion.set('');
     this.edicion.set(null);
   }
 
@@ -184,14 +179,15 @@ export class RecesosProgramados implements OnInit {
     const e = this.edicion();
     if (!e || this.guardando()) return;
     const error = errorPrograma(e, fechaLocal(new Date()));
-    if (error) return this.avisos.aviso(error);
+    this.errorEdicion.set(error);
+    if (error) return;
     const listo = await this.cambiar(
       () =>
         firstValueFrom(
           this.http.post<Programado[]>(URL, {
             idProgramado: e.id,
             idCartera: e.idCartera,
-            idTipoReceso: e.idTipoReceso,
+            nombre: e.nombre.trim().replace(/\s+/g, ' '),
             horaInicio: e.horaInicio.slice(0, 5),
             horaFin: e.horaFin.slice(0, 5),
             fecha: e.modo === 'fecha' ? e.fecha : null,

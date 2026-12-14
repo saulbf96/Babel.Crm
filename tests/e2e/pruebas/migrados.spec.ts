@@ -8,7 +8,7 @@ import { consultarBase } from './limpieza';
 // "cuenta en uso" mientras está abierta (se cierra al terminar); no se guarda nada.
 // Requisitos: $env:E2E_SQL_BASE = 'UNO_CRM_ENSAYO' y que el administrador tenga acceso a todas las campañas.
 
-test.skip(process.env.E2E_SQL_BASE !== 'UNO_CRM_ENSAYO', 'Solo contra la base migrada ($env:E2E_SQL_BASE = "UNO_CRM_ENSAYO").');
+test.skip(!/^UNO_CRM_ENSAYO/.test(process.env.E2E_SQL_BASE ?? ''), 'Solo contra la base migrada ($env:E2E_SQL_BASE = "UNO_CRM_ENSAYO").');
 
 const CAMPANAS = consultarBaseSeguro(`SELECT ca.Nombre FROM campanas.Campana ca
   WHERE ca.Nombre <> 'PRUEBAS E2E' AND ca.Nombre NOT LIKE 'ZZ PLAYWRIGHT%'

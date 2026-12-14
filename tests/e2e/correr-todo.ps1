@@ -1,4 +1,4 @@
-<#
+﻿<#
   Corre TODAS las pruebas de Playwright contra la base del ensayo (UNO_CRM_ENSAYO), viendo el navegador.
     1. Levanta la aplicación (API + Angular) en otra ventana, si no está arriba.
     2. Espera a que responda https://localhost:51276.
@@ -8,7 +8,7 @@
   Uso:  powershell -ExecutionPolicy Bypass -File .\correr-todo.ps1            (todas)
         powershell -ExecutionPolicy Bypass -File .\correr-todo.ps1 migrados   (solo un archivo)
 #>
-param([string]$Solo = '', [switch]$OlvidarClaves)
+param([string]$Solo = '', [switch]$OlvidarClaves, [string]$Base = 'UNO_CRM_ENSAYO2')
 $ErrorActionPreference = 'Stop'
 $e2e = $PSScriptRoot
 $raiz = Resolve-Path (Join-Path $e2e '..\..')
@@ -65,7 +65,7 @@ function Clave([string]$quien, [switch]$Opcional) {
     if ($s.Length -gt 0) { $guardadas[$quien] = $s }
     return Texto $s
 }
-$env:E2E_SQL_BASE = 'UNO_CRM_ENSAYO'
+$env:E2E_SQL_BASE = $Base   # la MISMA base a la que apunta la aplicación (appsettings)
 $env:E2E_CAMPANA = 'PRUEBAS E2E'
 $env:E2E_USUARIO = 'GESTOR'
 $env:E2E_ADMIN_USUARIO = 'ADMIN'
@@ -82,7 +82,13 @@ Remove-Item (Join-Path $e2e '.auth') -Recurse -Force -ErrorAction SilentlyContin
 $inicioPruebas = Get-Date
 Write-Host "Corriendo las pruebas con el navegador visible ($((Get-Date).ToString('HH:mm')))..." -ForegroundColor Cyan
 $argumentos = @('playwright', 'test', '--headed', '--reporter=list,html')
-if ($Solo) { $argumentos += $Solo }
+if ($Solo) { $argumentos += $Solo; $env:E2E_INICIO_CORRIDA = '' }
+else {
+    # Corrida completa: hora del SERVIDOR al empezar. La última prueba (zz-cobertura-auditoria) revisa en la auditoría
+    # que las 55 acciones del portal se hicieron y que cada una dejó su registro con quién la hizo.
+    $env:E2E_INICIO_CORRIDA = (& sqlcmd -S localhost -E -h -1 -W -Q "SET NOCOUNT ON; SELECT CONVERT(varchar(19), SYSDATETIME(), 120)" | Select-Object -First 1).Trim()
+    Write-Host "Inicio de la corrida (hora del servidor): $env:E2E_INICIO_CORRIDA"
+}
 & npx @argumentos 2>&1 | Tee-Object -FilePath (Join-Path $e2e 'resultado.txt')
 $codigo = $LASTEXITCODE
 Write-Host ("Terminó en {0:hh\:mm\:ss}. Resultado completo en tests\e2e\resultado.txt" -f ((Get-Date) - $inicioPruebas)) -ForegroundColor Cyan

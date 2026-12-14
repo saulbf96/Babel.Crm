@@ -35,6 +35,8 @@ export class RecesosConfig {
 
   protected readonly cargando = signal(true);
   protected readonly guardando = signal(false);
+  /** Por qué no se guardó: se queda escrito en el panel (el aviso emergente se cerraba solo y parecía que Guardar no hacía nada). */
+  protected readonly errorEdicion = signal('');
   protected readonly lista = signal<TipoRecesoAdmin[]>([]);
   /** La campaña en la que se está; solo se edita si la lista es suya. */
   protected readonly de = signal<ListaCampana | null>(null);
@@ -53,6 +55,13 @@ export class RecesosConfig {
     void this.cargar();
   }
 
+
+
+
+
+
+
+
   private async cargar(): Promise<void> {
     const de = this.de();
     if (!de) return;
@@ -68,22 +77,26 @@ export class RecesosConfig {
   }
 
   protected nuevo(): void {
+    this.errorEdicion.set('');
     this.confirmarEliminar.set(null);
     this.edicion.set({ id: null, nombre: '', minutos: 15, activo: true });
   }
 
   protected editar(r: TipoRecesoAdmin): void {
+    this.errorEdicion.set('');
     this.confirmarEliminar.set(null);
     this.edicion.set({ id: r.idTipoReceso, nombre: r.nombre, minutos: r.minutosMaximo, activo: r.activo });
   }
 
   protected cancelar(): void {
+    this.errorEdicion.set('');
     this.edicion.set(null);
   }
 
   protected async guardar(): Promise<void> {
     const e = this.edicion();
     if (!e || this.guardando()) return;
+    this.errorEdicion.set('');
     const error = errorAntesDeGuardar(
       e.nombre,
       e.id,
@@ -91,7 +104,7 @@ export class RecesosConfig {
       'del receso',
       e.minutos,
     );
-    if (error) return this.avisos.aviso(error);
+    if (error) return this.errorEdicion.set(error);
     const nombre = e.nombre.trim();
     this.guardando.set(true);
     try {

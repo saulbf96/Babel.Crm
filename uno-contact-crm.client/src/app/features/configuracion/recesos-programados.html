@@ -30,7 +30,7 @@
   <tbody>
     @for (p of lista(); track p.idProgramado) {
       <tr [class.inactivo]="p.estado === 'INACTIVO' || p.estado === 'VENCIDO'">
-        <td class="nombre-perfil">{{ p.tipoReceso }}</td>
+        <td class="nombre-perfil">{{ p.nombre }}</td>
         <td>{{ textoHorario(p.horaInicio, p.horaFin) }}</td>
         <td>{{ textoCuando(p.fecha, p.dias) }}</td>
         <td>{{ aQuien(p) }}</td>
@@ -99,13 +99,9 @@
     <h3>{{ e.id === null ? 'Programar receso' : 'Editar receso programado' }}</h3>
     <div class="campos-perfil">
       <label>
-        Receso
-        <select class="celda" [(ngModel)]="e.idTipoReceso">
-          <option [ngValue]="0" disabled>Elige…</option>
-          @for (t of tipos(); track t.idTipoReceso) {
-            <option [ngValue]="t.idTipoReceso">{{ t.nombre }}</option>
-          }
-        </select>
+        Nombre del receso
+        <input class="celda" type="text" maxlength="50" autocomplete="off" placeholder="p. ej. Comida, Junta, Capacitación"
+               [(ngModel)]="e.nombre" />
       </label>
       <label>Empieza <input class="celda" type="time" [(ngModel)]="e.horaInicio" /></label>
       <label>Regresan <input class="celda" type="time" [(ngModel)]="e.horaFin" /></label>
@@ -142,6 +138,9 @@
       <p class="nota-perfil"><mat-icon>info</mat-icon> {{ nombres }}: mientras estén en el receso no podrán terminarlo antes.</p>
     }
 
+    @if (errorEdicion(); as m) {
+      <p class="error-perfil" role="alert"><mat-icon>error_outline</mat-icon> {{ m }}</p>
+    }
     <div class="pie-perfil">
       <button mat-button type="button" (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
       <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando()">

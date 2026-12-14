@@ -24,7 +24,7 @@
     <span>{{ nombre() }} ve lo mismo que las demás campañas sin lista propia.</span>
     <span class="espacio"></span>
     @if (confirmar() === 'propia') {
-      <span class="tenue">¿Crear una lista solo para {{ nombre() }}?</span>
+      <span class="tenue">¿Crear una lista solo para {{ nombre() }}? Empieza vacía y la armas tú; hasta que la guardes, el gestor no tiene qué tipificar.</span>
       <button mat-button type="button" (click)="confirmar.set(null)">No</button>
       <button mat-flat-button color="primary" type="button" (click)="crearPropia()" [disabled]="guardando()">Sí, crear</button>
     } @else {

@@ -349,6 +349,22 @@ mat-checkbox {
   color: #475569;
 }
 
+.error-perfil {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #b91c1c;
+}
+
+.error-perfil mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
 .nota-perfil mat-icon {
   color: #94a3b8;
   font-size: 18px;

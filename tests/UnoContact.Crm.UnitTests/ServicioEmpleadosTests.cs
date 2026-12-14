@@ -302,6 +302,7 @@ public sealed class ServicioEmpleadosTests
         public Task<IReadOnlyList<UnoContact.Crm.Application.Catalogos.CarteraDto>> ConsultarDestinosAsync(CancellationToken cancelacion = default) =>
             ConsultarAsync(cancelacion);
         public Task<UnoContact.Crm.Application.Carteras.ResultadoAsignacion> AsignarAsync(UnoContact.Crm.Application.Carteras.SolicitudAsignacionPersonal solicitud, CancellationToken cancelacion = default) => throw new NotImplementedException();
+        public Task<UnoContact.Crm.Application.Carteras.ResultadoAsignacion> TraerAsync(int idEmpleado, CancellationToken cancelacion = default) => throw new NotImplementedException();
     }
 
     // ---------- Perfil de acceso en el alta (01/12/2026) ----------

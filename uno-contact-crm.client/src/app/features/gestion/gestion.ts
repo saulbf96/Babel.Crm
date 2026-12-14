@@ -822,9 +822,13 @@ export class Gestion {
   }
 
   /** @param confirmado true = ya vio que otros la gestionaron y decidió guardar de todos modos. */
+  /** ROOT no es empleado: ve las cuentas, pero no guarda gestiones (cada gestión dice quién la hizo). */
+  protected readonly soloVer = computed(() => this.sesion.esRoot());
+
   protected async guardar(confirmado = false): Promise<void> {
     const cuenta = this.cuenta();
     if (!cuenta || this.guardando()) return;
+    if (this.soloVer()) return this.error.set('ROOT no es empleado: puede ver las cuentas, pero gestionar lo hace un usuario de empleado.');
     const tel = this.telefonoElegido();
     if (!tel) return this.error.set('Elige el teléfono que marcaste.');
     if (!this.contacto()) return this.error.set('Indica si tuviste contacto.');

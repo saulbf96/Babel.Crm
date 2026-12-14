@@ -38,6 +38,8 @@ test('una búsqueda sin resultados avisa', async ({ page }) => {
   await expect(page.getByText(/No hay cuentas que coincidan en/)).toBeVisible();
 });
 
+// 11/12/2026 (regla del negocio): si la cuenta ya no vino en la carga de hoy (retirada, pagó u otro despacho) se consulta
+// con su historial, pero NO se gestiona: franja arriba, sin captura ni botones que cambien algo, y el servidor la rechaza.
 test('una cuenta inactiva se consulta, pero no se le puede guardar gestión', async ({ page }) => {
   const [fila] = consultarBase(`SELECT TOP 1 ca.Nombre, c.NumeroCuenta, c.IdCuenta FROM cuentas.Cuenta c
     JOIN campanas.Campana ca ON ca.IdCampana = c.IdCampana WHERE c.Activo = 0 AND ca.Nombre <> 'PRUEBAS E2E' ORDER BY c.IdCuenta`);
@@ -47,11 +49,35 @@ test('una cuenta inactiva se consulta, pero no se le puede guardar gestión', as
   await asegurarCampanaPrueba(page, campana);
   await page.goto('/gestion/nueva');
   await abrirCuenta(page, numero);
-  const r = await page.request.post(`/api/gestion/cuentas/${idCuenta}/gestiones`, {
+  const SOLO_CONSULTA = 'Esta cuenta ya no viene en la asignación de hoy (fue retirada, pagó o pasó a otro despacho). Solo se puede consultar.';
+
+  // La franja (como la de "cuenta en uso") dice por qué, desde que se abre.
+  await expect(page.getByRole('alert').filter({ hasText: SOLO_CONSULTA })).toBeVisible();
+  // El historial se ve.
+  await expect(historial(page)).toBeVisible();
+  await expect(historial(page).getByRole('tab', { name: /^Gestiones/ })).toBeVisible();
+  // Nada para capturar ni cambiar.
+  await expect(captura(page)).toContainText('Solo consulta');
+  await expect(captura(page).getByRole('button', { name: /Guardar gestión/ })).toHaveCount(0);
+  await expect(captura(page).getByLabel('Comentario')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Negociar' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Agregar teléfono/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Editar de quién es/ })).toHaveCount(0);
+  const telefonos = page.getByRole('region', { name: 'Teléfonos' }).locator('button.boton-telefono');
+  for (let i = 0; i < (await telefonos.count()); i++) await expect(telefonos.nth(i)).toBeDisabled();
+  await pestana(page, 'Domicilios');
+  await expect(page.getByRole('button', { name: /Agregar domicilio o correo/ })).toHaveCount(0);
+
+  // Aunque alguien se salte la pantalla y llame la API, el servidor lo rechaza con el mismo mensaje.
+  // (Agregar teléfono: la petición es válida y llega hasta la regla de la base.)
+  const r = await page.request.post(`/api/gestion/cuentas/${idCuenta}/telefonos`, {
     headers: { 'X-UnoContact-Crm': '1' }, failOnStatusCode: false,
-    data: { idCuenta: Number(idCuenta), idTipoGestion: 1, comentario: 'Prueba Playwright no debe guardarse', inbound: false },
+    data: { numero: '5599990077', tipo: null, calificacion: null, origen: null },
   });
-  expect(r.status()).not.toBe(200);
+  expect(r.status()).toBe(400);
+  expect(JSON.stringify(await r.json())).toContain('ya no viene en la asignación de hoy');
+  const guardados = consultarBase(`SELECT COUNT(*) FROM cuentas.Telefono WHERE IdCuenta = ${Number(idCuenta)} AND Numero = '5599990077'`);
+  expect(guardados[0][0]).toBe('0');
   await cerrarCuenta(page);
   await asegurarCampanaPrueba(page);
 });

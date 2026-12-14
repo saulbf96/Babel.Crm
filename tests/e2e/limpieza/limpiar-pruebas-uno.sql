@@ -9,8 +9,8 @@
 -- =====================================================================
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
-IF DB_NAME() NOT IN ('UNO_CRM_ENSAYO')
-    THROW 50999, 'La limpieza de pruebas solo corre en UNO_CRM_ENSAYO.', 1;
+IF DB_NAME() NOT LIKE 'UNO[_]CRM[_]ENSAYO%'
+    THROW 50999, 'La limpieza de pruebas solo corre en una base de ensayo (UNO_CRM_ENSAYO...).', 1;
 
 DECLARE @IdCuenta bigint = (SELECT TOP 1 IdCuenta FROM cuentas.Cuenta WHERE NumeroCuenta = '1-99-9999-999999' ORDER BY IdCuenta DESC);
 IF @IdCuenta IS NULL
@@ -82,6 +82,14 @@ BEGIN TRANSACTION;
     DELETE x FROM gestion.RecesoProgramado x JOIN @Campanas k ON k.IdCampana = x.IdCampana;
     DELETE x FROM catalogos.TipoReceso x JOIN @Campanas k ON k.IdCampana = x.IdCampana;
 COMMIT;
+
+-- Recesos programados de prueba en cualquier campaña (llevan su propio nombre "PRUEBA PLAYWRIGHT…", 12/12/2026).
+DECLARE @Programados TABLE (IdProgramado int PRIMARY KEY);
+INSERT INTO @Programados SELECT IdProgramado FROM gestion.RecesoProgramado WHERE Nombre LIKE 'PRUEBA PLAYWRIGHT%';
+UPDATE r SET IdProgramado = NULL FROM gestion.Receso r JOIN @Programados p ON p.IdProgramado = r.IdProgramado;
+DELETE x FROM gestion.RecesoProgramadoPerfil x JOIN @Programados p ON p.IdProgramado = x.IdProgramado;
+DELETE x FROM gestion.RecesoProgramadoTermino x JOIN @Programados p ON p.IdProgramado = x.IdProgramado;
+DELETE x FROM gestion.RecesoProgramado x JOIN @Programados p ON p.IdProgramado = x.IdProgramado;
 
 -- ---------------------------------------------------------------- Empleados, usuarios, perfiles y puestos de prueba
 DECLARE @Empleados TABLE (IdEmpleado int PRIMARY KEY);
