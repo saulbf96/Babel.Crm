@@ -214,8 +214,10 @@ export async function elegirEnLista(page: Page, etiqueta: string, opcion: string
     await page.keyboard.press('Alt+ArrowDown');
   }
   // 10/12/2026: si aún no se ve (la lista se abrió y cerró, o tardó en llenarse), se cierra y se vuelve a abrir.
-  for (let intento = 0; intento < 2 && !(await elegida.isVisible({ timeout: 3000 }).catch(() => false)); intento++) {
-    await page.keyboard.press('Escape');
+  // 11/12/2026: antes de cada clic se mira si la lista YA está abierta (aria-expanded); el clic a ciegas a veces la CERRABA
+  // y la prueba se quedaba esperando una opción que no se veía (campana-propia 6, ensayo 2).
+  for (let intento = 0; intento < 4 && !(await elegida.isVisible({ timeout: 3000 }).catch(() => false)); intento++) {
+    if ((await lista.getAttribute('aria-expanded')) === 'true') continue; // abierta: solo falta que se llene
     await lista.click({ timeout: 4000 }).catch(() => lista.locator('.mat-mdc-select-trigger').dispatchEvent('click'));
   }
   await elegida.click();

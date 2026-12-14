@@ -55,7 +55,19 @@ public static class CookieSesion
             return servicios.GetRequiredService<IRepositorioSesiones>()
                 .EsVigenteAsync(idUsuario, sello, contexto.HttpContext.RequestAborted);
         });
-        if (!vigente) contexto.RejectPrincipal();
+        if (!vigente)
+        {
+            contexto.RejectPrincipal();
+            // Auditoría: la PC que quedó fuera (otra entrada, baja, bloqueo…) intentó seguir. Una vez por sello.
+            if (cache.TryGetValue($"sello-viejo:{sello:N}", out _)) return;
+            cache.Set($"sello-viejo:{sello:N}", true, TimeSpan.FromHours(12));
+            var http = contexto.HttpContext;
+            await servicios.GetRequiredService<IRepositorioSesiones>().RegistrarEventoAsync(
+                principal!.Identity?.Name ?? string.Empty, "RECHAZO_SELLO_VIEJO",
+                $"Su sesión ya no era válida y quiso seguir: {http.Request.Method} {http.Request.Path}",
+                http.Connection.RemoteIpAddress?.ToString(),
+                UnoContact.Crm.Infrastructure.Procedimientos.EjecutorProcedimientosSql.Equipo(http), http.RequestAborted);
+        }
     }
 
     private static string ClaveGeneracion(int idUsuario) => $"sesion-gen:{idUsuario}";

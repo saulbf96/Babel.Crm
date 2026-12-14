@@ -98,7 +98,11 @@ export class SeguimientoCargasService {
 
   private avisarFin(c: ResumenCarga, paso: string): void {
     if (c.estatus === 'APLICADA') this.avisos.exito(`Carga aplicada en ${c.cartera}.`);
-    else if (c.estatus === 'CANCELADA') return;
+    else if (c.estatus === 'CANCELADA') {
+      // Se canceló sola al confirmar (cambió el layout, ya hay una carga más nueva…): se dice por qué. 11/12/2026.
+      if (paso === 'APLICANDO' && c.mensaje) this.avisos.error(c.mensaje, 12000, `Carga de ${c.cartera}`);
+      return;
+    }
     else if (c.estatus === 'PREPARADA' && paso === 'LEYENDO') {
       if (!this.pantallaAbierta)
         this.avisos.exito(`El archivo de ${c.cartera} ya está listo. Entra a Carga de asignaciones para revisarlo y confirmar.`);

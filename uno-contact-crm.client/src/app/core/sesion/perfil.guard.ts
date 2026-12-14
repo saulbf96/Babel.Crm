@@ -27,7 +27,9 @@ function sinAcceso(): UrlTree | Promise<UrlTree> {
   // Primero tiene que cambiar su contraseña: ahí se le manda, SIN cerrarle la sesión (Angular corre también los
   // guardias de la ruta hija aunque gane el del padre, y cerrar aquí lo sacaría del cambio de contraseña).
   if (sesion.debeCambiarContrasena()) return router.parseUrl('/cambiar-contrasena');
-  return sesion.cerrarSesion().then(() => destino, () => destino);
+  // Auditoría: queda la pantalla que quiso abrir.
+  const pantalla = router.getCurrentNavigation()?.extractedUrl.toString() ?? '';
+  return sesion.cerrarSesion('SIN_PERMISO_URL', `Quiso abrir ${pantalla} sin permiso.`).then(() => destino, () => destino);
 }
 
 /** Si el usuario debe cambiar su contraseña, lo fuerza a esa pantalla antes de usar el CRM. */

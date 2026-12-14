@@ -3,7 +3,7 @@ import { EdicionPrograma, errorPrograma, textoCuando, textoHorario, textoPerfile
 describe('recesos programados: captura', () => {
   const hoy = '2026-12-02';
   const base: EdicionPrograma = {
-    id: null, idCartera: 1, idTipoReceso: 2, horaInicio: '14:00', horaFin: '15:00', modo: 'semana', fecha: hoy, dias: 31, activo: true,
+    id: null, idCartera: 1, nombre: 'Comida', horaInicio: '14:00', horaFin: '15:00', modo: 'semana', fecha: hoy, dias: 31, activo: true,
     todos: false, perfiles: [1],
   };
 
@@ -31,6 +31,11 @@ describe('recesos programados: captura', () => {
 
   it('detiene lo que está mal', () => {
     expect(errorPrograma({ ...base, idCartera: 0 }, hoy)).toContain('campaña');
+    // Su propio nombre (12/12/2026): obligatorio y de hasta 50 letras
+    expect(errorPrograma({ ...base, nombre: '' }, hoy)).toBe('Escribe el nombre del receso.');
+    expect(errorPrograma({ ...base, nombre: '   ' }, hoy)).toBe('Escribe el nombre del receso.');
+    expect(errorPrograma({ ...base, nombre: 'x'.repeat(51) }, hoy)).toContain('hasta 50 letras');
+    expect(errorPrograma({ ...base, nombre: 'Capacitación de calidad' }, hoy)).toBe('');
     expect(errorPrograma({ ...base, horaInicio: '' }, hoy)).toContain('a. m.');
     expect(errorPrograma({ ...base, horaFin: '03:00' }, hoy)).toContain('Revisa a. m. y p. m.');
     expect(errorPrograma({ ...base, horaFin: '14:05' }, hoy)).toContain('10 minutos');

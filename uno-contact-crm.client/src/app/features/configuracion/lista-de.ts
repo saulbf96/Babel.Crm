@@ -1,19 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { ConfiguracionService, ListaCampana, TipoListaCampana } from '../../core/configuracion/configuracion.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { AvisosService } from '../../shared/avisos/avisos.service';
 
 /**
- * Qué lista usa la campaña en la que se está: la general (solo se mira) o la suya (se edita). Puede crear la suya
- * marcando lo que usa, o volver a la general. No se elige otra campaña: para eso hay que cambiarse a ella.
+ * Qué lista usa la campaña en la que se está: la general (solo se mira) o la suya (se edita). La suya nace VACÍA y no
+ * tiene que ver con la general (12/12/2026): se agrega lo que use. También puede volver a la general. No se elige otra campaña: para eso hay que cambiarse a ella.
  */
 @Component({
   selector: 'app-lista-de',
-  imports: [MatButtonModule, MatCheckboxModule, MatIconModule],
+  imports: [MatButtonModule, MatIconModule],
   templateUrl: './lista-de.html',
   styleUrl: './configuracion.css',
 })
@@ -33,9 +32,9 @@ export class ListaDe implements OnInit {
   protected readonly campana = signal<ListaCampana | null>(null);
   protected readonly guardando = signal(false);
   protected readonly confirmarGeneral = signal(false);
-  /** Ids marcados mientras se crea la lista propia; null = panel cerrado. */
-  protected readonly marcados = signal<ReadonlySet<number> | null>(null);
-  protected readonly activas = computed(() => this.opciones().filter((o) => o.activo));
+  protected readonly confirmarPropia = signal(false);
+  /** Lista propia recién creada (o a la que le quitaron todo): se avisa que hay que agregar. */
+  protected readonly vacia = computed(() => this.opciones().length === 0);
 
   ngOnInit(): void {
     void this.cargar();
@@ -57,21 +56,8 @@ export class ListaDe implements OnInit {
     this.cambio.emit(c);
   }
 
-  protected abrirCrear(): void {
-    this.marcados.set(new Set(this.activas().map((o) => o.id)));
-  }
-
-  protected marcar(id: number, si: boolean): void {
-    const s = new Set(this.marcados());
-    if (si) s.add(id);
-    else s.delete(id);
-    this.marcados.set(s);
-  }
-
   protected async crear(c: ListaCampana): Promise<void> {
-    const ids = [...(this.marcados() ?? [])];
-    if (!ids.length) return this.avisos.aviso('Marca al menos una opción.');
-    await this.cambiar(() => this.servicio.crearLista(this.tipo(), c.idCartera, ids), `${c.nombre} ya tiene su propia lista.`);
+    await this.cambiar(() => this.servicio.crearLista(this.tipo(), c.idCartera), `${c.nombre} ya tiene su propia lista (vacía): agrega lo que use.`);
   }
 
   protected async volverAGeneral(c: ListaCampana): Promise<void> {
@@ -83,13 +69,13 @@ export class ListaDe implements OnInit {
     this.guardando.set(true);
     try {
       const c = await accion();
-      this.marcados.set(null);
       this.avisos.exito(exito);
       this.poner(c);
     } catch (e) {
       this.avisos.error(this.mensaje(e, 'No se pudo guardar.'));
     } finally {
       this.confirmarGeneral.set(false);
+      this.confirmarPropia.set(false);
       this.guardando.set(false);
     }
   }
@@ -98,3 +84,4 @@ export class ListaDe implements OnInit {
     return e instanceof HttpErrorResponse ? (e.error?.title ?? porDefecto) : porDefecto;
   }
 }
+

@@ -12,7 +12,7 @@ describe('Configuración por campaña', () => {
     { id: 3, nombre: 'Vieja', activo: false },
   ];
 
-  async function abrir(propia: boolean) {
+  async function abrir(propia: boolean, lista = opciones) {
     const servicio = {
       lista: vi.fn().mockResolvedValue(legal(propia)),
       crearLista: vi.fn().mockResolvedValue(legal(true)),
@@ -28,7 +28,7 @@ describe('Configuración por campaña', () => {
     });
     const f = TestBed.createComponent(ListaDe);
     f.componentRef.setInput('tipo', 'LUGAR_PAGO');
-    f.componentRef.setInput('opciones', opciones);
+    f.componentRef.setInput('opciones', lista);
     const elegidas: ListaCampana[] = [];
     f.componentInstance.cambio.subscribe((l) => elegidas.push(l));
     const pantalla = f.nativeElement as HTMLElement;
@@ -47,10 +47,6 @@ describe('Configuración por campaña', () => {
         [...pantalla.querySelectorAll('button')].find((b) => b.textContent!.includes(texto))!.click();
         await listo();
       },
-      casilla: async (i: number) => {
-        pantalla.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[i].click();
-        await listo();
-      },
     };
   }
 
@@ -62,27 +58,32 @@ describe('Configuración por campaña', () => {
     expect(p.pantalla.textContent).toContain('Lista de LEGAL');
   });
 
-  it('la campaña crea su lista solo con lo marcado; lo inactivo no se ofrece', async () => {
+  // 12/12/2026: la lista propia es propia: nace vacía, no se marca ni se copia nada de la general
+  it('crear lista propia pide confirmación y la crea VACÍA, sin casillas de la general', async () => {
     const p = await abrir(false);
     expect(p.elegidas.at(-1)).toEqual({ idCartera: 14, nombre: 'LEGAL', propia: false });
     await p.boton('Crear lista propia');
-    expect(p.pantalla.querySelectorAll('input[type=checkbox]').length).toBe(2);
+    expect(p.pantalla.querySelectorAll('input[type=checkbox]').length).toBe(0);
+    expect(p.pantalla.textContent).toContain('Empieza vacía');
     expect(p.servicio.crearLista).not.toHaveBeenCalled(); // nada se guarda solo
-    await p.casilla(0);
-    await p.boton('Guardar');
-    expect(p.servicio.crearLista).toHaveBeenCalledWith('LUGAR_PAGO', 14, [2]);
+    await p.boton('Sí, crear');
+    expect(p.servicio.crearLista).toHaveBeenCalledWith('LUGAR_PAGO', 14);
     expect(p.elegidas.at(-1)?.propia).toBe(true);
     expect(p.pantalla.textContent).toContain('Lista de LEGAL');
+    expect(p.avisos.exito).toHaveBeenCalledWith('LEGAL ya tiene su propia lista (vacía): agrega lo que use.');
   });
 
-  it('sin nada marcado avisa y no guarda', async () => {
+  it('"No" no crea nada', async () => {
     const p = await abrir(false);
     await p.boton('Crear lista propia');
-    await p.casilla(0);
-    await p.casilla(1);
-    await p.boton('Guardar');
-    expect(p.avisos.aviso).toHaveBeenCalled();
+    await p.boton('No');
     expect(p.servicio.crearLista).not.toHaveBeenCalled();
+    expect(p.pantalla.textContent).toContain('Usa la lista general');
+  });
+
+  it('lista propia vacía avisa que hay que agregar', async () => {
+    const p = await abrir(true, []);
+    expect(p.pantalla.querySelector('[role="status"]')?.textContent).toContain('está vacía');
   });
 
   it('volver a la general pide confirmación', async () => {

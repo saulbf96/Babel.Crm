@@ -51,8 +51,9 @@ export class ConfiguracionService {
   }
 
   /** Crea la lista propia con lo marcado de la general. */
-  crearLista(tipo: TipoListaCampana, idCartera: number, ids: number[]): Promise<ListaCampana> {
-    return firstValueFrom(this.http.post<ListaCampana>(`/api/configuracion/listas/${tipo}/${idCartera}`, { ids }));
+  /** La lista propia nace vacía (12/12/2026): no se copia nada de la general. */
+  crearLista(tipo: TipoListaCampana, idCartera: number): Promise<ListaCampana> {
+    return firstValueFrom(this.http.post<ListaCampana>(`/api/configuracion/listas/${tipo}/${idCartera}`, { ids: [] }));
   }
 
   quitarLista(tipo: TipoListaCampana, idCartera: number): Promise<ListaCampana> {

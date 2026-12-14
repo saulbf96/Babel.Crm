@@ -9,6 +9,19 @@ test('contraseña equivocada avisa y no entra', async ({ page }) => {
   await expect(page).toHaveURL(/\/acceso/);
 });
 
+// 11/12/2026 (bug del usuario): con un usuario que NO existe decía "El usuario se bloqueó por intentos fallidos".
+// Un usuario que no existe nunca se "bloquea": siempre dice incorrectos (o, al seguir, que espere por demasiados intentos).
+test('usuario que no existe: por más intentos NUNCA dice que se bloqueó', async ({ page }) => {
+  const fantasma = `NOEXISTE${Date.now() % 100000}`;
+  for (let i = 1; i <= 4; i++) {
+    await intentarEntrar(page, fantasma, `Equivocada${i}!`);
+    const alerta = page.getByRole('alert');
+    await expect(alerta).toContainText(/incorrectos|Demasiados intentos/);
+    await expect(alerta).not.toContainText('se bloqueó');
+    await expect(page).toHaveURL(/\/acceso/);
+  }
+});
+
 test('el usuario se escribe en mayúsculas', async ({ page }) => {
   await page.goto('/acceso');
   await page.getByLabel('Usuario').fill(gestor().usuario.toLowerCase());

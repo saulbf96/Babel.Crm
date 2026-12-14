@@ -43,7 +43,7 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
       opciones: lista(),
       reglas: vi.fn().mockResolvedValue(null),
       productividad: vi.fn().mockResolvedValue(null),
-      cuenta: vi.fn().mockResolvedValue({ idCuenta: 1, numeroCuenta: 'PRUEBA-1', saldo: 100 }),
+      cuenta: vi.fn().mockResolvedValue({ idCuenta: 1, numeroCuenta: 'PRUEBA-1', saldo: 100, activo: true }),
       datosCampana: lista(),
       telefonos: lista(),
       gestiones: lista(),
@@ -59,7 +59,7 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
         { provide: GestionService, useValue: servicio },
         { provide: HerramientasService, useValue: { agenda: lista(), negociaciones: lista() } },
         { provide: RecesoService, useValue: { activo: signal(null), tipos: signal([]), ocupado: signal(false) } },
-        { provide: SesionService, useValue: { sesion: signal({ cartera: 'PRUEBA' }), tienePermiso: () => true } },
+        { provide: SesionService, useValue: { sesion: signal({ cartera: 'PRUEBA' }), tienePermiso: () => true, esRoot: () => false } },
         { provide: AvisosService, useValue: avisos },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ id: '1' }) } } },
       ],
@@ -121,6 +121,18 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
     expect((fixture.componentInstance as unknown as { gestiones: () => unknown[] }).gestiones()).toEqual([enHistorial]);
   });
 
+  it('cuenta que ya no viene en la carga de hoy: franja de solo consulta y nada para capturar (11/12/2026)', async () => {
+    servicio['cuenta'].mockResolvedValue({ idCuenta: 1, numeroCuenta: 'PRUEBA-1', saldo: 100, activo: false });
+    await abrirCuenta();
+    const html = fixture.nativeElement as HTMLElement;
+    const boton = (texto: string) => [...html.querySelectorAll('button')].find((b) => b.textContent?.includes(texto)) ?? null;
+    expect(html.querySelector('[role="alert"]')?.textContent).toContain('Esta cuenta ya no viene en la asignación de hoy');
+    expect(html.querySelector('[aria-label="Historial de la cuenta"]')).not.toBeNull();
+    expect(boton('Guardar gestión')).toBeNull();
+    expect(boton('Agregar teléfono')).toBeNull();
+    expect(html.querySelector('textarea')).toBeNull();
+  });
+
   it('al abrir una cuenta ya gestionada hoy: solo la franja azul, sin ventana', async () => {
     servicio['gestiones'].mockResolvedValue([enHistorial]);
     await abrirCuenta();
@@ -156,7 +168,7 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
 
     beforeEach(() =>
       TestBed.overrideProvider(SesionService, {
-        useValue: { sesion: signal({ cartera: 'PRUEBA' }), usuario: () => 'LUIS', tienePermiso: () => true, consumirAnimacionInicio: () => false },
+        useValue: { sesion: signal({ cartera: 'PRUEBA' }), usuario: () => 'LUIS', tienePermiso: () => true, esRoot: () => false, consumirAnimacionInicio: () => false },
       }),
     );
 

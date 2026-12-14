@@ -62,6 +62,22 @@ builder.Services.AddAuthorization(opciones =>
 builder.Services.AddRateLimiter(opciones =>
 {
     opciones.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // Auditoría de sesiones: demasiados intentos desde una PC (posible prueba de contraseñas).
+    opciones.OnRejected = async (contexto, cancelacion) =>
+    {
+        var http = contexto.HttpContext;
+        try
+        {
+            await http.RequestServices.GetRequiredService<UnoContact.Crm.Application.Acceso.IRepositorioSesiones>().RegistrarEventoAsync(
+                "(límite)", "LIMITE_INTENTOS", $"Demasiados intentos desde esta PC: {http.Request.Method} {http.Request.Path}",
+                http.Connection.RemoteIpAddress?.ToString(),
+                UnoContact.Crm.Infrastructure.Procedimientos.EjecutorProcedimientosSql.Equipo(http), cancelacion);
+        }
+        catch (Exception ex)
+        {
+            http.RequestServices.GetRequiredService<ILogger<Program>>().LogError(ex, "No se pudo registrar el límite de intentos");
+        }
+    };
     opciones.AddPolicy(AccesoController.PoliticaLimiteAcceso, contexto =>
         RateLimitPartition.GetFixedWindowLimiter(
             contexto.Connection.RemoteIpAddress?.ToString() ?? "sin-ip",
@@ -79,6 +95,8 @@ var app = builder.Build();
 // La bitácora de peticiones va ANTES del manejador de errores: así registra la respuesta real (un rechazo
 // controlado es 400) y no un 500 con todo el detalle por cada validación.
 app.UseSerilogRequestLogging();
+// Auditoría de TODA petición a /api (antes del manejador de errores: guarda el código real de la respuesta).
+app.UseMiddleware<AuditoriaPeticiones>();
 app.UseExceptionHandler();
 if (!app.Environment.IsDevelopment())
 {

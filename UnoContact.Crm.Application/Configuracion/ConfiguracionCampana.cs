@@ -51,9 +51,8 @@ public sealed class ServicioConfiguracionCampana(IRepositorioConfiguracionCampan
         ArgumentNullException.ThrowIfNull(solicitud);
         var t = TipoValido(tipo);
         ValidarCampana(idCartera);
-        var ids = (solicitud.Ids ?? []).Where(i => i > 0).Distinct().ToList();
-        if (ids.Count == 0) throw new ArgumentException("Elige al menos una opción.", nameof(solicitud));
-        await repositorio.CrearListaAsync(t, idCartera, string.Join(',', ids), usuario.Usuario, cancelacion);
+        // 12/12/2026: la lista propia nace VACÍA; no se copia nada de la general (Ids ya no se usa).
+        await repositorio.CrearListaAsync(t, idCartera, string.Empty, usuario.Usuario, cancelacion);
         return await ConsultarListaAsync(t, idCartera, cancelacion);
     }
 

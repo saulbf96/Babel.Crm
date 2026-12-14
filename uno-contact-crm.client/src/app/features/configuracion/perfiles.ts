@@ -51,6 +51,8 @@ export class Perfiles implements OnInit {
 
   protected readonly cargando = signal(true);
   protected readonly guardando = signal(false);
+  /** Por qué no se guardó: se queda escrito en el panel (el aviso emergente se cerraba solo y parecía que Guardar no hacía nada). */
+  protected readonly errorEdicion = signal('');
   protected readonly perfiles = signal<PerfilAdmin[]>([]);
   protected readonly opciones = signal<OpcionPermiso[]>([]);
   protected readonly editables = this.sesion.permisosQuePuedeDar();
@@ -85,11 +87,13 @@ export class Perfiles implements OnInit {
 
   // ---------------- Editar / Nuevo
   protected nuevo(): void {
+    this.errorEdicion.set('');
     this.confirmarEliminar.set(null);
     this.edicion.set({ idPerfil: null, nombre: '', descripcion: '', activo: true, permisos: [], usuarios: 0 });
   }
 
   protected editar(p: PerfilAdmin): void {
+    this.errorEdicion.set('');
     this.confirmarEliminar.set(null);
     this.edicion.set({
       idPerfil: p.idPerfil,
@@ -102,6 +106,7 @@ export class Perfiles implements OnInit {
   }
 
   protected cancelar(): void {
+    this.errorEdicion.set('');
     this.edicion.set(null);
   }
 
@@ -112,16 +117,17 @@ export class Perfiles implements OnInit {
   protected async guardar(): Promise<void> {
     const e = this.edicion();
     if (!e || this.guardando()) return;
+    this.errorEdicion.set('');
     const nombre = e.nombre.trim();
-    if (!nombre) return this.avisos.aviso('Escribe el nombre del perfil.');
+    if (!nombre) return this.errorEdicion.set('Escribe el nombre del perfil.');
     if (this.perfiles().some((p) => p.idPerfil !== e.idPerfil && p.nombre.trim().toUpperCase() === nombre.toUpperCase()))
-      return this.avisos.aviso(`Ya existe el perfil "${nombre}".`);
+      return this.errorEdicion.set(`Ya existe el perfil "${nombre}".`);
     if (!e.activo && e.usuarios > 0)
-      return this.avisos.aviso(
+      return this.errorEdicion.set(
         `${e.usuarios} persona${e.usuarios === 1 ? '' : 's'} tienen este perfil. Cámbialas de perfil antes de desactivarlo, o se quedarían sin acceso.`,
       );
     if (e.permisos.length === 0)
-      return this.avisos.aviso('Marca al menos un permiso; si no, quien tenga este perfil no podrá hacer nada.');
+      return this.errorEdicion.set('Marca al menos un permiso; si no, quien tenga este perfil no podrá hacer nada.');
 
     this.guardando.set(true);
     try {

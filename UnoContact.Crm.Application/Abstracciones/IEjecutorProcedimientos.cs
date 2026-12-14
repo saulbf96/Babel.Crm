@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 
 namespace UnoContact.Crm.Application.Abstracciones;
 
@@ -30,4 +31,11 @@ public interface IEjecutorProcedimientos
         string procedimiento,
         IEnumerable<ParametroSp> parametros,
         CancellationToken cancelacion = default);
+
+    /// <summary>
+    /// Abre (si hace falta) la conexión de la petición y le pone el contexto de auditoría (quién, IP, equipo).
+    /// Para el código que necesita la conexión directa (SqlBulkCopy, tiempos de espera largos): sin esto, los
+    /// triggers registran el cambio como "DIRECTO" en vez de a nombre del usuario (hallado 11/12/2026 en Carga: aplicar).
+    /// </summary>
+    Task<DbConnection> ConexionConAuditoriaAsync(CancellationToken cancelacion = default);
 }

@@ -24,16 +24,16 @@ public sealed record EstadoRecesoProgramado(
 
 /// <summary>Renglón de Configuración → Recesos → Programados. Horas "HH:mm", fecha "yyyy-MM-dd".</summary>
 public sealed record RecesoProgramadoAdmin(
-    int IdProgramado, byte IdCartera, string Campana, byte IdTipoReceso, string TipoReceso,
+    int IdProgramado, byte IdCartera, string Campana, string Nombre,
     string HoraInicio, string HoraFin, string? Fecha, byte? Dias, bool Activo, string Usuario, string Estado, int Personas,
     bool Todos, IReadOnlyList<byte> Perfiles);
 
 /// <summary>
-/// Alta (IdProgramado null) o edición. Se manda Fecha (una vez) o Dias (cada semana; lunes 1 … domingo 64),
-/// y a quién: Todos, o la lista de Perfiles.
+/// Alta (IdProgramado null) o edición. Lleva su propio Nombre (12/12/2026: ya no se elige de Tipos de receso).
+/// Se manda Fecha (una vez) o Dias (cada semana; lunes 1 … domingo 64), y a quién: Todos, o la lista de Perfiles.
 /// </summary>
 public sealed record SolicitudRecesoProgramado(
-    int? IdProgramado, byte IdCartera, byte IdTipoReceso, string? HoraInicio, string? HoraFin, string? Fecha, byte? Dias, bool Activo = true,
+    int? IdProgramado, byte IdCartera, string? Nombre, string? HoraInicio, string? HoraFin, string? Fecha, byte? Dias, bool Activo = true,
     bool Todos = false, IReadOnlyList<byte>? Perfiles = null);
 
 public sealed record PersonaEnReceso(long IdReceso, string Nombre, DateTime Inicio);
@@ -74,6 +74,8 @@ public interface IServicioRecesosProgramados
 public sealed class ServicioRecesosProgramados(
     IRepositorioRecesosProgramados repositorio, IUsuarioActual usuario) : IServicioRecesosProgramados
 {
+    public const int MaxNombre = 50;
+
     /// <summary>ROOT no es empleado: siempre queda alguien que puede terminar un receso aunque sea para todos.</summary>
     private bool Aplica => !usuario.EsRoot && usuario.IdEmpleado > 0 && usuario.IdCartera is >= 1 and <= 255;
 
@@ -99,7 +101,9 @@ public sealed class ServicioRecesosProgramados(
         if (solicitud.IdCartera == 0 || solicitud.IdCartera != usuario.IdCartera)
             throw new ArgumentException($"Solo puedes programar en la campaña en la que estás ({usuario.Cartera}). Actualiza la página.");
         if (solicitud.IdProgramado is { } id) await PropioAsync(id, cancelacion);
-        if (solicitud.IdTipoReceso == 0) throw new ArgumentException("Elige el receso.");
+        var nombre = string.Join(' ', (solicitud.Nombre ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        if (nombre.Length == 0) throw new ArgumentException("Escribe el nombre del receso.");
+        if (nombre.Length > MaxNombre) throw new ArgumentException($"El nombre del receso puede tener hasta {MaxNombre} letras.");
 
         var inicio = Hora(solicitud.HoraInicio, "de inicio");
         var fin = Hora(solicitud.HoraFin, "de regreso");
@@ -117,7 +121,7 @@ public sealed class ServicioRecesosProgramados(
             throw new ArgumentException("Elige a quién se le activa: al menos un perfil.");
 
         await repositorio.GuardarAsync(
-            solicitud with { Perfiles = perfiles, Fecha = tieneFecha ? solicitud.Fecha : null, Dias = tieneFecha ? null : solicitud.Dias },
+            solicitud with { Nombre = nombre, Perfiles = perfiles, Fecha = tieneFecha ? solicitud.Fecha : null, Dias = tieneFecha ? null : solicitud.Dias },
             usuario.Usuario, cancelacion);
         return await ConsultarAsync(cancelacion);
     }

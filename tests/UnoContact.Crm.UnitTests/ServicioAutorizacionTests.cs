@@ -153,11 +153,11 @@ public sealed class ServicioAutorizacionTests
         public Task<ReusoContrasena> RevisarReusoAsync(int idUsuario, string contrasena, int recordadas, CancellationToken cancelacion) =>
             Task.FromResult(ReusoContrasena.Ninguno);
 
-        public Task BloquearAsync(string usuario, string ip, string equipo, byte intentos, CancellationToken cancelacion)
+        public Task<bool> BloquearAsync(string usuario, string ip, string equipo, byte intentos, CancellationToken cancelacion)
         {
             Bloqueado = true;
             EquipoBloqueo = equipo;
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task CambiarContrasenaAsync(int idUsuario, string contrasenaNueva, CancellationToken cancelacion) => Task.CompletedTask;
@@ -194,7 +194,7 @@ public sealed class ServicioAutorizacionTests
             Task.FromResult<IReadOnlyList<PersonalCartera>>([]);
         public Task<IReadOnlyList<CarteraDto>> ConsultarDestinosAsync(CancellationToken cancelacion = default) =>
             Task.FromResult<IReadOnlyList<CarteraDto>>([]);
-        public Task<ResultadoAsignacion> AsignarAsync(SolicitudAsignacionPersonal solicitud, int idUsuario, byte? idCarteraOrigen, string usuario, CancellationToken cancelacion = default) =>
+        public Task<ResultadoAsignacion> AsignarAsync(SolicitudAsignacionPersonal solicitud, int idUsuario, byte? idCarteraOrigen, string usuario, bool deMisCampanas = false, CancellationToken cancelacion = default) =>
             Task.FromResult(new ResultadoAsignacion(0, 0, "ok"));
     }
 }

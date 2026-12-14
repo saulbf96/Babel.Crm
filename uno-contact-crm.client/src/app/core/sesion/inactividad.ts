@@ -128,7 +128,7 @@ export class InactividadService {
     if (this.cerrando) return;
     this.cerrando = true;
     this.detener();
-    await this.sesion.cerrarSesion().catch(() => undefined); // aunque el servidor ya la haya vencido, limpia la sesión local
+    await this.sesion.cerrarSesion('EXPIRO_INACTIVIDAD').catch(() => undefined); // aunque el servidor ya la haya vencido, limpia la sesión local
     await this.router.navigateByUrl(ACCESO_SESION_EXPIRADA);
   }
 }

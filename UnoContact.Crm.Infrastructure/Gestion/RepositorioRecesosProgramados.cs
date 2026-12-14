@@ -35,8 +35,7 @@ public sealed class RepositorioRecesosProgramados(IEjecutorProcedimientos ejecut
                 Convert.ToInt32(r["IdProgramado"]),
                 Convert.ToByte(r["IdCartera"]),
                 Texto(r["Campana"]),
-                Convert.ToByte(r["IdTipoReceso"]),
-                Texto(r["TipoReceso"]),
+                Texto(r["Nombre"]),
                 Texto(r["HoraInicio"]),
                 Texto(r["HoraFin"]),
                 r["Fecha"] is DBNull ? null : Texto(r["Fecha"]),
@@ -55,7 +54,7 @@ public sealed class RepositorioRecesosProgramados(IEjecutorProcedimientos ejecut
             [
                 new ParametroSp("IdProgramado", s.IdProgramado, DbType.Int32),
                 new ParametroSp("IdCartera", s.IdCartera, DbType.Byte),
-                new ParametroSp("IdTipoReceso", s.IdTipoReceso, DbType.Byte),
+                new ParametroSp("Nombre", s.Nombre, DbType.AnsiString, 50),
                 new ParametroSp("HoraInicio", s.HoraInicio, DbType.AnsiString, 5),
                 new ParametroSp("HoraFin", s.HoraFin, DbType.AnsiString, 5),
                 new ParametroSp("Fecha", s.Fecha, DbType.AnsiString, 10),

@@ -86,6 +86,35 @@ public sealed class ServicioAccesoTests
             new(new DateOnly(2026, 11, 26).ToDateTime(Hora), TimeSpan.Zero);
     }
 
+    // ---------- Auditoría de sesiones: cada rechazo dice POR QUÉ (10/12/2026) ----------
+    [Fact]
+    public async Task Rechazos_traen_su_evento_para_la_auditoria()
+    {
+        Assert.Equal("ACCESO_VACIO", (await CrearServicio().IniciarSesionAsync(Solicitud(contrasena: ""))).Evento);
+
+        _repositorio.Usuario = null; // contraseña equivocada (o usuario que no existe: lo distingue la base)
+        Assert.Equal("CONTRASENA_MAL", (await CrearServicio().IniciarSesionAsync(Solicitud())).Evento);
+
+        _repositorio.Usuario = UsuarioPrueba with { Activo = false };
+        Assert.Equal("INTENTO_INACTIVO", (await CrearServicio().IniciarSesionAsync(Solicitud())).Evento);
+
+        _repositorio.Usuario = ConHorario;
+        _reloj.Hora = new TimeOnly(20, 0);
+        Assert.Equal("FUERA_HORARIO", (await CrearServicio().IniciarSesionAsync(Solicitud())).Evento);
+
+        _repositorio.BloqueadoEnBase = true;
+        Assert.Equal("INTENTO_BLOQUEADO", (await CrearServicio().IniciarSesionAsync(Solicitud())).Evento);
+    }
+
+    [Fact]
+    public async Task Entrada_correcta_no_trae_evento_de_rechazo()
+    {
+        _repositorio.Usuario = UsuarioPrueba;
+        var r = await CrearServicio().IniciarSesionAsync(Solicitud());
+        Assert.True(r.Exitoso);
+        Assert.Null(r.Evento);
+    }
+
     private static SolicitudAcceso Solicitud(string usuario = "prueba", string contrasena = "secreta") =>
         new(usuario, contrasena, "10.0.0.1", "CRM-WEB");
 
@@ -138,6 +167,20 @@ public sealed class ServicioAccesoTests
         Assert.Equal(ServicioAcceso.MensajeBloqueado, resultado.Mensaje);
         Assert.False(_repositorio.Bloqueado);          // no se registra otro bloqueo
         Assert.Null(_repositorio.UltimoUsuario);       // ni siquiera revisa la contraseña
+    }
+
+    [Fact]
+    public async Task Usuario_que_no_existe_nunca_dice_bloqueado()
+    {
+        _repositorio.Usuario = null;
+        _repositorio.Existe = false;
+        var servicio = CrearServicio();
+        for (var i = 0; i < 7; i++)
+        {
+            var r = await servicio.IniciarSesionAsync(Solicitud());
+            Assert.False(r.UsuarioBloqueado);
+            Assert.Equal(ServicioAcceso.MensajeInvalido, r.Mensaje);
+        }
     }
 
     [Fact]
@@ -235,10 +278,14 @@ public sealed class ServicioAccesoTests
         public Task<ReusoContrasena> RevisarReusoAsync(int idUsuario, string contrasena, int recordadas, CancellationToken cancelacion) =>
             Task.FromResult(ReusoContrasena.Ninguno);
 
-        public Task BloquearAsync(string usuario, string ip, string equipo, byte intentos, CancellationToken cancelacion)
+        /// <summary>false = el usuario no existe en la base (BloquearAsync no bloquea nada).</summary>
+        public bool Existe { get; set; } = true;
+
+        public Task<bool> BloquearAsync(string usuario, string ip, string equipo, byte intentos, CancellationToken cancelacion)
         {
+            if (!Existe) return Task.FromResult(false);
             Bloqueado = true;
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task CambiarContrasenaAsync(int idUsuario, string contrasenaNueva, CancellationToken cancelacion) =>

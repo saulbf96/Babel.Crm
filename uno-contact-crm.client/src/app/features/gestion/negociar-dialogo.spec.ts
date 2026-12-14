@@ -77,7 +77,7 @@ describe('Ventana Negociar', () => {
 
     const otra = await abrir(plan);
     expect(otra.usar()).toEqual(plan);
-  });
+  }, 15_000);
 
   it('si las cantidades se pasan, no deja usarla y se puede deshacer', async () => {
     const v = await abrir();

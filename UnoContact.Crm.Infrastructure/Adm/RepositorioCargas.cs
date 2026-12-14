@@ -11,7 +11,7 @@ namespace UnoContact.Crm.Infrastructure.Adm;
 /// Carga de asignaciones (Cuadre) en BABEL_UNIFICADA (script 29_adm_carga_cuadre.sql).
 /// Las filas pasan a la temporal con SqlBulkCopy (70 mil filas en segundos, no fila por fila).
 /// </summary>
-public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor, UnoContactDbContext contexto) : IRepositorioCargas
+public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor) : IRepositorioCargas
 {
 
     /// <summary>Aplicar toca decenas de miles de cuentas y teléfonos: más tiempo que el límite general.</summary>
@@ -200,9 +200,8 @@ public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor, UnoConta
 
     private async Task<SqlConnection> ConexionAsync(CancellationToken cancelacion)
     {
-        var conexion = (SqlConnection)contexto.Database.GetDbConnection();
-        if (conexion.State != ConnectionState.Open) await contexto.Database.OpenConnectionAsync(cancelacion);
-        return conexion;
+        // Con el contexto de auditoría puesto: así los cambios de la carga quedan a nombre de quien la aplica.
+        return (SqlConnection)await ejecutor.ConexionConAuditoriaAsync(cancelacion);
     }
 
     private static string? Texto(object valor) => valor is DBNull ? null : Convert.ToString(valor);

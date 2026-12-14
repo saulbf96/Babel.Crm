@@ -763,3 +763,13 @@
 .negociacion span {
   flex: 1;
 }
+
+/* ROOT no es empleado: ve la cuenta pero no guarda (12/12/2026). */
+.nota-root {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #92400e;
+}

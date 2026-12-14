@@ -90,7 +90,7 @@ public sealed class ServicioHerramientas(
     private int Empleado()
     {
         if (usuario.IdEmpleado <= 0)
-            throw new InvalidOperationException("La sesión no tiene un empleado válido.");
+            throw new ArgumentException(ServicioGestion.SinEmpleado); // ROOT: 400 con el porqué, no 500
         return usuario.IdEmpleado;
     }
 

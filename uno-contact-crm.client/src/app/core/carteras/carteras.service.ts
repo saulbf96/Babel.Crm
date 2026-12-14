@@ -25,6 +25,11 @@ export class CarterasService {
   }
 
   /** Cambia la campaña principal de los empleados a idCartera (la anterior se quita). */
+  /** "Moverlo a <mi campaña>": lo trae a la campaña de la sesión (si también tengo acceso a la suya). */
+  traer(idEmpleado: number): Promise<ResultadoAsignacion> {
+    return firstValueFrom(this.http.post<ResultadoAsignacion>(`/api/carteras/traer/${idEmpleado}`, null));
+  }
+
   asignar(idCartera: number, idsEmpleados: number[]): Promise<ResultadoAsignacion> {
     return firstValueFrom(
       this.http.post<ResultadoAsignacion>(`/api/carteras/${idCartera}/asignar`, { idsEmpleados }),

@@ -1,8 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import {
-  admin, codigoApi, crearEmpleadoPrueba, entrarComo, intentarEntrar, jsonApi, ventanaDe, type EmpleadoPrueba,
+  admin, CAMPANA_PRUEBA, codigoApi, crearEmpleadoPrueba, entrarComo, intentarEntrar, jsonApi, ventanaDe, type EmpleadoPrueba,
 } from './ayudantes';
-import { guardarEstado, leerEstado, limpiarUnaVez } from './limpieza';
+import { consultarBase, guardarEstado, leerEstado, limpiarUnaVez } from './limpieza';
 
 // GUARDA: matriz COMPLETA de permisos. Se crea un perfil de prueba y un empleado con ese perfil; para cada permiso
 // el perfil se deja SOLO con ese permiso y el empleado entra de nuevo. Se revisa que:
@@ -209,6 +209,124 @@ test('bloquearlo A MANO con la sesión abierta lo saca en segundos; desbloqueado
   const otra = await ventanaDe(page, empleado);
   expect(await codigoApi(otra, 'GET', '/api/sesion')).toBe(200);
   await otra.context().close();
+});
+
+// ---------------------------------------------------------------- reglas de "quién puede" que no son una pantalla (11/12/2026)
+const CRM = { 'X-UnoContact-Crm': '1' };
+/** Llama la API y regresa estatus y texto (para revisar el mensaje). */
+async function llamar(p: Page, metodo: 'GET' | 'POST', url: string, data?: unknown): Promise<{ estatus: number; texto: string }> {
+  const r = await p.request.fetch(url, { method: metodo, data, headers: CRM, failOnStatusCode: false });
+  return { estatus: r.status(), texto: await r.text() };
+}
+const NO_EXISTE = 999_999_999_999; // cuenta/gestión/promesa que no existe: la regla se revisa ANTES de tocar datos
+const MOTIVO = 'Prueba Playwright de permisos y autorizaciones';
+function hoy(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+test('sin "Negociar": no puede guardar una negociación CON descuento; con el permiso, esa regla ya no lo detiene', async ({ page }) => {
+  const promesa = (descuento: number) => ({
+    idCuenta: NO_EXISTE, idGestion: null, monto: 100, fechaPromesa: hoy(),
+    lugarPago: null, fuenteIngreso: null, razonMora: null, notas: null, idTipoGestion: 0,
+    negociacion: { saldo: 1000, porcentajeDescuento: descuento, frecuencia: null, pagos: [{ numero: 1, fecha: hoy(), monto: 100 }] },
+  });
+  await ponerPermisos(page, idPerfil, ['gestion-nueva']);
+  let p = await ventanaDe(page, empleado);
+  const sin = await llamar(p, 'POST', `/api/gestion/cuentas/${NO_EXISTE}/promesas`, promesa(10));
+  expect(sin.estatus).toBe(400);
+  expect(sin.texto).toContain('No tienes permiso para negociar');
+  // Un plan SIN descuento (por lo que debe) lo puede hacer cualquier gestor: no lo detiene el permiso
+  const plan = await llamar(p, 'POST', `/api/gestion/cuentas/${NO_EXISTE}/promesas`, promesa(0));
+  expect(plan.texto).not.toContain('permiso para negociar');
+  await p.context().close();
+
+  await ponerPermisos(page, idPerfil, ['gestion-nueva', 'gestion-negociar']);
+  p = await ventanaDe(page, empleado);
+  const con = await llamar(p, 'POST', `/api/gestion/cuentas/${NO_EXISTE}/promesas`, promesa(10));
+  expect(con.estatus).not.toBe(403);
+  expect(con.texto).not.toContain('permiso para negociar');
+  await p.context().close();
+});
+
+test('anular: sin el permiso pide autorización, y quien autoriza TAMBIÉN debe tener el permiso', async ({ page }) => {
+  const url = `/api/gestion/cuentas/${NO_EXISTE}/gestiones/${NO_EXISTE}/anular`;
+  await ponerPermisos(page, idPerfil, ['gestion-nueva']);
+  let p = await ventanaDe(page, empleado);
+  // Sin autorizador: lo pide
+  const sinNadie = await llamar(p, 'POST', url, { motivo: MOTIVO });
+  expect(sinNadie.texto).toContain('quien autoriza');
+  // Autoriza alguien SIN el permiso (él mismo): no vale
+  const sinPermiso = await llamar(p, 'POST', url, { motivo: MOTIVO, usuarioAutoriza: empleado.usuario, contrasenaAutoriza: empleado.contrasena });
+  expect(sinPermiso.estatus).toBe(400);
+  expect(sinPermiso.texto).toContain('Ese usuario no puede autorizar esta acción');
+  // Autoriza el administrador (sí lo tiene): pasa la autorización (luego dice que esa gestión no existe)
+  const conAdmin = await llamar(p, 'POST', url, { motivo: MOTIVO, usuarioAutoriza: admin().usuario, contrasenaAutoriza: admin().contrasena });
+  expect(conAdmin.texto).not.toContain('no puede autorizar');
+  expect(conAdmin.texto).not.toContain('quien autoriza');
+  await p.context().close();
+
+  // CON el permiso: ya no pide autorización
+  await ponerPermisos(page, idPerfil, ['gestion-nueva', 'gestion-anular']);
+  p = await ventanaDe(page, empleado);
+  const conPermiso = await llamar(p, 'POST', url, { motivo: MOTIVO });
+  expect(conPermiso.estatus).not.toBe(403);
+  expect(conPermiso.texto).not.toContain('quien autoriza');
+  await p.context().close();
+});
+
+test('cancelar promesa en Gestión: sin "Promesas" pide autorización de alguien que SÍ tenga "Promesas"', async ({ page }) => {
+  const url = `/api/gestion/cuentas/${NO_EXISTE}/promesas/${NO_EXISTE}/cancelar`;
+  await ponerPermisos(page, idPerfil, ['gestion-nueva']);
+  let p = await ventanaDe(page, empleado);
+  const sinPermiso = await llamar(p, 'POST', url, { motivo: MOTIVO, usuarioAutoriza: empleado.usuario, contrasenaAutoriza: empleado.contrasena });
+  expect(sinPermiso.estatus).toBe(400);
+  expect(sinPermiso.texto).toContain('Ese usuario no puede autorizar esta acción');
+  const conAdmin = await llamar(p, 'POST', url, { motivo: MOTIVO, usuarioAutoriza: admin().usuario, contrasenaAutoriza: admin().contrasena });
+  expect(conAdmin.texto).not.toContain('no puede autorizar');
+  await p.context().close();
+
+  await ponerPermisos(page, idPerfil, ['gestion-nueva', 'promesas']);
+  p = await ventanaDe(page, empleado);
+  const conPermiso = await llamar(p, 'POST', url, { motivo: MOTIVO });
+  expect(conPermiso.estatus).not.toBe(403);
+  expect(conPermiso.texto).not.toContain('quien autoriza');
+  await p.context().close();
+});
+
+test('alta de empleados: no puede dar de alta a alguien con un perfil que tiene MÁS permisos que él', async ({ page }) => {
+  await ponerPermisos(page, idPerfilDos, ['usuarios']); // un permiso que el empleado NO tiene
+  await ponerPermisos(page, idPerfil, ['alta-empleados']);
+  const p = await ventanaDe(page, empleado);
+  const cat = await jsonApi<{ puestos: { idPuesto: number }[]; sexos: { idSexo: number }[] }>(p, 'GET', '/api/catalogos');
+  const r = await llamar(p, 'POST', '/api/empleados', {
+    idPuesto: cat.puestos[0].idPuesto, idSexo: cat.sexos[0].idSexo, horaEntrada: null, horaSalida: null,
+    nombre: 'PLAYWRIGHT', paterno: 'MASPERMISOS', materno: 'PRUEBA', confirmarHomonimo: true, aplicaHorario: false,
+    idPerfil: idPerfilDos,
+  });
+  expect(r.estatus).toBe(400);
+  expect(r.texto).toContain('No puedes dar un perfil con permisos que tú no tienes');
+  await p.context().close();
+  // Y no quedó dado de alta
+  expect(consultarBase("SELECT COUNT(*) FROM personal.Empleado WHERE Paterno = 'MASPERMISOS'")[0][0]).toBe('0');
+});
+
+test('sin "Cambio de cartera": solo ve SUS campañas (no las de todos); el administrador sí ve todas', async ({ page }) => {
+  await ponerPermisos(page, idPerfil, ['carga-asignaciones']);
+  const p = await ventanaDe(page, empleado);
+  const suyas = (await jsonApi<{ carteras: { idCartera: number; nombre: string }[] }>(p, 'GET', '/api/catalogos')).carteras;
+  expect(suyas, `solo la suya (${CAMPANA_PRUEBA})`).toHaveLength(1);
+  // Una carga de OTRA campaña no la puede abrir
+  const otra = consultarBase(
+    `SELECT TOP 1 c.IdCarga FROM cargas.Carga c WHERE c.IdCampana NOT IN (${suyas.map((x) => x.idCartera).join(',')}) ORDER BY c.IdCarga DESC`);
+  if (otra.length > 0) {
+    const r = await llamar(p, 'GET', `/api/cargas/${otra[0][0]}`);
+    expect(r.estatus, 'una carga de otra campaña').not.toBe(200);
+    expect(r.texto).toContain('campaña válida');
+  }
+  await p.context().close();
+  const todas = (await jsonApi<{ carteras: unknown[] }>(page, 'GET', '/api/catalogos')).carteras;
+  expect(todas.length, 'ADMIN (con Cambio de cartera) ve más campañas').toBeGreaterThan(1);
 });
 
 test('al final: el perfil regresa a solo Gestión', async ({ page }) => {

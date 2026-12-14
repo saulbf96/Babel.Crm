@@ -46,4 +46,13 @@ public sealed class CarterasController(IServicioCarteras servicio) : ControllerB
         AsignarPersonalRequest solicitud,
         CancellationToken cancelacion) =>
         Ok(await servicio.AsignarAsync(new SolicitudAsignacionPersonal(solicitud.IdsEmpleados ?? [], idCartera), cancelacion));
+
+    /// <summary>
+    /// "Moverlo a &lt;mi campaña&gt;" (Alta de empleados): trae al empleado a la campaña de la sesión, si quien lo mueve
+    /// también tiene acceso a la campaña donde está.
+    /// </summary>
+    [HttpPost("traer/{idEmpleado:int}")]
+    [Permiso("asignar-personal")]
+    public async Task<ActionResult<ResultadoAsignacion>> Traer(int idEmpleado, CancellationToken cancelacion) =>
+        Ok(await servicio.TraerAsync(idEmpleado, cancelacion));
 }

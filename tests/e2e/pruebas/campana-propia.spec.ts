@@ -384,12 +384,25 @@ async function configuracion(page: Page, pestana: string): Promise<Locator> {
   return page.getByRole('tabpanel', { name: pestana });
 }
 
-/** "Usa la lista general" → "Crear lista propia" (con lo que ya venía marcado) → "Lista de <campaña>". */
+/**
+ * "Usa la lista general" → "Crear lista propia" → "Lista de <campaña>".
+ * 12/12/2026 (decisión del usuario): la lista propia es PROPIA: nace VACÍA, no se marca ni se copia nada de la general.
+ */
 async function crearListaPropia(panel: Locator): Promise<void> {
   await expect(panel.getByText('Usa la lista general')).toBeVisible();
+  // "No" no crea nada
   await panel.getByRole('button', { name: 'Crear lista propia' }).click();
-  await panel.getByRole('button', { name: /Guardar/ }).click();
+  await expect(panel.getByText(/Empieza vacía y agregas lo que use/)).toBeVisible();
+  await expect(panel.locator('mat-checkbox')).toHaveCount(0); // ya no hay casillas de la general
+  await panel.getByRole('button', { name: 'No', exact: true }).click();
+  await expect(panel.getByText('Usa la lista general')).toBeVisible();
+
+  await panel.getByRole('button', { name: 'Crear lista propia' }).click();
+  await panel.getByRole('button', { name: 'Sí, crear' }).click();
   await expect(panel.getByText(`Lista de ${CAMPANA}`)).toBeVisible();
+  // Vacía: ninguna fila de la general y el aviso de que hay que agregar
+  await expect(panel.getByRole('status').filter({ hasText: 'está vacía' })).toBeVisible();
+  await expect(panel.locator('tbody tr')).toHaveCount(0);
 }
 
 async function volverAListaGeneral(panel: Locator): Promise<void> {
@@ -443,15 +456,21 @@ test('config Tipificación: lista propia → agregar opción → editarla → re
   let panel = await configuracion(page, 'Tipificación');
   await expect(panel.getByText('Usa la lista general')).toBeVisible();
   await panel.getByRole('button', { name: 'Crear lista propia' }).click();
+  await expect(panel.getByText(/Empieza vacía y la armas tú/)).toBeVisible();
   await panel.getByRole('button', { name: 'Sí, crear' }).click();
   await expect(panel.getByText('Lista propia', { exact: true })).toBeVisible();
+  // 12/12/2026: nace VACÍA (no copia la general)
+  await expect(panel.locator('table.resultados tbody tr')).toHaveCount(0);
 
-  // Agregar
-  await panel.getByRole('button', { name: /Agregar opción/ }).first().click();
+  // Agregar: la que se edita y quita, y una con contacto y otra sin contacto que se quedan (el árbol pide de las dos)
   let dlg = ventana(page, 'Nueva opción');
-  await dlg.locator('input[name="nombre"]').fill('PRUEBA PLAYWRIGHT OPCION');
-  await dlg.getByRole('button', { name: 'Listo' }).click();
-  await expect(panel.getByText(/prueba playwright opcion/i)).toBeVisible();
+  for (const [boton, nombre] of [['first', 'PRUEBA PLAYWRIGHT OPCION'], ['first', 'PRUEBA PLAYWRIGHT QUEDA SI'], ['last', 'PRUEBA PLAYWRIGHT QUEDA NO']] as const) {
+    await panel.getByRole('button', { name: /Agregar opción/ })[boton]().click();
+    await dlg.locator('input[name="nombre"]').fill(nombre);
+    await dlg.getByRole('button', { name: 'Listo' }).click();
+    await expect(panel.getByText(new RegExp(nombre, 'i'))).toBeVisible();
+  }
+  await expect(panel.locator('table.resultados tbody tr')).toHaveCount(3);
   await panel.getByRole('button', { name: /Guardar/ }).click();
   await expect(avisoError(page)).toBeHidden();
   panel = await configuracion(page, 'Tipificación'); // se vuelve a leer de la base
@@ -550,12 +569,10 @@ test('receso programado: le cae al perfil elegido, no deja regresar antes, el ad
   await panel.getByRole('button', { name: /Programar receso/ }).click();
 
   const editor = panel.locator('.panel-perfil').last();
-  const tipo = editor.locator('select').nth(0);
-  const valor = await tipo.locator('option').filter({ hasText: new RegExp(RECESO, 'i') }).getAttribute('value');
-  await tipo.selectOption(valor!);
+  await editor.getByRole('textbox', { name: 'Nombre del receso' }).fill(RECESO); // su propio nombre (12/12/2026)
   await editor.locator('input[type="time"]').nth(0).fill(horaEn(-1)); // ya empezó
   await editor.locator('input[type="time"]').nth(1).fill(horaEn(30));
-  await editor.locator('select').nth(1).selectOption('fecha'); // solo hoy
+  await editor.locator('select').nth(0).selectOption('fecha'); // solo hoy
   await editor.getByRole('checkbox', { name: new RegExp(PERFIL, 'i') }).check(); // solo al perfil de prueba
   await editor.getByRole('button', { name: /Guardar/ }).click();
   await expect(avisoError(page)).toBeHidden();
@@ -757,6 +774,7 @@ test('config Tipificación: preguntas de una opción (agregar, subir, quitar), v
   await panel.getByRole('button', { name: 'Crear lista propia' }).click();
   await panel.getByRole('button', { name: 'Sí, crear' }).click();
   await expect(panel.getByText('Lista propia', { exact: true })).toBeVisible();
+  await expect(panel.locator('table.resultados tbody tr')).toHaveCount(0); // nace vacía
 
   await panel.getByRole('button', { name: /Agregar opción/ }).first().click();
   const dlg = ventana(page, 'Nueva opción');
@@ -803,17 +821,43 @@ test('config Tipificación general: con el permiso se puede abrir para editar y 
   await expect(panel.getByText('Usa la lista general')).toBeVisible();
 });
 
+test('config Tipificación general: agregar una opción, guardar (la ven todas) y quitarla', async ({ page }) => {
+  // Auditoría: "Guardar tipificación general" también tiene que probarse. Se agrega y se quita: la lista queda igual.
+  const OPCION = /prueba playwright general/i;
+  let panel = await configuracion(page, 'Tipificación');
+  await panel.getByRole('button', { name: 'Editar la lista general' }).click();
+  await expect(panel.getByText('Lista general', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: /Agregar opción/ }).first().click();
+  const dlg = ventana(page, 'Nueva opción');
+  await dlg.locator('input[name="nombre"]').fill('PRUEBA PLAYWRIGHT GENERAL');
+  await dlg.getByRole('button', { name: 'Listo' }).click();
+  await panel.getByRole('button', { name: /Guardar/ }).click();
+  await expect(avisoError(page)).toBeHidden();
+
+  panel = await configuracion(page, 'Tipificación'); // se vuelve a leer de la base
+  await panel.getByRole('button', { name: 'Editar la lista general' }).click();
+  await expect(panel.getByText(OPCION)).toBeVisible();
+  await panel.getByRole('button', { name: /^Quitar prueba playwright general/i }).click();
+  await panel.getByRole('button', { name: 'Sí, quitar' }).click();
+  await panel.getByRole('button', { name: /Guardar/ }).click();
+  await expect(avisoError(page)).toBeHidden();
+
+  panel = await configuracion(page, 'Tipificación');
+  await panel.getByRole('button', { name: 'Editar la lista general' }).click();
+  await expect(panel.getByText(OPCION)).toHaveCount(0);
+  await panel.getByRole('button', { name: new RegExp(`^Volver a ${CAMPANA}`) }).click();
+});
+
 test('receso programado: "Que regrese ya" libera a una sola persona', async ({ page, browser }) => {
   test.skip(new Date().getHours() >= 23, 'Cerca de medianoche el horario cruzaría de día');
   const panel = await configuracion(page, 'Recesos');
   await page.locator('mat-button-toggle', { hasText: 'Programados' }).click();
   await panel.getByRole('button', { name: /Programar receso/ }).click();
   const editor = panel.locator('.panel-perfil').last();
-  const tipo = editor.locator('select').nth(0);
-  await tipo.selectOption((await tipo.locator('option').filter({ hasText: new RegExp(RECESO, 'i') }).getAttribute('value'))!);
+  await editor.getByRole('textbox', { name: 'Nombre del receso' }).fill(RECESO); // su propio nombre (12/12/2026)
   await editor.locator('input[type="time"]').nth(0).fill(horaEn(-1));
   await editor.locator('input[type="time"]').nth(1).fill(horaEn(30));
-  await editor.locator('select').nth(1).selectOption('fecha');
+  await editor.locator('select').nth(0).selectOption('fecha');
   await editor.getByRole('checkbox', { name: new RegExp(PERFIL, 'i') }).check();
   await editor.getByRole('button', { name: /Guardar/ }).click();
   const fila = panel.getByRole('row').filter({ hasText: new RegExp(RECESO, 'i') });
@@ -860,11 +904,10 @@ test('receso programado A MEDIA CAPTURA: avisa "termina y guarda", no lo interru
   await page.locator('mat-button-toggle', { hasText: 'Programados' }).click();
   await panel.getByRole('button', { name: /Programar receso/ }).click();
   const editor = panel.locator('.panel-perfil').last();
-  const tipo = editor.locator('select').nth(0);
-  await tipo.selectOption((await tipo.locator('option').filter({ hasText: new RegExp(RECESO, 'i') }).getAttribute('value'))!);
+  await editor.getByRole('textbox', { name: 'Nombre del receso' }).fill(RECESO); // su propio nombre (12/12/2026)
   await editor.locator('input[type="time"]').nth(0).fill(horaEn(-1));
   await editor.locator('input[type="time"]').nth(1).fill(horaEn(30));
-  await editor.locator('select').nth(1).selectOption('fecha');
+  await editor.locator('select').nth(0).selectOption('fecha');
   await editor.getByRole('checkbox', { name: new RegExp(PERFIL, 'i') }).check();
   await editor.getByRole('button', { name: /Guardar/ }).click();
   await expect(avisoError(page)).toBeHidden();
