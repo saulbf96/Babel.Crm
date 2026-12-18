@@ -26,6 +26,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     .AddCookie(opciones =>
     {
         opciones.Cookie.Name = "__Host-UnoContactCrm";
+        opciones.Cookie.Path = "/";   // __Host- exige Path=/ (publicada en carpeta, ASP.NET pondría /UnoContactCrm y el navegador la rechaza)
         opciones.Cookie.HttpOnly = true;
         opciones.Cookie.SecurePolicy = CookieSecurePolicy.Always;
         opciones.Cookie.SameSite = SameSiteMode.Strict;

@@ -9,7 +9,7 @@
 -- =====================================================================
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
-IF DB_NAME() NOT LIKE 'UNO[_]CRM[_]ENSAYO%'
+IF DB_NAME() NOT LIKE 'UNO[_]CRM[_]ENSAYO%' AND DB_NAME() <> 'UNO_CRM'   -- UNO_CRM: solo mientras producción está en pruebas (16/12/2026)
     THROW 50999, 'La limpieza de pruebas solo corre en una base de ensayo (UNO_CRM_ENSAYO...).', 1;
 
 DECLARE @IdCuenta bigint = (SELECT TOP 1 IdCuenta FROM cuentas.Cuenta WHERE NumeroCuenta = '1-99-9999-999999' ORDER BY IdCuenta DESC);
@@ -74,6 +74,9 @@ BEGIN TRANSACTION;
     DELETE x FROM campanas.LayoutCampo x JOIN campanas.Layout l ON l.IdLayout = x.IdLayout JOIN @Campanas k ON k.IdCampana = l.IdCampana;
     DELETE x FROM campanas.Layout x JOIN @Campanas k ON k.IdCampana = x.IdCampana;
     DELETE x FROM catalogos.OpcionLista x JOIN @Campanas k ON k.IdCampana = x.IdCampana;
+    -- "Lista propia" que dejó una prueba a medias (si falla antes de "volver a la general"): sin esto no se
+    -- puede borrar la campaña y la limpieza tumbaba todas las pruebas que siguen (16/12/2026, servidor).
+    DELETE x FROM catalogos.ListaPropia x JOIN @Campanas k ON k.IdCampana = x.IdCampana;
     UPDATE x SET IdPadre = NULL FROM catalogos.ResultadoGestion x JOIN @Campanas k ON k.IdCampana = x.IdCampana;
     DELETE x FROM catalogos.ResultadoGestion x JOIN @Campanas k ON k.IdCampana = x.IdCampana;
     DELETE x FROM gestion.Receso x JOIN @Campanas k ON k.IdCampana = x.IdCampana;

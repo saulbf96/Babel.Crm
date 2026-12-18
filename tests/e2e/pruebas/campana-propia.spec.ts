@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from './base';
 import {
   abrirCuenta, admin, asegurarCampanaPrueba, avisoError, CAMPANA_PRUEBA, cerrarAvisos, cerrarSesion, comentarioPrueba, elegirEnLista,
   elegirPrimera, elegirTelefono, entrarComo, guardarSinContacto, historial, intentarEntrar, ventana, captura,
@@ -376,7 +376,27 @@ test('13. con su perfil entra a Promesas y negociaciones, pero no a Campañas ni
 
 // ================================================================ CONFIGURACIÓN DE LA CAMPAÑA NUEVA (cada pestaña)
 // Todo se hace en la campaña ZZ PLAYWRIGHT: la configuración real no se toca.
+/** Guardados (POST/PUT/DELETE a /api) que siguen en camino, por página. */
+const enCamino = new WeakMap<Page, Set<object>>();
+function vigilarGuardados(page: Page): Set<object> {
+  let pendientes = enCamino.get(page);
+  if (!pendientes) {
+    const p = new Set<object>();
+    const esGuardado = (r: { method(): string; url(): string }) => r.method() !== 'GET' && r.url().includes('/api/');
+    page.on('request', (r) => { if (esGuardado(r)) p.add(r); });
+    page.on('requestfinished', (r) => p.delete(r));
+    page.on('requestfailed', (r) => p.delete(r));
+    enCamino.set(page, p);
+    pendientes = p;
+  }
+  return pendientes;
+}
+
 async function configuracion(page: Page, pestana: string): Promise<Locator> {
+  // Antes de salir, que termine lo que se estaba guardando: si no, el navegador corta la petición y el
+  // servidor cancela el guardado (en local era tan rápido que no se notaba; en el servidor sí).
+  const pendientes = vigilarGuardados(page);
+  await expect.poll(() => pendientes.size, { timeout: 15_000 }).toBe(0);
   await entrarAdmin(page, CAMPANA);
   await page.goto('/administracion/configuracion');
   await expect(page.getByText(`Estás configurando ${CAMPANA}`)).toBeVisible();
@@ -399,7 +419,7 @@ async function crearListaPropia(panel: Locator): Promise<void> {
 
   await panel.getByRole('button', { name: 'Crear lista propia' }).click();
   await panel.getByRole('button', { name: 'Sí, crear' }).click();
-  await expect(panel.getByText(`Lista de ${CAMPANA}`)).toBeVisible();
+  await expect(panel.getByText(`Lista de ${CAMPANA}`, { exact: true })).toBeVisible(); // exacto: la nota "La lista de…" también lo contiene
   // Vacía: ninguna fila de la general y el aviso de que hay que agregar
   await expect(panel.getByRole('status').filter({ hasText: 'está vacía' })).toBeVisible();
   await expect(panel.locator('tbody tr')).toHaveCount(0);
@@ -436,6 +456,11 @@ for (const [pestana, titulo] of [
     const fila = panel.getByRole('row').filter({ hasText: nombre });
     await expect(fila).toHaveCount(1);
     await expect(fila).toContainText('Activo');
+    // La lista propia debe quedar con al menos una opción activa (regla 50268): se agrega otra que se queda.
+    await panel.getByRole('button', { name: /Agregar/ }).click();
+    await panel.getByRole('textbox', { name: titulo }).fill(`QUEDA PLAYWRIGHT ${SELLO}`);
+    await panel.getByRole('button', { name: /Guardar/ }).click();
+    await expect(panel.getByRole('row').filter({ hasText: `QUEDA PLAYWRIGHT ${SELLO}` })).toHaveCount(1);
 
     await fila.getByRole('button', { name: /Editar/ }).click();
     await panel.getByRole('textbox', { name: titulo }).fill(`${nombre} EDITADO`);

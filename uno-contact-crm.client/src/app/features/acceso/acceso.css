@@ -197,8 +197,15 @@ form {
 /* ---------- Pantallas angostas (celular): se apila ---------- */
 @media (max-width: 860px) {
   .contenedor {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): en celular lo de adentro no puede ensanchar la pantalla (antes se pasaba 8 px). */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
+  }
+
+  /* Cada mitad puede ser más angosta que su contenido (si no, el formulario medía 398 px en un celular de 390). */
+  .marca,
+  .acceso {
+    min-width: 0;
   }
 
   .marca {
@@ -223,6 +230,16 @@ form {
     justify-content: flex-start;
     padding: 32px 24px;
   }
+
+  /* Apilado: el formulario entra desde abajo (desde la derecha empujaba la pantalla 28 px de lado). */
+  .caja {
+    animation-name: login-sube;
+  }
+}
+
+@keyframes login-sube {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 /* ---------- Entrada: primero la marca, luego entra el formulario (~1.8 s) ---------- */

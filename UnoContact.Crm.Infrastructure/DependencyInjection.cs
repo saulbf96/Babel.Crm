@@ -43,7 +43,8 @@ public static class DependencyInjection
                     $"Falta la cadena de conexión '{NombreCadenaConexion}'. Configúrala con user-secrets (ver README).");
             }
 
-            opciones.UseSqlServer(cadena);
+            // Producción es SQL Server 2016 SP3 (nivel 130): EF no debe generar SQL de versiones más nuevas (15/12/2026).
+            opciones.UseSqlServer(cadena, sql => sql.UseCompatibilityLevel(130));
         });
 
         services.AddMemoryCache();

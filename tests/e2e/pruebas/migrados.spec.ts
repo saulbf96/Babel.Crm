@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './base';
 import { abrirCuenta, admin, asegurarCampanaPrueba, cerrarCuenta, entrarComo, historial, jsonApi, pestana } from './ayudantes';
 import { consultarBase } from './limpieza';
 
@@ -8,14 +8,14 @@ import { consultarBase } from './limpieza';
 // "cuenta en uso" mientras está abierta (se cierra al terminar); no se guarda nada.
 // Requisitos: $env:E2E_SQL_BASE = 'UNO_CRM_ENSAYO' y que el administrador tenga acceso a todas las campañas.
 
-test.skip(!/^UNO_CRM_ENSAYO/.test(process.env.E2E_SQL_BASE ?? ''), 'Solo contra la base migrada ($env:E2E_SQL_BASE = "UNO_CRM_ENSAYO").');
+test.skip(!/^UNO_CRM/.test(process.env.E2E_SQL_BASE ?? ''), 'Solo contra la base migrada ($env:E2E_SQL_BASE = "UNO_CRM_ENSAYO").');
 
 const CAMPANAS = consultarBaseSeguro(`SELECT ca.Nombre FROM campanas.Campana ca
   WHERE ca.Nombre <> 'PRUEBAS E2E' AND ca.Nombre NOT LIKE 'ZZ PLAYWRIGHT%'
     AND EXISTS (SELECT 1 FROM cuentas.Cuenta c WHERE c.IdCampana = ca.IdCampana) ORDER BY ca.Nombre`).map((f) => f[0]);
 
 function consultarBaseSeguro(sql: string): string[][] {
-  try { return process.env.E2E_SQL_BASE === 'UNO_CRM_ENSAYO' ? consultarBase(sql) : []; } catch { return []; }
+  try { return /^UNO_CRM/.test(process.env.E2E_SQL_BASE ?? '') ? consultarBase(sql) : []; } catch { return []; }
 }
 
 const esc = (t: string) => t.replace(/'/g, "''");

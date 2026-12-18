@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './base';
 import {
   asegurarCampanaPrueba, avisoError, CAMPANA_PRUEBA, cerrarAvisos, contrasenaNueva, crearEmpleadoPrueba, descargar,
   elegirEnLista, elegirPrimera, entrarComoAdminEnCampanaPrueba, intentarEntrar, ventana, ventanaDe, type EmpleadoPrueba,
@@ -110,7 +110,7 @@ test('alta desde OTRA campaña: "Darle acceso también" le agrega esa campaña',
 
   // Ahora el empleado puede cambiarse a esa campaña
   const p = await ventanaDe(page, emp);
-  await p.goto('/administracion/cambiar-cartera').catch(() => undefined);
+  // Sin abrir la pantalla: si su puesto no tiene "Cambiar cartera", el CRM le cierra la sesión (SIN_PERMISO_URL).
   const sesion = await (await p.request.get('/api/carteras')).json() as { nombre: string }[];
   expect(sesion.map((c) => c.nombre)).toContain(OTRA_CAMPANA);
   await p.context().close();
@@ -218,7 +218,7 @@ test('"Moverlo a": sin permiso de Asignación de cartera la API no deja (403); s
   // El empleado de prueba es Gestor: no tiene el permiso
   const p = await ventanaDe(page, emp);
   const idEmp = consultarBase(`SELECT IdEmpleado FROM seguridad.Usuario WHERE Usuario = '${emp.usuario}'`)[0][0];
-  expect((await p.request.post(`/api/carteras/traer/${idEmp}`)).status()).toBe(403);
+  expect((await p.request.post(`/api/carteras/traer/${idEmp}`, { headers: { 'X-UnoContact-Crm': '1' }, failOnStatusCode: false })).status()).toBe(403);
   await p.context().close();
 
   // Sin acceso: el empleado de prueba (solo tiene SU campaña) intenta traer a alguien que está en otra campaña.

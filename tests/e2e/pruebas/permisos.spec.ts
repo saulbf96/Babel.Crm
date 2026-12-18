@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import { entrar } from './ayudantes';
 
 // Solo lee: el gestor NO puede entrar a pantallas de administración aunque escriba la dirección.

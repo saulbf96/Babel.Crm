@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import { cerrarSesion, entrar, gestor, intentarEntrar } from './ayudantes';
 
 // Solo lee. (El bloqueo por 3 intentos se prueba con el empleado de prueba en ciclo-usuario.spec.ts,

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './base';
 import {
   abrirCuenta, admin, cerrarSesion, comentarioPrueba, entrar, gestor, guardarSinContacto, intentarEntrar,
 } from './ayudantes';
@@ -10,7 +10,7 @@ import { consultarBase, limpiarDatosDePrueba } from './limpieza';
 //  - auditoria.Movimiento: cada alta/cambio/baja (con quién, IP, equipo) y cada petición a la API.
 //  - Gestión: inicio REAL (cuando abrió la cuenta) y duración medida por el servidor.
 // Solo contra la base nueva (UNO_CRM_ENSAYO*), que es la que tiene la auditoría.
-test.skip(!/^UNO_CRM_ENSAYO/.test(process.env.E2E_SQL_BASE ?? ''), 'Solo contra la base nueva ($env:E2E_SQL_BASE = "UNO_CRM_ENSAYO2").');
+test.skip(!/^UNO_CRM/.test(process.env.E2E_SQL_BASE ?? ''), 'Solo contra la base nueva ($env:E2E_SQL_BASE = "UNO_CRM_ENSAYO2").');
 
 /** Hora del servidor de base de datos (para buscar solo lo que pasó en esta prueba). */
 const ahoraServidor = () => consultarBase("SELECT CONVERT(varchar(19), DATEADD(SECOND, -1, SYSDATETIME()), 120)")[0][0];

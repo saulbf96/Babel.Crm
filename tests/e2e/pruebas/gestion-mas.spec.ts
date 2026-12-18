@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './base';
 import {
   abrirCuenta, admin, asegurarCampanaPrueba, captura, cerrarAvisos, cerrarCuenta, codigoApi, comentarioPrueba, CUENTA_PRUEBA,
   elegirTelefono, entrar, entrarComo, fechaEnDias, guardarGestion, guardarSinContacto, historial, jsonApi, llenarAutorizacion,

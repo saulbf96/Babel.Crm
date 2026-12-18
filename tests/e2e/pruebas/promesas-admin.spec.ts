@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import {
   abrirCuenta, admin, captura, cerrarCuenta, comentarioPrueba, CUENTA_PRUEBA, elegirTelefono, entrar, entrarComo,
   fechaEnDias, guardarGestion, llenarListas, entrarComoAdminEnCampanaPrueba, cerrarAvisos,
