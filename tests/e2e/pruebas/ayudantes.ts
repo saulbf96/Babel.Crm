@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, CARPETA, sinCarpeta, type Locator, type Page } from './base';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -34,7 +34,7 @@ export async function entrarComo(page: Page, cuenta: { usuario: string; contrase
   if (fs.existsSync(archivo)) {
     await page.context().addCookies(JSON.parse(fs.readFileSync(archivo, 'utf-8')).cookies);
     await page.goto('/');
-    await page.waitForURL((url) => url.pathname !== '/', { timeout: 15000 }).catch(() => undefined);
+    await page.waitForURL((url) => url.pathname.replace(/\/+$/, '') !== CARPETA, { timeout: 15000 }).catch(() => undefined);
     if (!/\/(acceso|cambiar-contrasena)/.test(new URL(page.url()).pathname)) {
       await cerrarFlotantes(page);
       return;
@@ -184,7 +184,7 @@ export async function intentarEntrar(page: Page, usuario: string, contrasena: st
     await page.getByRole('button', { name: 'Entrar' }).click();
     const limite = page.getByRole('alert').filter({ hasText: /Demasiados intentos/ });
     const resultado = await Promise.race([
-      page.waitForURL((url) => !url.pathname.startsWith('/acceso'), { timeout: 15000 }).then(() => 'entro'),
+      page.waitForURL((url) => !sinCarpeta(url.pathname).startsWith('/acceso'), { timeout: 15000 }).then(() => 'entro'),
       page.getByRole('alert').first().waitFor({ timeout: 15000 }).then(() => 'aviso'),
     ]).catch(() => 'nada');
     if (resultado === 'entro') {
@@ -199,7 +199,10 @@ export async function intentarEntrar(page: Page, usuario: string, contrasena: st
 
 /** Elige una opción de una lista de Angular Material (mat-select) por su etiqueta. */
 export async function elegirEnLista(page: Page, etiqueta: string, opcion: string | RegExp): Promise<void> {
-  const lista = page.getByLabel(etiqueta, { exact: true });
+  // Si la lista anterior todavía se está cerrando, se espera a que desaparezca: sus opciones se despegan al hacer clic.
+  await expect(page.locator('.mat-mdc-select-panel')).toHaveCount(0, { timeout: 3000 }).catch(() => undefined);
+  // .first(): mientras se cierra la lista anterior, su panel también lleva la etiqueta (el campo va primero).
+  const lista = page.getByLabel(etiqueta, { exact: true }).first();
   const elegida = page.getByRole('option', { name: opcion }).first();
   await expect(lista).toBeVisible();
   try {

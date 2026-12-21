@@ -5,13 +5,17 @@ import path from 'node:path';
 // y sus promesas/negociaciones/pagos). Úsala en test.beforeEach de las pruebas que guardan datos.
 // SOLO base local: por defecto localhost / BABEL_UNIFICADA (se cambian con $env:E2E_SQL_SERVIDOR y $env:E2E_SQL_BASE).
 // Con la base nueva: $env:E2E_SQL_BASE = 'UNO_CRM_ENSAYO' y $env:E2E_CAMPANA = 'PRUEBAS E2E'.
+// Servidor con usuario de SQL: $env:E2E_SQL_USUARIO (la contraseña va en $env:SQLCMDPASSWORD, que sqlcmd lee solo).
+// Sin usuario: tu cuenta de Windows (-E), como en la base local.
+const autenticacion = (): string[] => (process.env.E2E_SQL_USUARIO ? ['-U', process.env.E2E_SQL_USUARIO] : ['-E']);
+
 export function limpiarDatosDePrueba(): void {
   const servidor = process.env.E2E_SQL_SERVIDOR ?? 'localhost';
   const base = process.env.E2E_SQL_BASE ?? 'BABEL_UNIFICADA';
   // Base nueva (UNO_CRM_ENSAYO): esquemas nuevos, su propio script.
   const archivo = base === 'BABEL_UNIFICADA' ? 'limpiar-pruebas.sql' : 'limpiar-pruebas-uno.sql';
   const script = path.join(__dirname, '..', 'limpieza', archivo);
-  execFileSync('sqlcmd', ['-S', servidor, '-E', '-I', '-f', '65001', '-b', '-d', base, '-i', script], {
+  execFileSync('sqlcmd', ['-S', servidor, ...autenticacion(), '-I', '-f', '65001', '-b', '-d', base, '-i', script], {
     stdio: 'inherit',
   });
 }
@@ -23,9 +27,9 @@ export function limpiarDatosDePrueba(): void {
 export function consultarBase(sql: string): string[][] {
   const servidor = process.env.E2E_SQL_SERVIDOR ?? 'localhost';
   const base = process.env.E2E_SQL_BASE ?? 'BABEL_UNIFICADA';
-  const salida = execFileSync('sqlcmd', ['-S', servidor, '-E', '-I', '-f', '65001', '-b', '-d', base, '-h', '-1', '-W', '-s', '|',
+  const salida = execFileSync('sqlcmd', ['-S', servidor, ...autenticacion(), '-I', '-f', '65001', '-b', '-d', base, '-h', '-1', '-W', '-s', '\u001F', // separador que no sale en los datos ('|' partía columnas como "0|GESTOR")
     '-Q', `SET NOCOUNT ON; ${sql}`], { encoding: 'utf-8' });
-  return salida.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0).map((l) => l.split('|'));
+  return salida.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0).map((l) => l.split('\u001F').map((c) => c.trim())); // sqlcmd pinta el vacío como ' '
 }
 
 // ---------------------------------------------------------------- que una falla NO salte las demás

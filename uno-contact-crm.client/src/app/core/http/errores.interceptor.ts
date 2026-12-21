@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { ACCESO_SESION_EXPIRADA } from '../sesion/perfil.guard';
 import { SesionService } from '../sesion/sesion.service';
+import { rutaApi } from './ruta-api';
 import { EN_SEGUNDO_PLANO } from './segundo-plano';
 
 const MENSAJES: Record<number, string> = {
@@ -25,7 +26,9 @@ export const erroresInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const sesion = inject(SesionService);
 
-  const peticion = req.url.startsWith('/api') ? req.clone({ setHeaders: { 'X-UnoContact-Crm': '1' } }) : req;
+  const peticion = req.url.startsWith('/api')
+    ? req.clone({ url: rutaApi(req.url), setHeaders: { 'X-UnoContact-Crm': '1' } })
+    : req;
 
   return next(peticion).pipe(
     catchError((error: unknown) => {

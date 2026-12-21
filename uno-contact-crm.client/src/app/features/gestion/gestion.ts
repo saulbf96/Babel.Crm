@@ -870,14 +870,22 @@ export class Gestion {
     if (this.proxFecha() && new Date(`${this.proxFecha()}T${this.proxHora()}:00`).getTime() <= Date.now())
       return this.error.set('La siguiente llamada debe ser en una fecha y hora que todavía no pasan.');
 
+    // Desde aquí ya "está guardando": un segundo clic (doble clic) no entra. Antes se marcaba DESPUÉS de revisar la
+    // presencia (que espera al servidor) y en ese hueco el doble clic guardaba la gestión dos veces (14/12/2026).
+    this.guardando.set(true);
+
     // Justo antes de guardar: ¿alguien más la gestionó mientras yo la tenía abierta?
     if (!confirmado && this.idAbierta === cuenta.idCuenta && this.abiertaDesde) {
       try {
         const p = await this.servicio.presencia(cuenta.idCuenta, this.abiertaDesde);
-        if (this.cuenta()?.idCuenta !== cuenta.idCuenta) return; // la cerró sin guardar mientras respondía
+        if (this.cuenta()?.idCuenta !== cuenta.idCuenta) {
+          this.guardando.set(false);
+          return; // la cerró sin guardar mientras respondía
+        }
         this.enUsoPor.set(p.abierta);
         if (p.gestionesDesde.length) {
           this.conflicto.set(p.gestionesDesde);
+          this.guardando.set(false);
           return;
         }
       } catch {
@@ -886,7 +894,6 @@ export class Gestion {
     }
     this.conflicto.set(null);
 
-    this.guardando.set(true);
     this.error.set('');
     const plan = this.esPromesa() ? this.plan() : null;
     try {

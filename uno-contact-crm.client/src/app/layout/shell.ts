@@ -1,4 +1,7 @@
-import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
+import { BreakpointObserver } from '@angular/cdk/layout';
+
+/** Pantallas donde el menú lateral va encima del contenido (celular y tablet vertical). */
+const ANCHO_COMPACTO = '(max-width: 959.98px)';
 import { Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { InactividadService, formatoReloj } from '../core/sesion/inactividad';
@@ -143,7 +146,8 @@ export class Shell {
   });
 
   protected readonly esMovil = toSignal(
-    inject(BreakpointObserver).observe(Breakpoints.Handset).pipe(map((r) => r.matches)),
+    // Hasta 959 px (celular y tablet vertical) el menú va encima y cerrado; desde ahí, fijo a un lado (15/12/2026).
+    inject(BreakpointObserver).observe(ANCHO_COMPACTO).pipe(map((r) => r.matches)),
     { initialValue: false },
   );
 

@@ -444,6 +444,21 @@ describe('Gestión: aviso mientras la cuenta está abierta', () => {
       expect(servicio['registrarPromesa']).not.toHaveBeenCalled();
     });
 
+    it('doble clic en Guardar mientras el servidor revisa la cuenta: se guarda UNA sola vez (14/12/2026)', async () => {
+      const p = await iniciar();
+      await clic('No');
+      await clic('No contesta');
+      let responder!: (v: unknown) => void;
+      servicio['presencia'].mockReturnValue(new Promise((r) => (responder = r)));
+      const primero = p.guardar();
+      const segundo = p.guardar(); // el segundo clic llega mientras el primero espera al servidor
+      responder(presencia('A'));
+      await Promise.all([primero, segundo]);
+      await avanzar(0);
+      expect(servicio['presencia']).toHaveBeenCalled();
+      expect(servicio['registrarGestion']).toHaveBeenCalledTimes(1);
+    });
+
     it('reporte de pago: monto, día y medio, en la misma gestión', async () => {
       const p = await iniciar();
       await clic('Sí');

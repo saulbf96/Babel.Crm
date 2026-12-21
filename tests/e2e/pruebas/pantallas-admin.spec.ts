@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import { admin, entrarComo } from './ayudantes';
 
 // Solo lee: el Administrador abre cada pantalla y carga sin error.

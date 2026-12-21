@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from './base';
 import { abrirCuenta, admin, asegurarCampanaPrueba, cerrarAvisos, cerrarCuenta, elegirEnLista, entrarComo, ventana } from './ayudantes';
 import { consultarBase, guardarEstado, leerEstado, limpiarUnaVez } from './limpieza';
 

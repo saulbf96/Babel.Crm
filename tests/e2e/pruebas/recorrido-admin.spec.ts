@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from './base';
 import {
   abrirCuenta, asegurarCampanaPrueba, avisoError, CAMPANA_PRUEBA, captura, cerrarAvisos, cerrarCuenta, comentarioPrueba, CUENTA_PRUEBA,
   elegirEnLista, elegirTelefono, entrar, entrarComo, entrarComoAdminEnCampanaPrueba, fechaEnDias, guardarGestion,
@@ -30,7 +30,7 @@ test('carga: "Tipo de proceso" dice Cuadre y no se puede cambiar', async ({ page
   await page.goto('/administracion/carga-asignaciones');
   const tipo = page.getByLabel('Tipo de proceso');
   await expect(tipo).toHaveValue('Cuadre');
-  await expect(tipo).toHaveAttribute('readonly', '');
+  await expect(tipo).toHaveAttribute('readonly'); // en la publicación sale readonly="true", en desarrollo vacío
   await expect(page.getByText('Es el único tipo de carga disponible.')).toBeVisible();
 });
 
@@ -87,7 +87,7 @@ const PROGRAMADO = 'PRUEBA PLAYWRIGHT JUNTA SEMANAL';
 const PROGRAMADO_EDITADO = 'PRUEBA PLAYWRIGHT CAPACITACION';
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const programadoEnBase = (nombre: string) => uno(`SELECT TOP 1 Nombre + '|' + CONVERT(char(5), HoraInicio, 108) + '-' + CONVERT(char(5), HoraFin, 108)
-  + '|' + ISNULL(CONVERT(char(10), Fecha, 23), '') + '|' + ISNULL(CAST(Dias AS varchar(5)), '') + '|' + CAST(Activo AS varchar(1))
+  + '|' + ISNULL(CONVERT(varchar(10), Fecha, 23), '') + '|' + ISNULL(CAST(Dias AS varchar(5)), '') + '|' + CAST(Activo AS varchar(1))
   + '|' + CAST(EsParaTodos AS varchar(1)) + '|' + CAST((SELECT COUNT(*) FROM gestion.RecesoProgramadoPerfil x WHERE x.IdProgramado = p.IdProgramado) AS varchar(5))
   FROM gestion.RecesoProgramado p WHERE Nombre = '${nombre}' AND Eliminado = 0 ORDER BY IdProgramado DESC`);
 
@@ -288,6 +288,7 @@ test('ROOT · gestión: ve la cuenta pero "Guardar gestión" está apagado y dic
   const idCuenta = uno(`SELECT IdCuenta FROM cuentas.Cuenta WHERE NumeroCuenta = '${CUENTA_PRUEBA}'`);
   const r = await page.request.post(`/api/gestion/cuentas/${idCuenta}/gestiones`, {
     data: { idCuenta: Number(idCuenta), idTipoGestion: 1, comentario: 'Prueba Playwright ROOT', telefonoMarcado: '5599990000', inbound: false },
+    headers: { 'X-UnoContact-Crm': '1' }, failOnStatusCode: false,
   });
   expect(r.status()).toBe(400);
   expect(((await r.json()) as { title: string }).title).toContain('ROOT no es empleado');

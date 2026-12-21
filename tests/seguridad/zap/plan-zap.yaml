@@ -1,0 +1,85 @@
+# Escaneo de seguridad COMPLETO (ZAP full: araña + araña de navegador + API + ataque activo) del CRM publicado.
+# Lo arranca correr-zap.ps1 (no se corre solo): inicia sesión con el usuario de pruebas ADMIN y pasa su cookie en SESION.
+# SOLO mientras producción está en pruebas: deja datos basura y después se re-migra desde cero.
+env:
+  contexts:
+    - name: UnoContactCrm
+      urls:
+        - https://10.80.16.6/UnoContactCrm
+      includePaths:
+        - "https://10\\.80\\.16\\.6/UnoContactCrm.*"
+      excludePaths:
+        # No cerrar ni cambiar la contraseña de la sesión con la que escanea (si no, todo lo demás sale sin sesión).
+        - ".*/api/acceso/cerrar.*"
+        - ".*/api/acceso/cambiar-contrasena.*"
+        # No tocar a ROOT ni a los usuarios/empleados reales del equipo que están probando (18/12/2026).
+        - ".*/api/usuarios/(1|2|21|22|23)([/?].*)?$"
+        - ".*/api/empleados/(141|601|619|620|621)([/?].*)?$"
+  parameters:
+    failOnError: false
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  # Cada petición lleva la sesión del usuario de pruebas y la cabecera anti-CSRF del CRM
+  # (sin ella, la API rechaza todo lo que modifica con 400 y el ataque no llegaría a la lógica).
+  - type: replacer
+    parameters:
+      deleteAllRules: true
+    rules:
+      - description: "Sesion del usuario de pruebas"
+        matchType: req_header
+        matchString: Cookie
+        matchRegex: false
+        replacementString: "__Host-UnoContactCrm=${SESION}"
+      - description: "Cabecera anti-CSRF del CRM"
+        matchType: req_header
+        matchString: X-UnoContact-Crm
+        matchRegex: false
+        replacementString: "1"
+
+  # Las 90 rutas de la API (sacadas del propio CRM en modo desarrollo; en producción esa descripción está cerrada).
+  - type: openapi
+    parameters:
+      apiFile: "${CARPETA_ZAP}/openapi.json"
+      context: UnoContactCrm
+
+  - type: spider
+    parameters:
+      context: UnoContactCrm
+      url: https://10.80.16.6/UnoContactCrm/
+      maxDuration: 10
+
+  # Angular: la araña normal no ve las pantallas; esta abre un Chrome sin ventana y navega como persona.
+  - type: spiderAjax
+    parameters:
+      context: UnoContactCrm
+      url: https://10.80.16.6/UnoContactCrm/
+      maxDuration: 15
+      browserId: chrome-headless
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 15
+
+  - type: activeScan
+    parameters:
+      context: UnoContactCrm
+      maxScanDurationInMins: 180
+      threadPerHost: 4
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 10
+
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: "${CARPETA_ZAP}/resultados"
+      reportFile: "zap-reporte-${FECHA}"
+      reportTitle: "UNO Contact CRM - escaneo de seguridad ZAP"
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: "${CARPETA_ZAP}/resultados"
+      reportFile: "zap-reporte-${FECHA}"

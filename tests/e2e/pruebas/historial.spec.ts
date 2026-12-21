@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import { abrirCuenta, cerrarCuenta, entrar, historial, pestana } from './ayudantes';
 
 // Solo lee: con la cuenta de prueba abierta, cada pestaña del historial y cada bloque cargan sin error.

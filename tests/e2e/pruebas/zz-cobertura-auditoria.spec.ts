@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './base';
 import { consultarBase } from './limpieza';
 
 // COBERTURA TOTAL (10/12/2026, "que no se escape nada del portal"). Corre AL FINAL de la corrida completa
@@ -9,7 +9,7 @@ import { consultarBase } from './limpieza';
 // Si falla, el mensaje dice exactamente qué acción falta o cuál no dejó registro.
 // Solo en la corrida completa: correr-todo.ps1 pone E2E_INICIO_CORRIDA (hora del servidor al empezar).
 const inicio = process.env.E2E_INICIO_CORRIDA ?? '';
-test.skip(!inicio || !/^UNO_CRM_ENSAYO/.test(process.env.E2E_SQL_BASE ?? ''), 'Solo en la corrida completa (correr-todo.ps1 sin -Solo).');
+test.skip(!inicio || !/^UNO_CRM/.test(process.env.E2E_SQL_BASE ?? ''), 'Solo en la corrida completa (correr-todo.ps1 sin -Solo).');
 
 /** Las 56 acciones (método + ruta, los números como {n}). Si se agrega una en el servidor, va aquí. */
 const ACCIONES: Array<[string, string]> = [

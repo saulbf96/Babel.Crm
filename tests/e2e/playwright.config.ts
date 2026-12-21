@@ -7,7 +7,7 @@ export default defineConfig({
   expect: { timeout: 10_000 }, // cada revisión espera máximo 10 s
   reporter: 'html',
   use: {
-    baseURL: 'https://127.0.0.1:51276', // tu aplicación local
+    baseURL: process.env.E2E_URL ?? 'https://127.0.0.1:51276', // tu aplicación local (o el servidor con $env:E2E_URL)
     channel: 'chrome',                  // el Chrome que ya tienes
     ignoreHTTPSErrors: true,            // el certificado es de desarrollo
     screenshot: 'only-on-failure',      // foto cuando algo falla

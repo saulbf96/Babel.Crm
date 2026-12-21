@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './base';
 import {
   avisoError, CAMPANA_PRUEBA, cerrarAvisos, cerrarSesion, elegirEnLista, elegirPrimera, entrarComoAdminEnCampanaPrueba,
   intentarEntrar, ventana as ventanaPorTitulo,

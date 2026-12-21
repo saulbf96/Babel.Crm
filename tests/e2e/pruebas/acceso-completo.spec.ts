@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import { admin, cerrarAvisos, codigoApi, entrar, entrarComo, gestor, jsonApi, ventanaDe } from './ayudantes';
 
 // Solo lee (no guarda nada). Lo que falta de Acceso y sesión además de acceso / inicio-sesion / sesion / ciclo-usuario.

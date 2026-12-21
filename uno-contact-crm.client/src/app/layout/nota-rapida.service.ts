@@ -2,6 +2,7 @@ import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http
 import { Injectable, OnDestroy, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { EN_SEGUNDO_PLANO } from '../core/http/segundo-plano';
+import { rutaApi } from '../core/http/ruta-api';
 
 export const COLORES_NOTA = ['amarillo', 'verde', 'azul', 'rosa', 'morado', 'gris'] as const;
 export const LARGO_NOTA = 2000;
@@ -72,7 +73,7 @@ export class NotaRapidaService implements OnDestroy {
   /** Se cierra o refresca la página: lo pendiente se manda sin esperar respuesta. */
   guardarAlCerrar(): void {
     if (!this.pendiente) return;
-    void fetch(API, {
+    void fetch(rutaApi(API), {
       method: 'PUT',
       keepalive: true,
       headers: { 'Content-Type': 'application/json', 'X-UnoContact-Crm': '1' },
