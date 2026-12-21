@@ -203,8 +203,8 @@ a.submenu {
 }
 
 .reloj.critico {
-  background: #c20412;
-  color: #ffffff;
+  background: var(--rojo-suave-claro);
+  color: var(--rojo-suave);
   animation: parpadeo 1s steps(2, start) infinite;
 }
 
@@ -388,4 +388,81 @@ mat-sidenav-content {
 
 .grupo.actual {
   color: #3b5b8c;
+}
+
+
+/* =====================================================================
+   Pantallas angostas (15/12/2026, el portal debe ser responsive).
+   La barra de arriba necesitaba ~730 px: en tablet vertical y celular sacaba "Cerrar sesión" de la pantalla.
+   ===================================================================== */
+.etiqueta {
+  margin-left: 4px;
+}
+
+.usuario {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barra > button {
+  flex: none;
+}
+
+@media (max-width: 959.98px) {
+  /* Calculadora y Notas: solo el ícono (el nombre queda en el tooltip y para el lector de pantalla). */
+  .etiqueta,
+  .usuario .cartera {
+    display: none;
+  }
+
+  .barra .mat-mdc-button {
+    min-width: 40px;
+    padding: 0 8px;
+  }
+
+  .barra .mat-mdc-button mat-icon {
+    margin: 0;
+  }
+
+  .boton-notas {
+    margin-right: 4px;
+  }
+
+  .reloj {
+    margin-right: 8px;
+    padding: 2px 8px;
+  }
+
+  .contenido {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 599.98px) {
+  /* Celular: fuera el nombre del sistema y la hora (queda el reloj de inactividad, que sí importa). */
+  .titulo,
+  .reloj.hora {
+    display: none;
+  }
+
+  .barra {
+    padding: 0 4px;
+  }
+
+  .reloj {
+    margin-right: 4px;
+  }
+
+  .contenido {
+    padding: 12px;
+  }
+
+  .receso-tarjeta {
+    min-width: 0;
+    width: calc(100vw - 32px);
+    padding: 24px 16px;
+    box-sizing: border-box;
+  }
 }

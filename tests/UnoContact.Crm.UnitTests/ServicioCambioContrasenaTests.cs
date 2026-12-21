@@ -83,7 +83,7 @@ public sealed class ServicioCambioContrasenaTests
         public Task<MotivoCambioContrasena> EstadoContrasenaAsync(int idUsuario, int diasVigencia, CancellationToken cancelacion) =>
             Task.FromResult(MotivoCambioContrasena.Ninguno);
 
-        public Task BloquearAsync(string usuario, string ip, string equipo, byte intentos, CancellationToken cancelacion) =>
-            Task.CompletedTask;
+        public Task<bool> BloquearAsync(string usuario, string ip, string equipo, byte intentos, CancellationToken cancelacion) =>
+            Task.FromResult(true);
     }
 }

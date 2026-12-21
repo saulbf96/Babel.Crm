@@ -219,7 +219,7 @@ tr.ignorada td {
 }
 
 .acciones .quitar {
-  color: #c20412;
+  color: var(--rojo-suave);
 }
 
 .vacio {
@@ -244,7 +244,7 @@ tr.ignorada td {
 .errores {
   margin: 6px 0 0;
   padding-left: 18px;
-  color: #c20412;
+  color: var(--aviso-rojo-texto);
 }
 
 .botones {

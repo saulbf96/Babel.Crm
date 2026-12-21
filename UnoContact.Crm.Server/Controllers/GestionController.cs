@@ -57,14 +57,6 @@ public sealed class GestionController(IServicioGestion servicio) : ControllerBas
         return Ok(cuentas);
     }
 
-    [HttpPost("cuentas")]
-    public async Task<ActionResult<ResultadoCuenta>> CrearCuenta(
-        SolicitudCuenta solicitud, CancellationToken cancelacion)
-    {
-        var resultado = await servicio.CrearCuentaAsync(solicitud, cancelacion);
-        return Ok(resultado);
-    }
-
     [HttpGet("cuentas/{idCuenta:long}")]
     public async Task<ActionResult<CuentaDetalle>> ConsultarCuenta(
         long idCuenta, CancellationToken cancelacion)
@@ -94,6 +86,12 @@ public sealed class GestionController(IServicioGestion servicio) : ControllerBas
         var resultado = await servicio.RegistrarTelefonoAsync(idCuenta, solicitud, cancelacion);
         return Ok(resultado);
     }
+
+    /// <summary>De quién es el teléfono: titular, referido o sin dato.</summary>
+    [HttpPut("cuentas/{idCuenta:long}/telefonos/{idTelefono:long}")]
+    public async Task<ActionResult<ResultadoOperacion>> EditarTelefono(
+        long idCuenta, long idTelefono, DeQuienTelefono deQuien, CancellationToken cancelacion) =>
+        Ok(await servicio.EditarTelefonoAsync(idCuenta, idTelefono, deQuien, cancelacion));
 
     [HttpGet("cuentas/{idCuenta:long}/gestiones")]
     public async Task<ActionResult<IReadOnlyList<GestionResumen>>> Gestiones(
@@ -128,6 +126,11 @@ public sealed class GestionController(IServicioGestion servicio) : ControllerBas
             solicitud with { IdCuenta = idCuenta }, cancelacion);
         return Ok(resultado);
     }
+
+    [HttpGet("cuentas/{idCuenta:long}/pagos-reportados")]
+    public async Task<ActionResult<IReadOnlyList<PagoReportadoResumen>>> PagosReportados(
+        long idCuenta, CancellationToken cancelacion) =>
+        Ok(await servicio.ConsultarPagosReportadosAsync(idCuenta, cancelacion));
 
     [HttpGet("cuentas/{idCuenta:long}/demograficos")]
     public async Task<ActionResult<IReadOnlyList<DemograficoResumen>>> Demograficos(

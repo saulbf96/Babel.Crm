@@ -28,7 +28,11 @@ const MARINO = 'FF012169';
 const GRIS = 'FF64748B';
 
 export async function exportarExcel<T>(o: OpcionesExcel<T>): Promise<void> {
-  const { Workbook } = await import('exceljs');
+  // exceljs es CommonJS: en la compilación de producción el `{ Workbook }` del import dinámico quedaba
+  // undefined (el chunk no exportaba nada) y el botón Excel no descargaba. Se toma del default si viene ahí.
+  const modulo = (await import('exceljs')) as typeof import('exceljs') & { default?: typeof import('exceljs') };
+  const Workbook = modulo.Workbook ?? modulo.default?.Workbook;
+  if (!Workbook) throw new Error('No se cargó la librería de Excel.');
   const libro = new Workbook();
   libro.creator = 'UNO Contact';
   libro.created = new Date();

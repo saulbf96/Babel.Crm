@@ -19,6 +19,9 @@ public static class ClaimsBabel
     /// <summary>Una claim por opción de menú permitida (clave de CatalogoMenu).</summary>
     public const string Permiso = "uc:permiso";
     public const string Root = "uc:root";
+    public const string MinutosInactividad = "uc:minutos_inactividad";
+    /// <summary>Sello de la única sesión vigente del usuario (10/12/2026).</summary>
+    public const string SelloSesion = "uc:sello";
 }
 
 /// <summary>Usuario actual leído de la cookie de sesión del CRM.</summary>
@@ -50,6 +53,9 @@ public sealed class UsuarioActualCookie(IHttpContextAccessor accesoHttp) : IUsua
 
     public IReadOnlyCollection<string> Permisos =>
         EstaAutenticado ? Principal!.FindAll(ClaimsBabel.Permiso).Select(c => c.Value).Distinct().ToList() : [];
+
+    public int MinutosInactividad =>
+        int.TryParse(Principal?.FindFirstValue(ClaimsBabel.MinutosInactividad), out var m) ? m : 30;
 
     public bool EsRoot => Principal?.FindFirstValue(ClaimsBabel.Root) == "1";
 

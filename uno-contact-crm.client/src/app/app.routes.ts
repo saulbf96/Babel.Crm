@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
-import { cambioContrasenaGuard, permisoGuard, requiereCambioGuard, sesionGuard } from './core/sesion/perfil.guard';
+import { cambioContrasenaGuard, inicioGuard, permisoGuard, requiereCambioGuard, sesionGuard } from './core/sesion/perfil.guard';
 import { Acceso } from './features/acceso/acceso';
-import { AccesoDenegado } from './features/acceso-denegado/acceso-denegado';
 import { Inicio } from './features/inicio/inicio';
 import { Shell } from './layout/shell';
 
@@ -20,7 +19,7 @@ export const routes: Routes = [
     canActivate: [sesionGuard, cambioContrasenaGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
-      { path: 'inicio', component: Inicio, title: 'Inicio · UNO Contact' },
+      { path: 'inicio', canActivate: [inicioGuard], component: Inicio, title: 'Inicio · UNO Contact' },
 
       // --- Gestión ---
       // La dirección vieja /asesor manda a la nueva (con su ?id= si traía cuenta).
@@ -30,37 +29,7 @@ export const routes: Routes = [
         canMatch: [permisoGuard('gestion-nueva')],
         loadComponent: () =>
           import('./features/gestion/gestion').then((m) => m.Gestion),
-        title: 'Nueva Gestion · UNO Contact',
-      },
-      {
-        path: 'gestion/agendar-llamada',
-        canMatch: [permisoGuard('gestion-agendar')],
-        loadComponent: () => import('./features/herramienta/herramienta').then((m) => m.Herramienta),
-        data: { modo: 'agendar-llamada' },
-        title: 'Agendar Llamada · UNO Contact',
-      },
-
-      // --- Herramientas ---
-      {
-        path: 'herramientas/calculadora',
-        canMatch: [permisoGuard('herramientas-calculadora')],
-        loadComponent: () => import('./features/herramienta/herramienta').then((m) => m.Herramienta),
-        data: { modo: 'calculadora' },
-        title: 'Calculadora · UNO Contact',
-      },
-      {
-        path: 'herramientas/actualiza-informacion',
-        canMatch: [permisoGuard('herramientas-actualiza')],
-        loadComponent: () => import('./features/herramienta/herramienta').then((m) => m.Herramienta),
-        data: { modo: 'actualiza-informacion' },
-        title: 'Actualiza Información · UNO Contact',
-      },
-      {
-        path: 'herramientas/expedientes',
-        canMatch: [permisoGuard('herramientas-expedientes')],
-        loadComponent: () => import('./features/herramienta/herramienta').then((m) => m.Herramienta),
-        data: { modo: 'expedientes' },
-        title: 'Expedientes · UNO Contact',
+        title: 'Gestión · UNO Contact',
       },
 
       // --- Área de Administración ---
@@ -126,13 +95,19 @@ export const routes: Routes = [
         title: 'Usuarios · UNO Contact',
       },
       {
+        path: 'administracion/promesas',
+        canMatch: [permisoGuard('promesas')],
+        loadComponent: () =>
+          import('./features/promesas/promesas').then((m) => m.Promesas),
+        title: 'Promesas y negociaciones · UNO Contact',
+      },
+      {
         path: 'administracion/bajas',
         canMatch: [permisoGuard('bajas')],
         loadComponent: () =>
           import('./features/bajas/bajas').then((m) => m.Bajas),
         title: 'Bajas de personal · UNO Contact',
       },
-      { path: 'acceso-denegado', component: AccesoDenegado, title: 'Acceso denegado · UNO Contact' },
     ],
   },
   { path: '**', redirectTo: '' },

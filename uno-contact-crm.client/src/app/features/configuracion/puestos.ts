@@ -48,6 +48,8 @@ export class Puestos implements OnInit {
   protected readonly nombrePuesto = nombrePuesto;
   protected readonly cargando = signal(true);
   protected readonly guardando = signal(false);
+  /** Por qué no se guardó: se queda escrito en el panel (el aviso emergente se cerraba solo y parecía que Guardar no hacía nada). */
+  protected readonly errorEdicion = signal('');
   protected readonly puestos = signal<PuestoAdmin[]>([]);
   protected readonly edicion = signal<Edicion | null>(null);
   protected readonly confirmarEliminar = signal<number | null>(null);
@@ -68,26 +70,30 @@ export class Puestos implements OnInit {
   }
 
   protected nuevo(): void {
+    this.errorEdicion.set('');
     this.confirmarEliminar.set(null);
     this.edicion.set({ idPuesto: null, nombre: '', activo: true, empleados: 0 });
   }
 
   protected editar(p: PuestoAdmin): void {
+    this.errorEdicion.set('');
     this.confirmarEliminar.set(null);
     this.edicion.set({ idPuesto: p.idPuesto, nombre: nombrePuesto(p.nombre), activo: p.activo, empleados: p.empleados });
   }
 
   protected cancelar(): void {
+    this.errorEdicion.set('');
     this.edicion.set(null);
   }
 
   protected async guardar(): Promise<void> {
     const e = this.edicion();
     if (!e || this.guardando()) return;
+    this.errorEdicion.set('');
     const nombre = e.nombre.trim();
-    if (!nombre) return this.avisos.aviso('Escribe el nombre del puesto.');
+    if (!nombre) return this.errorEdicion.set('Escribe el nombre del puesto.');
     if (this.puestos().some((p) => p.idPuesto !== e.idPuesto && p.nombre.trim().toUpperCase() === nombre.toUpperCase()))
-      return this.avisos.aviso(`Ya existe el puesto "${nombre}".`);
+      return this.errorEdicion.set(`Ya existe el puesto "${nombre}".`);
 
     this.guardando.set(true);
     try {

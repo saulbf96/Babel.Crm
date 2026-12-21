@@ -29,39 +29,42 @@ h1 {
 
 /* ---- Panel de baja / reactivación ---- */
 /* Se muestra dentro de una ventana al centro (MatDialog). */
+/* Estilo suave (08/12/2026): ventana blanca, título gris oscuro, solo el círculo del icono y el botón
+   de confirmar llevan el color (rojo para la baja, azul para reactivar). */
 .panel {
-  border-top: 4px solid #c20412;
-  background: #fff8f8;
-  padding: 18px 22px 8px;
+  --tono: #e53935;          /* icono y texto del botón */
+  --tono-claro: #ffebee;    /* círculo del icono */
+  --tono-boton: rgba(229, 57, 53, 0.12);
+  background: #ffffff;
+  padding: 22px 24px 10px;
   max-height: calc(90vh - 8px);
   overflow-y: auto;
   box-sizing: border-box;
 }
 
 .panel.reactivar {
-  border-top-color: #009cde;
-  background: #f5faff;
+  --tono: #1e88e5;
+  --tono-claro: #e3f2fd;
+  --tono-boton: rgba(30, 136, 229, 0.12);
 }
 
 .panel-titulo {
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: #c20412;
+  gap: 12px;
+  color: #212121;
 }
 
-.panel.reactivar .panel-titulo {
-  color: #003087;
-}
 
 .panel-titulo h2 {
+  flex: 1;
   margin: 0;
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .panel-detalle {
-  margin: 4px 0 10px 34px;
+  margin: 4px 0 12px 52px;
   color: #64748b;
   font-size: 13px;
 }
@@ -118,13 +121,16 @@ h1 {
   padding: 4px 0 8px;
 }
 
-.btn-baja {
-  background: #c20412;
-  color: #fff;
+
+/* Reactivar: el botón tonal en azul en lugar de rojo. */
+.panel.reactivar .btn-confirmar {
+  --mat-button-filled-container-color: var(--tono-boton);
+  --mat-button-filled-label-text-color: var(--tono);
+  --mat-button-filled-state-layer-color: var(--tono);
 }
 
 .error {
-  color: #c20412;
+  color: var(--aviso-rojo-texto);
   font-weight: 500;
   margin: 0;
 }
@@ -228,17 +234,9 @@ h1 {
 }
 
 .fila-seleccionada {
-  background: #fff1f2;
+  background: var(--aviso-rojo-fondo);
 }
 
-/* "Dar de baja" SIEMPRE en rojo. Se usan las variables del botón de Material: antes solo se
-   ponía "color" y, según el orden de carga de estilos, a veces ganaba el azul del tema. */
-.btn-baja-linea {
-  --mat-button-outlined-label-text-color: #c20412;
-  --mat-button-outlined-outline-color: rgba(194, 4, 18, 0.45);
-  --mat-button-outlined-state-layer-color: #c20412;
-  --mat-button-outlined-ripple-color: rgba(194, 4, 18, 0.12);
-}
 
 .chip {
   display: inline-block;

@@ -116,4 +116,12 @@ export interface EmpleadoCoincidente {
   enEstaCartera: boolean;
   tieneAcceso: boolean;
   usuario: string | null;
+
+
+
+
+
+
+
+
 }

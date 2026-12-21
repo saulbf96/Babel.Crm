@@ -126,7 +126,7 @@ export interface DatosCredenciales {
       color: #3c4858;
     }
     .error {
-      color: #c20412;
+      color: var(--aviso-rojo-texto);
       font-size: 13px;
     }
     .acciones {

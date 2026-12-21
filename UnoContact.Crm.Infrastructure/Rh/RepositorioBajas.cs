@@ -7,7 +7,7 @@ namespace UnoContact.Crm.Infrastructure.Rh;
 /// <summary>Bajas de personal en BABEL_UNIFICADA (script 17_rh_bajas.sql).</summary>
 public sealed class RepositorioBajas(IEjecutorProcedimientos ejecutor) : IRepositorioBajas
 {
-    private const string Base = "BABEL_UNIFICADA.rh.";
+    private const string Base = "personal.";
 
     public Task<IReadOnlyList<CausaBaja>> CausasAsync(CancellationToken cancelacion) =>
         ejecutor.ConsultarAsync(

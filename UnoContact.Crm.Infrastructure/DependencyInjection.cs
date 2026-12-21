@@ -43,7 +43,8 @@ public static class DependencyInjection
                     $"Falta la cadena de conexión '{NombreCadenaConexion}'. Configúrala con user-secrets (ver README).");
             }
 
-            opciones.UseSqlServer(cadena);
+            // Producción es SQL Server 2016 SP3 (nivel 130): EF no debe generar SQL de versiones más nuevas (15/12/2026).
+            opciones.UseSqlServer(cadena, sql => sql.UseCompatibilityLevel(130));
         });
 
         services.AddMemoryCache();
@@ -55,17 +56,21 @@ public static class DependencyInjection
         services.AddSingleton<IHashContrasenas, HashContrasenasPbkdf2>();
         services.AddScoped<IRepositorioUsuarios, RepositorioUsuariosCrm>();
         services.AddScoped<IRepositorioUsuariosAdmin, RepositorioUsuariosAdmin>();
+        services.AddScoped<Application.Acceso.IRepositorioSesiones, Seguridad.RepositorioSesiones>();   // una sola sesión (10/12)
         services.AddScoped<IRepositorioEmpleados, RepositorioEmpleados>();
         services.AddScoped<IRepositorioBajas, RepositorioBajas>();
+        services.AddScoped<Application.Promesas.IRepositorioPromesasAdmin, Promesas.RepositorioPromesasAdmin>();
         services.AddScoped<IRepositorioCatalogos, RepositorioCatalogos>();
         services.AddScoped<IRepositorioCarteras, RepositorioCarteras>();
         services.AddScoped<IRepositorioCargas, RepositorioCargas>();
         services.AddScoped<IRepositorioCampanas, RepositorioCampanas>();
         services.AddScoped<UnoContact.Crm.Application.Acceso.IRepositorioPerfiles, Seguridad.RepositorioPerfiles>();
-        services.AddScoped<IRepositorioResultadosCampana, RepositorioResultadosCampana>();
+        services.AddScoped<Application.Configuracion.IRepositorioArbolTipificacion, Configuracion.RepositorioArbolTipificacion>();
+        services.AddScoped<UnoContact.Crm.Application.Configuracion.IRepositorioConfiguracionCampana, Configuracion.RepositorioConfiguracionCampana>();
         services.AddScoped<UnoContact.Crm.Application.Configuracion.IRepositorioConfiguracion, Configuracion.RepositorioConfiguracion>();
         services.AddSingleton<ILectorArchivoTabular, LectorArchivoTabular>();
         services.AddScoped<IRepositorioGestion, RepositorioGestion>();
+        services.AddScoped<IRepositorioAnulacionGestion, RepositorioAnulacionGestion>();
         services.AddScoped<IRepositorioHerramientas, RepositorioHerramientas>();
         services.AddScoped<IRepositorioRecesosProgramados, RepositorioRecesosProgramados>();
         services.AddScoped<IRepositorioNotaRapida, RepositorioNotaRapida>();

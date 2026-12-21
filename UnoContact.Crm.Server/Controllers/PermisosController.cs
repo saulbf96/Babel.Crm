@@ -23,7 +23,7 @@ public sealed class PermisosController(IRepositorioPerfiles perfiles) : Controll
             .Select(o => new OpcionPermiso(o.Clave, o.Titulo, o.Grupo ?? o.Titulo, o.Icono))
             .ToList());
 
-    /// <summary>Perfiles activos para elegir en el alta/edición.</summary>
+    /// <summary>Perfiles activos para elegir en el alta/edición.</summary 
     [HttpGet("perfiles")]
     public async Task<ActionResult<IReadOnlyList<PerfilOpcion>>> Perfiles(CancellationToken cancelacion) =>
         Ok((await perfiles.ConsultarAsync(cancelacion))
@@ -40,3 +40,5 @@ public sealed class PermisosController(IRepositorioPerfiles perfiles) : Controll
             .OrderBy(c => c)
             .ToList());
 }
+
+

@@ -7,7 +7,7 @@ namespace UnoContact.Crm.Infrastructure.Seguridad;
 /// <summary>Perfiles de acceso en la base (seg.Perfil, seg.PerfilPermiso, seg.Usuario.IdPerfil).</summary>
 public sealed class RepositorioPerfiles(IEjecutorProcedimientos ejecutor) : IRepositorioPerfiles
 {
-    private const string Seg = "BABEL_UNIFICADA.seg.";
+    private const string Seg = "seguridad.";
 
     public async Task<PermisosBase> DeUsuarioAsync(int idUsuario, CancellationToken cancelacion = default)
     {

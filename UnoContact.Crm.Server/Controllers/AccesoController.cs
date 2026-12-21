@@ -1,11 +1,15 @@
 using System.Security.Claims;
+using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Acceso;
+using UnoContact.Crm.Application.Configuracion;
 using UnoContact.Crm.Infrastructure.Identidad;
+using UnoContact.Crm.Server.Infraestructura;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace UnoContact.Crm.Server.Controllers;
 
@@ -21,6 +25,11 @@ public sealed record CambiarContrasenaRequest(string Nueva);
 public sealed class AccesoController(
     IServicioAcceso servicio,
     IServicioCambioContrasena cambioContrasena,
+    IServicioConfiguracionCampana configuracion,
+    IUsuarioActual usuarioActual,
+    IRepositorioSesiones sesiones,
+    IMemoryCache cache,
+    ContextoAuditoria auditoria,
     ILogger<AccesoController> bitacora) : ControllerBase
 {
     public const string PoliticaLimiteAcceso = "acceso";
@@ -35,8 +44,12 @@ public sealed class AccesoController(
             new SolicitudAcceso(request.Usuario, request.Contrasena, ip, "CRM-WEB"),
             cancelacion);
 
+        var equipo = Infrastructure.Procedimientos.EjecutorProcedimientosSql.Equipo(HttpContext);
         if (!resultado.Exitoso || resultado.Usuario is not { } usuario)
         {
+            // Auditoría de sesiones: quién lo intentó, desde dónde y por qué no entró. Nunca la contraseña.
+            await sesiones.RegistrarEventoAsync(request.Usuario?.Trim().ToUpperInvariant() ?? string.Empty,
+                resultado.Evento ?? "RECHAZADO", resultado.Mensaje, ip, equipo, cancelacion);
             // Nunca se registra la contraseña.
             bitacora.LogWarning("Acceso rechazado para {Usuario} desde {Ip}", request.Usuario?.Trim().ToUpperInvariant(), ip);
             var problema = ProblemDetailsFactory.CreateProblemDetails(HttpContext, StatusCodes.Status401Unauthorized, resultado.Mensaje);
@@ -60,9 +73,13 @@ public sealed class AccesoController(
         claims.AddRange((resultado.Perfiles ?? []).Select(p => new Claim(ClaimsBabel.Perfil, p)));
         claims.AddRange((resultado.Permisos ?? []).Select(p => new Claim(ClaimsBabel.Permiso, p)));
         claims.Add(new Claim(ClaimsBabel.Root, usuario.EsRoot ? "1" : "0"));
+        // Una sola sesión: el sello nuevo deja sin servir la sesión de cualquier otra computadora.
+        // Desde aquí lo que haga la base queda a su nombre (auditoría), no como "(sin sesión)".
+        auditoria.Fijar(usuario.Usuario, ip, equipo, usuario.IdCartera);
+        claims.Add(new Claim(ClaimsBabel.SelloSesion, (await sesiones.IniciarAsync(usuario.IdUsuario, ip, equipo, cancelacion)).ToString()));
+        CookieSesion.Olvidar(cache, usuario.IdUsuario); // la sesión de la otra computadora deja de servir ya
 
-        var identidad = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identidad));
+        await CookieSesion.EmitirAsync(HttpContext, claims, await configuracion.ConsultarMinutosAsync(usuario.IdCartera, cancelacion));
 
         bitacora.LogInformation("Acceso correcto de {Usuario} (empleado {IdEmpleado}) desde {Ip}", usuario.Usuario, usuario.IdEmpleado, ip);
         return Ok(new IniciarSesionResponse(
@@ -93,17 +110,28 @@ public sealed class AccesoController(
             .Where(c => c.Type != ClaimsBabel.DebeCambiarContrasena && c.Type != ClaimsBabel.MotivoCambioContrasena)
             .Append(new Claim(ClaimsBabel.DebeCambiarContrasena, "0"))
             .ToList();
-        var identidad = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identidad));
+        await CookieSesion.EmitirAsync(HttpContext, claims, usuarioActual.MinutosInactividad);
 
         bitacora.LogInformation("Contraseña cambiada por el usuario {Usuario}", User.Identity?.Name);
         return NoContent();
     }
 
+    /// <summary>Salir. La pantalla dice por qué: botón (SALIO), inactividad, pantalla sin permiso o fin de horario.</summary>
     [HttpPost("cerrar")]
-    public async Task<IActionResult> Cerrar()
+    public async Task<IActionResult> Cerrar([FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] CerrarSesionRequest? request,
+        CancellationToken cancelacion)
     {
+        if (int.TryParse(User.FindFirstValue(ClaimsBabel.IdUsuario), out var idUsuario)
+            && Guid.TryParse(User.FindFirstValue(ClaimsBabel.SelloSesion), out var sello))
+        {
+            await sesiones.CerrarAsync(idUsuario, sello, request?.Motivo ?? MotivosCierre.Salio, request?.Detalle, cancelacion);
+            CookieSesion.Olvidar(cache, idUsuario);
+        }
+
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return NoContent();
     }
 }
+
+/// <summary>Por qué se cierra la sesión (SALIO, EXPIRO_INACTIVIDAD, SIN_PERMISO_URL, FIN_HORARIO) y detalle (p. ej. la pantalla).</summary>
+public sealed record CerrarSesionRequest(string? Motivo, string? Detalle);

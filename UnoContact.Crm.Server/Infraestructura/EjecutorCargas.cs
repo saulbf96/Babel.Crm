@@ -1,6 +1,10 @@
 using System.Collections.Concurrent;
 using Microsoft.Data.SqlClient;
+using System.Security.Claims;
+using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Adm;
+using UnoContact.Crm.Infrastructure.Identidad;
+using UnoContact.Crm.Infrastructure.Procedimientos;
 
 namespace UnoContact.Crm.Server.Infraestructura;
 
@@ -9,7 +13,7 @@ namespace UnoContact.Crm.Server.Infraestructura;
 /// Lo que está corriendo vive en memoria; el resultado (o por qué falló) queda en adm.CargaAsignacion.
 /// Si el servidor se reinicia a la mitad: al leer queda con error; al aplicar es todo o nada, así que sigue sin confirmar.
 /// </summary>
-public sealed class EjecutorCargas(IServiceScopeFactory ambitos, ILogger<EjecutorCargas> bitacora)
+public sealed class EjecutorCargas(IServiceScopeFactory ambitos, IHttpContextAccessor accesoHttp, ILogger<EjecutorCargas> bitacora)
     : IEjecutorCargas, IHostedService, IDisposable
 {
     private readonly ConcurrentDictionary<int, string> _pasos = new();
@@ -23,15 +27,23 @@ public sealed class EjecutorCargas(IServiceScopeFactory ambitos, ILogger<Ejecuto
     public bool Iniciar(int idCarga, string paso, Func<IRepositorioCargas, CancellationToken, Task> trabajo)
     {
         if (_detener.IsCancellationRequested || !_pasos.TryAdd(idCarga, paso)) return false;
-        _tareas[idCarga] = Task.Run(() => CorrerAsync(idCarga, paso, trabajo));
+        // Auditoría: lo que haga la carga en segundo plano queda a nombre de quien la inició (con su IP y equipo).
+        var http = accesoHttp.HttpContext;
+        var quien = (Usuario: http?.User.Identity?.Name ?? "SISTEMA",
+                     Ip: http?.Connection.RemoteIpAddress?.ToString(),
+                     Equipo: http is null ? null : EjecutorProcedimientosSql.Equipo(http),
+                     Campana: int.TryParse(http?.User.FindFirstValue(ClaimsBabel.IdCartera), out var c) ? c : (int?)null);
+        _tareas[idCarga] = Task.Run(() => CorrerAsync(idCarga, paso, trabajo, quien));
         return true;
     }
 
-    private async Task CorrerAsync(int idCarga, string paso, Func<IRepositorioCargas, CancellationToken, Task> trabajo)
+    private async Task CorrerAsync(int idCarga, string paso, Func<IRepositorioCargas, CancellationToken, Task> trabajo,
+        (string Usuario, string? Ip, string? Equipo, int? Campana) quien)
     {
         try
         {
             await using var ambito = ambitos.CreateAsyncScope();
+            ambito.ServiceProvider.GetRequiredService<ContextoAuditoria>().Fijar(quien.Usuario, quien.Ip, quien.Equipo, quien.Campana);
             await trabajo(ambito.ServiceProvider.GetRequiredService<IRepositorioCargas>(), _detener.Token);
         }
         catch (Exception ex)

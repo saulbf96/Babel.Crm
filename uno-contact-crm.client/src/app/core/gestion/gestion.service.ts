@@ -2,6 +2,7 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
+  PagoReportadoResumen,
   PresenciaCuenta,
   ReglasCampana,
   CuentaDetalle,
@@ -9,10 +10,14 @@ import {
   DemograficoResumen,
   GestionResumen,
   PromesaResumen,
+  ResultadoAnulacion,
+  ResultadoCancelacion,
+  SolicitudAnularGestion,
   ResultadoOperacion,
-  SolicitudCuenta,
+  SolicitudCancelarPromesa,
   SolicitudGestion,
   SolicitudPromesa,
+  DeQuienTelefono,
   SolicitudTelefono,
   TelefonoResumen,
   TipoGestion,
@@ -40,10 +45,6 @@ export class GestionService {
     let params = new HttpParams();
     if (texto) params = params.set('texto', texto);
     return firstValueFrom(this.http.get<CuentaResumen[]>('/api/gestion/cuentas', { params }));
-  }
-
-  crearCuenta(solicitud: SolicitudCuenta): Promise<ResultadoOperacion> {
-    return firstValueFrom(this.http.post<ResultadoOperacion>('/api/gestion/cuentas', solicitud));
   }
 
   cuenta(idCuenta: number, enSegundoPlano = false): Promise<CuentaDetalle> {
@@ -90,6 +91,12 @@ export class GestionService {
     );
   }
 
+  editarTelefono(idCuenta: number, idTelefono: number, deQuien: DeQuienTelefono): Promise<ResultadoOperacion> {
+    return firstValueFrom(
+      this.http.put<ResultadoOperacion>(`/api/gestion/cuentas/${idCuenta}/telefonos/${idTelefono}`, deQuien),
+    );
+  }
+
   gestiones(idCuenta: number, enSegundoPlano = false): Promise<GestionResumen[]> {
     const context = new HttpContext().set(EN_SEGUNDO_PLANO, enSegundoPlano);
     return firstValueFrom(this.http.get<GestionResumen[]>(`/api/gestion/cuentas/${idCuenta}/gestiones`, { context }));
@@ -107,6 +114,24 @@ export class GestionService {
   promesas(idCuenta: number, enSegundoPlano = false): Promise<PromesaResumen[]> {
     const context = new HttpContext().set(EN_SEGUNDO_PLANO, enSegundoPlano);
     return firstValueFrom(this.http.get<PromesaResumen[]>(`/api/gestion/cuentas/${idCuenta}/promesas`, { context }));
+  }
+
+  pagosReportados(idCuenta: number): Promise<PagoReportadoResumen[]> {
+    return firstValueFrom(this.http.get<PagoReportadoResumen[]>(`/api/gestion/cuentas/${idCuenta}/pagos-reportados`));
+  }
+
+  /** Cancela una promesa (y su negociación). Sin el permiso "promesas", con la clave de quien sí lo tenga. */
+  cancelarPromesa(idCuenta: number, idPromesa: number, solicitud: SolicitudCancelarPromesa): Promise<ResultadoCancelacion> {
+    return firstValueFrom(
+      this.http.post<ResultadoCancelacion>(`/api/gestion/cuentas/${idCuenta}/promesas/${idPromesa}/cancelar`, solicitud),
+    );
+  }
+
+  /** Anula una gestión de hoy por error de captura. Sin el permiso "gestion-anular", con la clave de quien lo tenga. */
+  anularGestion(idCuenta: number, idGestion: number, solicitud: SolicitudAnularGestion): Promise<ResultadoAnulacion> {
+    return firstValueFrom(
+      this.http.post<ResultadoAnulacion>(`/api/gestion/cuentas/${idCuenta}/gestiones/${idGestion}/anular`, solicitud),
+    );
   }
 
   registrarPromesa(solicitud: SolicitudPromesa): Promise<ResultadoOperacion> {

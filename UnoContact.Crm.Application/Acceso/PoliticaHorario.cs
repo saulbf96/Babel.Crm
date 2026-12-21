@@ -4,8 +4,9 @@ namespace UnoContact.Crm.Application.Acceso;
 /// Horario de acceso (NUEVO: BABEL no lo tenía). Reglas del usuario (26/11/2026):
 ///  - Horario por defecto 08:00 a 14:30 (el admin lo cambia en Consulta de empleados > Editar).
 ///  - Puede entrar desde <see cref="ToleranciaEntradaMinutos"/> minutos antes de su hora de entrada.
-///  - La sesión abierta NO se corta al terminar el horario (solo por inactividad); si la cierra
-///    fuera de horario, ya no puede volver a entrar.
+///  - 10/12/2026 (cambio del usuario): al terminar el horario SÍ se cierra la sesión. La pantalla avisa 5 min antes
+///    (FinHorarioService); si está en llamada o capturando se le espera y sale al guardar; a los 15 min el SERVIDOR
+///    la corta igual (seguridad.USP_VALIDA_SESION). Queda en auditoria.Sesion (FIN_HORARIO).
 ///  - Aplica a todos, salvo a quien el admin marque "No aplica horario" o no tenga horas.
 ///  - El horario puede cruzar la medianoche (ej. 22:00 a 06:00).
 /// </summary>

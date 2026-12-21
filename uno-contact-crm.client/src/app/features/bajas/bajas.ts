@@ -193,6 +193,7 @@ export class Bajas {
       maxHeight: '90vh',
       disableClose: true,
       autoFocus: 'first-tabbable',
+      panelClass: 'ventana-suave',
     });
     this.ventana.afterClosed().subscribe(() => {
       this.seleccionado.set(null);

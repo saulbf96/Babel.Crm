@@ -1,0 +1,73 @@
+.renglon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+}
+
+.renglon .carpeta {
+  color: #009cde;
+}
+
+.renglon .hueco {
+  width: 40px;
+}
+
+.renglon .nombre {
+  color: #1f2937;
+}
+
+/* Los cambios pueden estar lejos del final de la lista: la barra de Guardar siempre a la vista. */
+.barra-pendiente {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: #eef2fa;
+}
+
+.previa {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 14px 16px;
+  border: 1px solid #bae6fd;
+  border-radius: 10px;
+  background: #f0f9ff;
+}
+
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.botones.nivel {
+  padding-top: 8px;
+  border-top: 1px solid #dbeafe;
+}
+
+.opcion {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  color: #334155;
+  cursor: pointer;
+}
+
+.opcion.activa {
+  border-color: #009cde;
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.pide {
+  margin: 0;
+  font-size: 14px;
+  color: #334155;
+}

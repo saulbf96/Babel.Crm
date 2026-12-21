@@ -13,13 +13,15 @@ public sealed record ResultadoAcceso(
     // Opciones de menú que puede usar (ReglasPermisos). Van en la cookie.
     IReadOnlyCollection<string>? Permisos = null,
     // true = el usuario está bloqueado: la pantalla deshabilita contraseña y botón.
-    bool UsuarioBloqueado = false)
+    bool UsuarioBloqueado = false,
+    // Evento para la auditoría de sesiones (auditoria.Sesion) cuando se rechaza: CONTRASENA_MAL, FUERA_HORARIO…
+    string? Evento = null)
 {
     public bool DebeCambiarContrasena => MotivoCambio != MotivoCambioContrasena.Ninguno;
 
-    public static ResultadoAcceso Rechazado(string mensaje) => new(false, mensaje);
+    public static ResultadoAcceso Rechazado(string mensaje, string evento = "RECHAZADO") => new(false, mensaje, Evento: evento);
 
-    public static ResultadoAcceso Bloqueado(string mensaje) => new(false, mensaje, UsuarioBloqueado: true);
+    public static ResultadoAcceso Bloqueado(string mensaje, string evento) => new(false, mensaje, UsuarioBloqueado: true, Evento: evento);
 }
 
 public interface IServicioAcceso
@@ -53,7 +55,7 @@ public sealed class ServicioAcceso(
         var contrasena = solicitud.Contrasena?.Trim() ?? string.Empty;
         if (usuario.Length == 0 || contrasena.Length == 0)
         {
-            return ResultadoAcceso.Rechazado("Escribe tu usuario y contraseña.");
+            return ResultadoAcceso.Rechazado("Escribe tu usuario y contraseña.", "ACCESO_VACIO");
         }
 
         // Bloqueado: se avisa siempre, con o sin la contraseña correcta, y ya no cuenta intentos
@@ -61,7 +63,7 @@ public sealed class ServicioAcceso(
         if (await repositorio.EstaBloqueadoAsync(usuario, cancelacion))
         {
             intentos.Reiniciar(usuario);
-            return ResultadoAcceso.Bloqueado(MensajeBloqueado);
+            return ResultadoAcceso.Bloqueado(MensajeBloqueado, "INTENTO_BLOQUEADO");
         }
 
         var encontrado = await repositorio.ValidarAsync(usuario, contrasena, cancelacion);
@@ -70,25 +72,26 @@ public sealed class ServicioAcceso(
             var fallos = intentos.RegistrarFallo(usuario);
             if (fallos >= IntentosPermitidos)
             {
-                await repositorio.BloquearAsync(usuario, solicitud.Ip, solicitud.Equipo, (byte)fallos, cancelacion);
                 intentos.Reiniciar(usuario);
-                return ResultadoAcceso.Bloqueado(MensajeSeBloqueo);
+                // Usuario que no existe: no hay nada que bloquear; sigue diciendo "incorrectos" (11/12/2026).
+                if (await repositorio.BloquearAsync(usuario, solicitud.Ip, solicitud.Equipo, (byte)fallos, cancelacion))
+                    return ResultadoAcceso.Bloqueado(MensajeSeBloqueo, "CONTRASENA_MAL");
             }
 
-            return ResultadoAcceso.Rechazado(MensajeInvalido);
+            return ResultadoAcceso.Rechazado(MensajeInvalido, "CONTRASENA_MAL");
         }
 
         intentos.Reiniciar(usuario);
 
         if (encontrado.Bloqueado)
         {
-            return ResultadoAcceso.Bloqueado(MensajeBloqueado);
+            return ResultadoAcceso.Bloqueado(MensajeBloqueado, "INTENTO_BLOQUEADO");
         }
 
         // BABEL no revisa la columna ACTIVO al entrar; aquí se exige. "Por confirmar con usuarios".
         if (!encontrado.Activo)
         {
-            return ResultadoAcceso.Rechazado("El usuario no está activo. Repórtalo a tu administrador.");
+            return ResultadoAcceso.Rechazado("El usuario no está activo. Repórtalo a tu administrador.", "INTENTO_INACTIVO");
         }
 
         // Permisos = los de SU PERFIL (seg.Perfil, configurable); ROOT, todos.
@@ -97,7 +100,7 @@ public sealed class ServicioAcceso(
         var permisos = ReglasPermisos.Efectivos(delPerfil.Permisos, encontrado.EsRoot);
         if (!permisos.Any(p => p != ReglasPermisos.Inicio))
         {
-            return ResultadoAcceso.Rechazado("Tu usuario no tiene un perfil de acceso al sistema. Repórtalo a tu administrador.");
+            return ResultadoAcceso.Rechazado("Tu usuario no tiene un perfil de acceso al sistema. Repórtalo a tu administrador.", "SIN_PERFIL");
         }
 
         // Horario de acceso (PoliticaHorario): fuera de horario no puede iniciar sesión.
@@ -109,7 +112,7 @@ public sealed class ServicioAcceso(
                 return ResultadoAcceso.Rechazado(
                     $"Estás fuera de tu horario de acceso ({entrada:HH\\:mm} a {salida:HH\\:mm}). " +
                     $"Puedes entrar desde las {PoliticaHorario.DesdeCuandoPuedeEntrar(entrada):HH\\:mm}. " +
-                    "Si tu horario cambió, pide a tu administrador que lo actualice.");
+                    "Si tu horario cambió, pide a tu administrador que lo actualice.", "FUERA_HORARIO");
             }
         }
 

@@ -1,14 +1,13 @@
 import { OpcionMenu } from '../core/sesion/sesion.models';
 import { agruparMenu, grupoDeRuta, guardarAbiertos, leerAbiertos } from './menu-grupos';
-import { fusionarMenu, pestanasDeRuta } from './menu-grupos';
+import { fusionarMenu, pestanasDeRuta, sinInicio } from './menu-grupos';
 
 const op = (clave: string, ruta: string, grupo?: string): OpcionMenu => ({ clave, titulo: clave, icono: 'x', ruta, grupo });
 
 const menu = [
   op('inicio', '/inicio'),
   op('gestion-nueva', '/gestion/nueva', 'Gestión'),
-  op('gestion-agendar', '/gestion/agendar-llamada', 'Gestión'),
-  op('herramientas-expedientes', '/herramientas/expedientes', 'Herramientas'),
+  op('herramienta', '/herramientas/ejemplo', 'Herramientas'),
   op('empleados', '/administracion/empleados', 'Administración'),
   op('campanas', '/administracion/campanas', 'Administración'),
 ];
@@ -18,15 +17,26 @@ describe('Menú con grupos que se abren y cierran', () => {
     const s = agruparMenu(menu);
     expect(s.map((x) => [x.grupo, x.opciones.length])).toEqual([
       [null, 1],
-      ['Gestión', 2],
+      ['Gestión', 1],
       ['Herramientas', 1],
       ['Administración', 2],
     ]);
   });
 
+  it('Gestión va suelta: no se repite como grupo y opción', () => {
+    const [s] = agruparMenu([{ ...op('gestion-nueva', '/gestion/nueva', 'Gestión'), titulo: 'Gestión' }]);
+    expect([s.grupo, s.opciones[0].grupo, s.opciones[0].ruta]).toEqual([null, undefined, '/gestion/nueva']);
+  });
+
+  it('quien tiene Gestión no ve Inicio; los demás sí', () => {
+    expect(sinInicio(menu).map((o) => o.clave)).not.toContain('inicio');
+    const sinGestion = menu.filter((o) => o.clave !== 'gestion-nueva');
+    expect(sinInicio(sinGestion)).toEqual(sinGestion);
+  });
+
   it('sabe en qué grupo está la pantalla actual', () => {
     expect(grupoDeRuta(menu, '/administracion/campanas?x=1')).toBe('Administración');
-    expect(grupoDeRuta(menu, '/gestion/agendar-llamada')).toBe('Gestión');
+    expect(grupoDeRuta(menu, '/gestion/nueva')).toBe('Gestión');
     expect(grupoDeRuta(menu, '/inicio')).toBeNull();
     expect(grupoDeRuta(menu, '/otra')).toBeNull();
   });

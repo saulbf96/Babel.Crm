@@ -91,7 +91,7 @@ p.campanas-edicion {
 
 .jornada.error-jornada,
 .error {
-  color: #c20412;
+  color: var(--aviso-rojo-texto);
 }
 
 .panel-acciones {

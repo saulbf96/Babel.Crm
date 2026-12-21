@@ -1,9 +1,10 @@
 using System.Security.Claims;
+using UnoContact.Crm.Application.Acceso;
 using UnoContact.Crm.Application.Carteras;
+using UnoContact.Crm.Application.Configuracion;
 using UnoContact.Crm.Application.Sesion;
 using UnoContact.Crm.Infrastructure.Identidad;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
+using UnoContact.Crm.Server.Infraestructura;
 using Microsoft.AspNetCore.Mvc;
 
 namespace UnoContact.Crm.Server.Controllers;
@@ -20,10 +21,19 @@ public sealed record CarteraSesionResponse(byte IdCartera, string Nombre);
 [Route("api/sesion")]
 public sealed class SesionController(
     IServicioSesion servicio,
-    IServicioCarteras carteras) : ControllerBase
+    IServicioCarteras carteras,
+    IServicioConfiguracionCampana configuracion,
+    IRepositorioSesiones sesiones) : ControllerBase
 {
     [HttpGet]
     public ActionResult<SesionDto> Get() => servicio.ObtenerSesion();
+
+    /// <summary>Horario de acceso (de la base, al momento) y hora del servidor: la pantalla avisa y cierra al terminar.</summary>
+    [HttpGet("horario")]
+    public async Task<ActionResult<HorarioSesion>> Horario(CancellationToken cancelacion) =>
+        int.TryParse(User.FindFirstValue(ClaimsBabel.IdUsuario), out var id)
+            ? await sesiones.ConsultarHorarioAsync(id, cancelacion)
+            : Unauthorized();
 
     [HttpPost("cartera")]
     public async Task<ActionResult<CarteraSesionResponse>> CambiarCartera(
@@ -31,8 +41,13 @@ public sealed class SesionController(
         CancellationToken cancelacion)
     {
         var cartera = await carteras.ValidarAsync(solicitud.IdCartera, cancelacion);
+        var antes = User.FindFirstValue(ClaimsBabel.Cartera);
         if (cartera is null)
         {
+            await sesiones.RegistrarEventoAsync(User.Identity?.Name ?? string.Empty, "CAMBIO_CAMPANA_RECHAZADO",
+                $"Quiso cambiarse a la campaña {solicitud.IdCartera} sin tener acceso (estaba en {antes}).",
+                HttpContext.Connection.RemoteIpAddress?.ToString(),
+                Infrastructure.Procedimientos.EjecutorProcedimientosSql.Equipo(HttpContext), cancelacion);
             return Problem(
                 statusCode: StatusCodes.Status403Forbidden,
                 title: "No tienes acceso a la cartera seleccionada.");
@@ -44,11 +59,12 @@ public sealed class SesionController(
         claims.Add(new Claim(ClaimsBabel.IdCartera, cartera.IdCartera.ToString()));
         claims.Add(new Claim(ClaimsBabel.Cartera, cartera.Nombre));
 
-        var identidad = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        await HttpContext.SignInAsync(
-            CookieAuthenticationDefaults.AuthenticationScheme,
-            new ClaimsPrincipal(identidad));
+        // El cierre por inactividad es el de la campaña a la que se cambió.
+        await CookieSesion.EmitirAsync(HttpContext, claims, await configuracion.ConsultarMinutosAsync(cartera.IdCartera, cancelacion));
 
+        await sesiones.RegistrarEventoAsync(User.Identity?.Name ?? string.Empty, "CAMBIO_CAMPANA",
+            $"De {antes} a {cartera.Nombre}.", HttpContext.Connection.RemoteIpAddress?.ToString(),
+            Infrastructure.Procedimientos.EjecutorProcedimientosSql.Equipo(HttpContext), cancelacion);
         return Ok(new CarteraSesionResponse(cartera.IdCartera, cartera.Nombre));
     }
 }

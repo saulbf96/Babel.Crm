@@ -14,7 +14,7 @@ public sealed class RepositorioEmpleados(
     IEjecutorProcedimientos ejecutor,
     IHashContrasenas hash) : IRepositorioEmpleados
 {
-    private const string Procedimiento = "BABEL_UNIFICADA.rh.USP_CONSULTA_EMPLEADOS";
+    private const string Procedimiento = "personal.USP_CONSULTA_EMPLEADOS";
 
     public Task<IReadOnlyList<EmpleadoResumen>> ConsultarAsync(FiltroEmpleados filtro, CancellationToken cancelacion = default)
     {
@@ -49,7 +49,7 @@ public sealed class RepositorioEmpleados(
             new ParametroSp("Materno",   solicitud.Materno,   DbType.AnsiString, 100),
             new ParametroSp("Usuario",   usuario,             DbType.AnsiString, 50),
             new ParametroSp("ConfirmarHomonimo", solicitud.ConfirmarHomonimo, DbType.Boolean),
-            new ParametroSp("AplicaHorario", solicitud.AplicaHorario, DbType.Boolean),
+            new ParametroSp("TieneHorario", solicitud.AplicaHorario, DbType.Boolean),
             // El alta crea también el usuario (misma transacción en la base).
             new ParametroSp("UsuarioBase", ReglasUsuario.Base(solicitud.Nombre, solicitud.Paterno), DbType.AnsiString, 45),
             new ParametroSp("HashContrasena", hash.Hashear(temporal), DbType.AnsiString, 200),
@@ -61,7 +61,7 @@ public sealed class RepositorioEmpleados(
         };
 
         var filas = await ejecutor.ConsultarAsync(
-            "BABEL_UNIFICADA.rh.USP_ALTA_EMPLEADO",
+            "personal.USP_ALTA_EMPLEADO",
             parametros,
             r => new ResultadoAltaEmpleado(
                 Convert.ToInt32(r["IdEmpleado"]),
@@ -78,7 +78,7 @@ public sealed class RepositorioEmpleados(
     public Task<IReadOnlyList<EmpleadoCoincidente>> BuscarDuplicadosAsync(
         string nombre, string paterno, string materno, byte idCartera, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            "BABEL_UNIFICADA.rh.USP_BUSCA_DUPLICADOS",
+            "personal.USP_BUSCA_DUPLICADOS",
             [
                 new ParametroSp("Nombre", nombre, DbType.AnsiString, 100),
                 new ParametroSp("Paterno", paterno, DbType.AnsiString, 100),
@@ -99,7 +99,7 @@ public sealed class RepositorioEmpleados(
 
     public Task DarAccesoCarteraAsync(int idEmpleado, byte idCartera, string usuario, CancellationToken cancelacion = default) =>
         ejecutor.EjecutarAsync(
-            "BABEL_UNIFICADA.rh.USP_DAR_ACCESO_CARTERA",
+            "personal.USP_DAR_ACCESO_CARTERA",
             [
                 new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32),
                 new ParametroSp("IdCartera", idCartera, DbType.Byte),
@@ -109,7 +109,7 @@ public sealed class RepositorioEmpleados(
 
     public Task<IReadOnlyList<AltaRegistrada>> ConsultarAltasAsync(byte? idCartera, DateOnly desde, DateOnly hasta, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            "BABEL_UNIFICADA.rh.USP_CONSULTA_ALTAS",
+            "personal.USP_CONSULTA_ALTAS",
             [
                 new ParametroSp("IdCartera", idCartera, DbType.Byte),
                 new ParametroSp("Desde", desde.ToDateTime(TimeOnly.MinValue), DbType.Date),
@@ -123,7 +123,7 @@ public sealed class RepositorioEmpleados(
                 Puesto: Convert.ToString(r["Puesto"]) ?? string.Empty,
                 HoraEntrada: r["HoraEntrada"] is DBNull ? null : TimeOnly.FromTimeSpan((TimeSpan)r["HoraEntrada"]),
                 HoraSalida: r["HoraSalida"] is DBNull ? null : TimeOnly.FromTimeSpan((TimeSpan)r["HoraSalida"]),
-                AplicaHorario: Convert.ToBoolean(r["AplicaHorario"]),
+                AplicaHorario: Convert.ToBoolean(r["TieneHorario"]),
                 Activo: Convert.ToBoolean(r["Activo"])),
             cancelacion);
 
@@ -131,7 +131,7 @@ public sealed class RepositorioEmpleados(
         int idEmpleado, CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
-            "BABEL_UNIFICADA.seg.USP_CONSULTA_PERMISOS_EMPLEADO",
+            "seguridad.USP_CONSULTA_PERMISOS_EMPLEADO",
             [new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32)],
             r => (IdUsuario: Convert.ToInt32(r["IdUsuario"]),
                   EsRoot: Convert.ToBoolean(r["EsRoot"]),
@@ -142,7 +142,7 @@ public sealed class RepositorioEmpleados(
 
     public Task EditarAsync(int idEmpleado, byte idCartera, SolicitudEdicionEmpleado s, string usuario, CancellationToken cancelacion = default) =>
         ejecutor.EjecutarAsync(
-            "BABEL_UNIFICADA.rh.USP_EDITA_EMPLEADO",
+            "personal.USP_EDITA_EMPLEADO",
             [
                 new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32),
                 new ParametroSp("IdCartera", idCartera, DbType.Byte),
@@ -153,7 +153,7 @@ public sealed class RepositorioEmpleados(
                 new ParametroSp("IdSexo", s.IdSexo, DbType.Byte),
                 new ParametroSp("HoraEntrada", s.HoraEntrada?.ToTimeSpan(), DbType.Time),
                 new ParametroSp("HoraSalida", s.HoraSalida?.ToTimeSpan(), DbType.Time),
-                new ParametroSp("AplicaHorario", s.AplicaHorario, DbType.Boolean),
+                new ParametroSp("TieneHorario", s.AplicaHorario, DbType.Boolean),
                 new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
                 new ParametroSp("AsignaPerfil", s.AsignaPerfil, DbType.Boolean),
                 new ParametroSp("IdPerfil", s.IdPerfil, DbType.Byte),
@@ -162,7 +162,7 @@ public sealed class RepositorioEmpleados(
 
     public Task<IReadOnlyList<CampanaEmpleado>> CampanasDeEmpleadoAsync(int idEmpleado, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            "BABEL_UNIFICADA.rh.USP_CAMPANAS_EMPLEADO",
+            "personal.USP_CAMPANAS_EMPLEADO",
             [new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32)],
             r => new CampanaEmpleado(
                 Convert.ToByte(r["IdCartera"]),
@@ -173,7 +173,7 @@ public sealed class RepositorioEmpleados(
 
     public Task GuardarCampanasAsync(int idEmpleado, byte idCartera, IReadOnlyCollection<byte> adicionales, IReadOnlyCollection<byte> alcance, string usuario, CancellationToken cancelacion = default) =>
         ejecutor.EjecutarAsync(
-            "BABEL_UNIFICADA.rh.USP_GUARDA_CAMPANAS_EMPLEADO",
+            "personal.USP_GUARDA_CAMPANAS_EMPLEADO",
             [
                 new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32),
                 new ParametroSp("IdCartera", idCartera, DbType.Byte),
@@ -202,7 +202,7 @@ public sealed class RepositorioEmpleados(
         Turno: LeerTextoNulo(r, "Turno"),
         HoraEntrada: LeerHoraNulo(r, "HoraEntrada"),
         HoraSalida: LeerHoraNulo(r, "HoraSalida"),
-        AplicaHorario: r.GetBoolean(r.GetOrdinal("AplicaHorario")),
+        AplicaHorario: r.GetBoolean(r.GetOrdinal("TieneHorario")),
         FechaNacimiento: LeerFechaNulo(r, "FechaNacimiento"),
         FechaIngreso: DateOnly.FromDateTime(r.GetDateTime(r.GetOrdinal("FechaIngreso"))),
         Rfc: LeerTextoNulo(r, "Rfc"),

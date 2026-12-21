@@ -7,7 +7,7 @@ namespace UnoContact.Crm.Infrastructure.Gestion;
 /// <summary>Nota flotante por usuario (script 55_ope_nota_rapida.sql).</summary>
 public sealed class RepositorioNotaRapida(IEjecutorProcedimientos ejecutor) : IRepositorioNotaRapida
 {
-    private const string Base = "BABEL_UNIFICADA.ope.";
+    private const string Base = "gestion.";
 
     public async Task<NotaRapida?> ConsultarAsync(int idUsuario, CancellationToken cancelacion = default)
     {
@@ -20,7 +20,7 @@ public sealed class RepositorioNotaRapida(IEjecutorProcedimientos ejecutor) : IR
                 Convert.ToString(r["Estado"]),
                 r["X"] is DBNull ? null : Convert.ToInt32(r["X"]),
                 r["Y"] is DBNull ? null : Convert.ToInt32(r["Y"]),
-                Convert.ToBoolean(r["Fantasma"])),
+                Convert.ToBoolean(r["EsFantasma"])),
             cancelacion);
         return filas.Count > 0 ? filas[0] : null;
     }
@@ -35,7 +35,7 @@ public sealed class RepositorioNotaRapida(IEjecutorProcedimientos ejecutor) : IR
                 new ParametroSp("Estado", nota.Estado, DbType.AnsiString, 10),
                 new ParametroSp("X", nota.X, DbType.Int16),
                 new ParametroSp("Y", nota.Y, DbType.Int16),
-                new ParametroSp("Fantasma", nota.Fantasma, DbType.Boolean),
+                new ParametroSp("EsFantasma", nota.Fantasma, DbType.Boolean),
             ],
             cancelacion);
 }

@@ -1,0 +1,14 @@
+{
+  // Solo para que Visual Studio / el editor entiendan las pruebas de Playwright (ellas corren con su propia configuración).
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "esModuleInterop": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["playwright.config.ts", "pruebas/**/*.ts"]
+}

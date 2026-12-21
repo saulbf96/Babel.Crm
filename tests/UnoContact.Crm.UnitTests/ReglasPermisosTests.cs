@@ -7,7 +7,7 @@ public sealed class ReglasPermisosTests
     // Permisos del perfil "Gestor" sembrado (seg.PerfilPermiso, script 48).
     private static readonly string[] Gestor =
     [
-        "inicio", "gestion-nueva", "gestion-agendar", "herramientas-calculadora", "herramientas-actualiza", "herramientas-expedientes",
+        "inicio", "gestion-nueva", "gestion-negociar", "herramientas-calculadora",
     ];
 
     [Fact]

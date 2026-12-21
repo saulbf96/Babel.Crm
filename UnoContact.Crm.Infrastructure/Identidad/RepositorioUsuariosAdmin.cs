@@ -12,11 +12,10 @@ public sealed class RepositorioUsuariosAdmin(
     IEjecutorProcedimientos procedimientos,
     Seguridad.IHashContrasenas hash) : IRepositorioUsuariosAdmin
 {
-    private const string BaseDatos = "BABEL_UNIFICADA";
 
     public Task<IReadOnlyList<UsuarioAdmin>> ConsultarAsync(int? idCartera, bool soloBloqueados, CancellationToken cancelacion) =>
         procedimientos.ConsultarAsync(
-            $"{BaseDatos}.seg.USP_CONSULTA_USUARIOS",
+            "seguridad.USP_CONSULTA_USUARIOS",
             [
                 new ParametroSp("@IdCartera", idCartera, DbType.Int32),
                 new ParametroSp("@SoloBloqueados", soloBloqueados, DbType.Boolean),
@@ -30,7 +29,7 @@ public sealed class RepositorioUsuariosAdmin(
                 Convert.ToBoolean(r["Activo"]),
                 Convert.ToBoolean(r["Bloqueado"]),
                 Convert.ToBoolean(r["DebeCambiarContrasena"]),
-                r["UltimoAcceso"] is DBNull ? null : Convert.ToDateTime(r["UltimoAcceso"])),
+                r["FechaUltimoAcceso"] is DBNull ? null : Convert.ToDateTime(r["FechaUltimoAcceso"])),
             cancelacion);
 
     public async Task<bool> DesbloquearAsync(int idUsuario, int? idCartera, CancellationToken cancelacion) =>
@@ -42,7 +41,7 @@ public sealed class RepositorioUsuariosAdmin(
     public async Task<bool> RestablecerContrasenaAsync(int idUsuario, int? idCartera, string contrasenaTemporal, string usuario, CancellationToken cancelacion)
     {
         var filas = await procedimientos.ConsultarAsync(
-            $"{BaseDatos}.seg.USP_RESTABLECER_CONTRASENA",
+            "seguridad.USP_RESTABLECER_CONTRASENA",
             [
                 new ParametroSp("@IdUsuario", idUsuario, DbType.Int32),
                 new ParametroSp("@IdCartera", idCartera, DbType.Int32),
@@ -57,7 +56,7 @@ public sealed class RepositorioUsuariosAdmin(
     public async Task<bool> CambiarActivoAsync(int idUsuario, int? idCartera, bool activo, CancellationToken cancelacion)
     {
         var filas = await procedimientos.ConsultarAsync(
-            $"{BaseDatos}.seg.USP_ACTIVAR_USUARIO",
+            "seguridad.USP_ACTIVAR_USUARIO",
             [
                 new ParametroSp("@IdUsuario", idUsuario, DbType.Int32),
                 new ParametroSp("@IdCartera", idCartera, DbType.Int32),
@@ -72,7 +71,7 @@ public sealed class RepositorioUsuariosAdmin(
     private async Task<bool> EjecutarConAlcanceAsync(string procedimiento, int idUsuario, int? idCartera, CancellationToken cancelacion)
     {
         var filas = await procedimientos.ConsultarAsync(
-            $"{BaseDatos}.seg.{procedimiento}",
+            $"seguridad.{procedimiento}",
             [
                 new ParametroSp("@IdUsuario", idUsuario, DbType.Int32),
                 new ParametroSp("@IdCartera", idCartera, DbType.Int32),

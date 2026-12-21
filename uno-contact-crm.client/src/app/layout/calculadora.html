@@ -1,0 +1,44 @@
+<div class="capa">
+  @if (estado() === 'abierta') {
+    <section
+      class="calculadora"
+      tabindex="-1"
+      cdkDrag
+      cdkDragBoundary=".capa"
+      [cdkDragFreeDragPosition]="lugar()"
+      (cdkDragEnded)="soltar($event)"
+      (keydown)="teclado($event)"
+      aria-label="Calculadora"
+    >
+      <header cdkDragHandle>
+        <mat-icon aria-hidden="true">calculate</mat-icon>
+        <h2>Calculadora</h2>
+        <button type="button" class="accion" matTooltip="Minimizar" aria-label="Minimizar calculadora" (click)="estado.set('minimizada')"><mat-icon>remove</mat-icon></button>
+        <button type="button" class="accion" matTooltip="Cerrar" aria-label="Cerrar calculadora" (click)="estado.set('cerrada')"><mat-icon>close</mat-icon></button>
+      </header>
+      <div class="pantalla">
+        <span class="cuenta">{{ calc().cuenta }}</span>
+        <output [class.largo]="pantalla().length > 12" [class.error]="calc().error">{{ pantalla() }}</output>
+        <button type="button" class="accion copiar" [disabled]="!!calc().error" (click)="copiar()">
+          <mat-icon>{{ copiado() ? 'check' : 'content_copy' }}</mat-icon> {{ copiado() ? 'Copiado' : 'Copiar' }}
+        </button>
+      </div>
+      <div class="teclas">
+        @for (t of teclas; track t) {
+          <button
+            type="button"
+            [class.operacion]="'C←%÷×−+'.includes(t)"
+            [class.igual]="t === '='"
+            [class.doble]="t === '0'"
+            [attr.aria-label]="nombres[t] ?? t"
+            (click)="pulsar(t)"
+          >{{ t }}</button>
+        }
+      </div>
+    </section>
+  } @else if (estado() === 'minimizada') {
+    <button type="button" class="burbuja" matTooltip="Abrir calculadora" matTooltipPosition="left" aria-label="Abrir calculadora" (click)="abrir()">
+      <mat-icon>calculate</mat-icon>
+    </button>
+  }
+</div>

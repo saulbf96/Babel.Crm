@@ -4,6 +4,8 @@ import { firstValueFrom } from 'rxjs';
 import { Perfil, ResultadoInicioSesion, Sesion } from './sesion.models';
 
 /** Sesión del usuario del CRM. La cookie la maneja el servidor (HttpOnly); aquí solo se leen sus datos. */
+export type MotivoCierre = 'SALIO' | 'EXPIRO_INACTIVIDAD' | 'SIN_PERMISO_URL' | 'FIN_HORARIO';
+
 @Injectable({ providedIn: 'root' })
 export class SesionService {
   private readonly http = inject(HttpClient);
@@ -53,9 +55,13 @@ export class SesionService {
     await this.cargar();
   }
 
-  async cerrarSesion(): Promise<void> {
+  /**
+   * Cierra la sesión. El motivo queda en la auditoría de sesiones: SALIO (botón), EXPIRO_INACTIVIDAD,
+   * SIN_PERMISO_URL (con la pantalla que quiso abrir) o FIN_HORARIO.
+   */
+  async cerrarSesion(motivo: MotivoCierre = 'SALIO', detalle?: string): Promise<void> {
     try {
-      await firstValueFrom(this.http.post('/api/acceso/cerrar', {}));
+      await firstValueFrom(this.http.post('/api/acceso/cerrar', { motivo, detalle: detalle ?? null }));
     } finally {
       this._sesion.set(null);
     }

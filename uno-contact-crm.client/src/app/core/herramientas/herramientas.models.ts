@@ -1,16 +1,4 @@
 /** Modelos de las Herramientas del FRM_GESTION_CARTERA. */
-export interface NotaResumen {
-  idNota: number;
-  tipoSeguimiento: string;
-  fechaSeguimiento: string;
-  telefono: string | null;
-  pagos: number | null;
-  importe: number | null;
-  texto: string | null;
-  fechaRegistro: string;
-  empleado: string | null;
-}
-
 export interface RecesoResumen {
   idReceso: number;
   tipoReceso: string | null;
@@ -61,6 +49,13 @@ export interface AgendaResumen {
   empleado: string | null;
 }
 
+/** Un pago del calendario de la negociación. numero 0 = pago inicial. */
+export interface PagoNegociacion {
+  numero: number;
+  fecha: string;
+  monto: number;
+}
+
 export interface NegociacionResumen {
   idNegociacion: number;
   tipoNegociacion: string | null;
@@ -73,6 +68,12 @@ export interface NegociacionResumen {
   comentario: string | null;
   fechaRegistro: string;
   empleado: string | null;
+  /** Vacío en las que vienen de BABEL. */
+  pagos: PagoNegociacion[];
+  /** (65) Se cancela junto con su promesa. */
+  fechaCancelacion?: string | null;
+  motivoCancelacion?: string | null;
+  autorizoCancelacion?: string | null;
 }
 
 export interface SolicitudAgenda {
@@ -82,26 +83,23 @@ export interface SolicitudAgenda {
   asunto: string | null;
 }
 
+/** Va dentro de la promesa, que es su primer pago. El saldo solo cuenta si la cuenta no trae. */
 export interface SolicitudNegociacion {
-  idCuenta: number;
-  tipoNegociacion: string;
-  tipoPago: string;
-  montoOriginal: number;
+  saldo: number;
   porcentajeDescuento: number;
-  montoFinal: number;
-  numeroPagos: number;
-  fechaPrimerPago: string | null;
-  comentario: string | null;
+  frecuencia: string;
+  pagos: PagoNegociacion[];
 }
 
+/** Domicilio y correo. idDemografico null = agregar uno nuevo. */
 export interface SolicitudActualizaDemografico {
   idCuenta: number;
+  idDemografico: number | null;
   calle: string | null;
   colonia: string | null;
   codigoPostal: string | null;
   delegacion: string | null;
   estado: string | null;
-  telefono: string | null;
   email: string | null;
 }
 

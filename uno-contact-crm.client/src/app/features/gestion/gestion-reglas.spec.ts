@@ -1,27 +1,67 @@
-import { textoNovedades, textoGestionadaHoy, horaDe, textoConflicto, textoEnUso, errorPromesa, pidePromesa, comentarioAutomatico, nombreBonito, resultadosPara, telefonoBonito, valorDato } from './gestion-reglas';
+import { TipoGestion } from '../../core/gestion/gestion.models';
+import { errorRespuestas, nivelesDe, opcionesDe, rutaDe, sinDescuentos, proximas, textoDeQuien, textoNovedades, textoGestionadaHoy, horaDe, textoConflicto, textoEnUso, errorPromesa, pidePromesa, comentarioAutomatico, errorPago, nombreBonito, telefonoBonito, valorDato } from './gestion-reglas';
 
+const o = (idTipoGestion: number, idPadre: number | null, nombre: string, contacto: TipoGestion['contacto'] = 'TITULAR', descuentoMaximo = 0) =>
+  ({ idTipoGestion, idPadre, nombre, contacto, regla: descuentoMaximo ? { descuentoMaximo } : null }) as TipoGestion;
 const tipos = [
-  { idTipoGestion: 1, nombre: 'CONTACTO CON TITULAR', contacto: 'TITULAR' as const, orden: 4 },
-  { idTipoGestion: 2, nombre: 'PROMESA DE PAGO', contacto: 'TITULAR' as const, orden: 1 },
-  { idTipoGestion: 4, nombre: 'RELLAMADA', contacto: 'TERCERO' as const, orden: 2 },
-  { idTipoGestion: 5, nombre: 'NO CONTESTA', contacto: 'NO' as const, orden: 2 },
-  { idTipoGestion: 12, nombre: 'CONTESTAN Y CUELGAN', contacto: 'NO' as const, orden: 1 },
+  o(2, null, 'PROMESA DE PAGO'),
+  o(30, null, 'TERCERO', 'TERCERO'),
+  o(5, null, 'NO CONTESTA', 'NO'),
+  o(15, 30, 'RECADO', 'TERCERO'),
+  o(50, 15, 'CON FAMILIAR', 'TERCERO'),
+  o(60, 2, 'CON DESCUENTO', 'TITULAR', 50),
 ];
 
 describe('Gestión: reglas de la pantalla única', () => {
-  it('ofrece solo los resultados que corresponden al contacto', () => {
-    expect(resultadosPara(null, tipos)).toEqual([]);
-    expect(resultadosPara('titular', tipos).map((t) => t.nombre)[0]).toBe('PROMESA DE PAGO');
-    expect(resultadosPara('no', tipos).map((t) => t.nombre)).toEqual(['CONTESTAN Y CUELGAN', 'NO CONTESTA']);
+  it('cada nivel sale de lo elegido en el anterior, sin límite de niveles', () => {
+    const nombres = (contacto: 'si' | 'no' | null, camino: number[]) => nivelesDe(contacto, camino, tipos).map((n) => n.map((t) => t.nombre));
+    expect(nombres(null, [])).toEqual([]);
+    expect(nombres('no', [])).toEqual([['NO CONTESTA']]);
+    expect(nombres('si', [30, 15])).toEqual([['PROMESA DE PAGO', 'TERCERO'], ['RECADO'], ['CON FAMILIAR']]);
+    expect(nombres('si', [30, 15, 50])).toHaveLength(3); // la última es final
+    expect(rutaDe(tipos[4], tipos).map((t) => t.idTipoGestion)).toEqual([30, 15, 50]);
+  });
+
+  it('sin permiso de Negociar no sale el descuento ni el nivel que se queda vacío', () => {
+    expect(opcionesDe(null, 'si', sinDescuentos(tipos)).map((t) => t.nombre)).toEqual(['TERCERO']);
+  });
+
+  it('preguntas de la opción: obligatorias, dinero y número', () => {
+    const c = (tipo: 'TEXTO' | 'DINERO' | 'NUMERO', obligatorio = false) => [{ etiqueta: 'Folio', tipo, obligatorio }];
+    expect(errorRespuestas(c('TEXTO', true), { Folio: ' ' })).toBe('Contesta “Folio”.');
+    expect(errorRespuestas(c('TEXTO'), {})).toBeNull();
+    expect(errorRespuestas(c('DINERO'), { Folio: '10.555' })).toContain('monto');
+    expect(errorRespuestas(c('DINERO'), { Folio: '10.5' })).toBeNull();
+    expect(errorRespuestas(c('NUMERO'), { Folio: '-3' })).toBeNull();
   });
 
   it('arma el comentario solo, como BABEL', () => {
-    expect(
-      comentarioAutomatico({ contacto: 'titular', resultado: 'PROMESA DE PAGO', esPromesa: true, monto: 2000, fecha: '2026-12-05', lugar: 'Oxxo', razonMora: 'Desempleo' }),
-    ).toBe('SE CONTACTA CON TITULAR Y PROMETE PAGAR $2,000.00 EL 05/12/2026 EN OXXO. RAZÓN DE MORA: DESEMPLEO.');
-    expect(comentarioAutomatico({ contacto: 'no', resultado: 'NO CONTESTA', esPromesa: false, monto: null, fecha: '', lugar: '', razonMora: '' })).toBe(
-      'SIN CONTACTO: NO CONTESTA.',
+    const vacio = { monto: null, fecha: '', lugar: '', razonMora: '' };
+    const pago = { monto: 2000, fecha: '2026-12-05', lugar: 'Oxxo', razonMora: '' };
+    const r = (nombre: string, contacto: 'TITULAR' | 'TERCERO' | 'NO', accion: 'COMENTARIO' | 'PROMESA' | 'PAGO' = 'COMENTARIO') => ({ nombre, contacto, accion });
+    expect(comentarioAutomatico({ ...pago, resultado: r('PARCIAL', 'TITULAR', 'PROMESA'), arriba: ['PROMESA DE PAGO'], razonMora: 'Desempleo' })).toBe(
+      'SE CONTACTA CON TITULAR Y PROMETE PAGAR $2,000.00 EL 05/12/2026 EN OXXO. PARCIAL. RAZÓN DE MORA: DESEMPLEO.',
     );
+    expect(comentarioAutomatico({ ...pago, resultado: r('PLAN DE PAGOS', 'TERCERO', 'PROMESA'), arriba: ['TERCERO', 'SE RESPONSABILIZA DEL PAGO'], plan: 'Paga $5' })).toBe(
+      'SE CONTACTA CON TERCERO, SE RESPONSABILIZA Y PROMETE PAGAR $2,000.00 EL 05/12/2026 EN OXXO. PLAN DE PAGOS: PAGA $5.',
+    );
+    expect(comentarioAutomatico({ ...pago, resultado: r('REPORTE DE PAGO', 'TITULAR', 'PAGO') })).toBe(
+      'SE CONTACTA CON TITULAR Y REPORTA PAGO DE $2,000.00 DEL 05/12/2026 POR OXXO.',
+    );
+    expect(comentarioAutomatico({ ...vacio, resultado: r('NO CONTESTA', 'NO') })).toBe('SIN CONTACTO: NO CONTESTA.');
+    expect(comentarioAutomatico({ ...vacio, resultado: r('FRAUDE', 'TITULAR'), arriba: ['ACLARACIÓN'] })).toBe('SE CONTACTA CON TITULAR: ACLARACIÓN, FRAUDE.');
+    expect(comentarioAutomatico({ ...vacio, resultado: r('RECADO', 'TERCERO'), arriba: ['TERCERO'] })).toBe('SE CONTACTA CON TERCERO: RECADO.');
+    expect(comentarioAutomatico({ ...vacio, resultado: null })).toBe('');
+  });
+
+  it('el pago reportado lleva monto, un día que ya pasó y el medio', () => {
+    const e = (monto: number | null, fecha: string, medio: string) => errorPago(monto, fecha, medio, '2026-12-03', '2026-10-02');
+    expect(e(null, '2026-12-01', 'SPEI')).toContain('monto');
+    expect(e(10.005, '2026-12-01', 'SPEI')).toContain('monto');
+    expect(e(10, '2026-12-04', 'SPEI')).toContain('día del pago');
+    expect(e(10, '2026-10-01', 'SPEI')).toContain('día del pago');
+    expect(e(10, '2026-12-03', '')).toContain('medio');
+    expect(e(10, '2026-12-03', 'SPEI')).toBeNull();
   });
 
   it('muestra vacíos como "—" y formatea por tipo', () => {
@@ -30,7 +70,7 @@ describe('Gestión: reglas de la pantalla única', () => {
     expect(valorDato('2026-11-01', 'FECHA')).toBe('01/11/2026');
     expect(telefonoBonito('5512345678')).toBe('55 1234 5678');
     expect(nombreBonito('PROMESA DE PAGO')).toBe('Promesa de pago');
-    expect(nombreBonito('NÚMERO EQUIVOCADO')).toBe('Número equivocado');
+    expect(nombreBonito('TERCERO > NO LO CONOCE')).toBe('Tercero › No lo conoce');
   });
 });
 
@@ -118,3 +158,15 @@ describe('ya se gestionó hoy (se permite otra gestión, con aviso)', () => {
   });
 });
 
+it('próximas llamadas: solo las pendientes que no han pasado', () => {
+  const a = (fechaHora: string, estatus = 'PENDIENTE') => ({ fechaHora, estatus });
+  const lista = [a('2026-12-03T14:06:00'), a('2026-12-05T10:00:00'), a('2026-12-06T10:00:00', 'CANCELADA')];
+  expect(proximas(lista, new Date('2026-12-03T15:00:00'))).toEqual([lista[1]]);
+});
+
+it('de quién es el teléfono', () => {
+  expect(textoDeQuien(null)).toBe('—');
+  expect(textoDeQuien({ pertenece: 'TITULAR' })).toBe('Titular');
+  expect(textoDeQuien({ pertenece: 'REFERIDO', nombre: 'LAURA', parentesco: 'Hermano(a)' })).toBe('Referido: LAURA · Hermano(a)');
+  expect(textoDeQuien({ pertenece: 'REFERIDO', nombre: null, parentesco: 'Otro' })).toBe('Referido: Otro');
+});

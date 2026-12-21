@@ -11,16 +11,15 @@ namespace UnoContact.Crm.Infrastructure.Adm;
 /// Carga de asignaciones (Cuadre) en BABEL_UNIFICADA (script 29_adm_carga_cuadre.sql).
 /// Las filas pasan a la temporal con SqlBulkCopy (70 mil filas en segundos, no fila por fila).
 /// </summary>
-public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor, UnoContactDbContext contexto) : IRepositorioCargas
+public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor) : IRepositorioCargas
 {
-    private const string Base = "BABEL_UNIFICADA";
 
     /// <summary>Aplicar toca decenas de miles de cuentas y teléfonos: más tiempo que el límite general.</summary>
     private const int SegundosAplicar = 600;
 
     public Task<IReadOnlyList<ProcesoAsignacionDto>> ConsultarProcesosAsync(CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            $"{Base}.adm.USP_CONSULTA_PROCESOS",
+            "cargas.USP_CONSULTA_PROCESOS",
             [],
             r => new ProcesoAsignacionDto(
                 IdProceso: Convert.ToByte(r["IdProceso"]),
@@ -30,7 +29,7 @@ public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor, UnoConta
 
     public Task<IReadOnlyList<CargaAsignacionResumen>> ConsultarAsync(byte? idCartera, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            $"{Base}.adm.USP_CONSULTA_CARGAS",
+            "cargas.USP_CONSULTA_CARGAS",
             [new ParametroSp("IdCartera", idCartera, DbType.Byte)],
             r => new CargaAsignacionResumen(
                 IdCarga: Convert.ToInt32(r["IdCarga"]),
@@ -56,11 +55,12 @@ public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor, UnoConta
                 FechaAplicacion: r["FechaAplicacion"] is DBNull ? null : Convert.ToDateTime(r["FechaAplicacion"])),
             cancelacion);
 
+
     public async Task<int> IniciarAsync(
         byte idCartera, int versionLayout, string nombreArchivo, int idUsuario, string usuario, CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
-            $"{Base}.adm.USP_INICIA_CARGA",
+            "cargas.USP_INICIA_CARGA",
             [
                 new ParametroSp("IdCartera", idCartera, DbType.Byte),
                 new ParametroSp("VersionLayout", versionLayout, DbType.Int32),
@@ -83,7 +83,7 @@ public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor, UnoConta
         tabla.Columns.Add("Saldo", typeof(decimal));
         tabla.Columns.Add("Telefonos", typeof(string));
         tabla.Columns.Add("Datos", typeof(string));
-        tabla.Columns.Add("Estado", typeof(string));
+        tabla.Columns.Add("Estatus", typeof(string));
         tabla.Columns.Add("Avisos", typeof(string));
         foreach (var f in filas)
         {
@@ -101,7 +101,7 @@ public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor, UnoConta
         var conexion = await ConexionAsync(cancelacion);
         using var copia = new SqlBulkCopy(conexion, SqlBulkCopyOptions.CheckConstraints, null)
         {
-            DestinationTableName = $"{Base}.adm.CargaCuenta",
+            DestinationTableName = "cargas.CargaCuenta",
             BatchSize = 10_000,
             BulkCopyTimeout = SegundosAplicar,
         };
@@ -131,7 +131,7 @@ public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor, UnoConta
 
     public Task CancelarAsync(int idCarga, string usuario, CancellationToken cancelacion = default) =>
         ejecutor.EjecutarAsync(
-            $"{Base}.adm.USP_CANCELA_CARGA",
+            "cargas.USP_CANCELA_CARGA",
             [
                 new ParametroSp("IdCarga", idCarga, DbType.Int32),
                 new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
@@ -140,7 +140,7 @@ public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor, UnoConta
 
     public Task RegistrarFallaAsync(int idCarga, string mensaje, CancellationToken cancelacion = default) =>
         ejecutor.EjecutarAsync(
-            $"{Base}.adm.USP_FALLA_CARGA",
+            "cargas.USP_FALLA_CARGA",
             [
                 new ParametroSp("IdCarga", idCarga, DbType.Int32),
                 new ParametroSp("Mensaje", mensaje, DbType.String, 1000),
@@ -148,11 +148,11 @@ public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor, UnoConta
             cancelacion);
 
     public Task LimpiarAbandonadasAsync(CancellationToken cancelacion = default) =>
-        ejecutor.EjecutarAsync($"{Base}.adm.USP_LIMPIA_CARGAS", [], cancelacion);
+        ejecutor.EjecutarAsync("cargas.USP_LIMPIA_CARGAS", [], cancelacion);
 
     public Task<IReadOnlyList<AvisoCarga>> ConsultarAvisosAsync(int idCarga, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            $"{Base}.adm.USP_CONSULTA_AVISOS_CARGA",
+            "cargas.USP_CONSULTA_AVISOS_CARGA",
             [new ParametroSp("IdCarga", idCarga, DbType.Int32)],
             r => new AvisoCarga(
                 Fila: Convert.ToInt32(r["Fila"]),
@@ -165,7 +165,7 @@ public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor, UnoConta
     private async Task<ResumenCarga?> UnResumenAsync(string procedimiento, SqlParameter[] parametros, CancellationToken cancelacion)
     {
         var conexion = await ConexionAsync(cancelacion);
-        await using var comando = new SqlCommand($"{Base}.adm.{procedimiento}", conexion)
+        await using var comando = new SqlCommand($"cargas.{procedimiento}", conexion)
         {
             CommandType = CommandType.StoredProcedure,
             CommandTimeout = SegundosAplicar,
@@ -200,9 +200,8 @@ public sealed class RepositorioCargas(IEjecutorProcedimientos ejecutor, UnoConta
 
     private async Task<SqlConnection> ConexionAsync(CancellationToken cancelacion)
     {
-        var conexion = (SqlConnection)contexto.Database.GetDbConnection();
-        if (conexion.State != ConnectionState.Open) await contexto.Database.OpenConnectionAsync(cancelacion);
-        return conexion;
+        // Con el contexto de auditoría puesto: así los cambios de la carga quedan a nombre de quien la aplica.
+        return (SqlConnection)await ejecutor.ConexionConAuditoriaAsync(cancelacion);
     }
 
     private static string? Texto(object valor) => valor is DBNull ? null : Convert.ToString(valor);

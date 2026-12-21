@@ -1,5 +1,4 @@
 using UnoContact.Crm.Application.Abstracciones;
-using UnoContact.Crm.Application.Catalogos;
 using UnoContact.Crm.Application.Gestion;
 
 namespace UnoContact.Crm.UnitTests;
@@ -7,7 +6,7 @@ namespace UnoContact.Crm.UnitTests;
 /// <summary>Recesos programados por campaña (02/12/2026).</summary>
 public sealed class ServicioRecesosProgramadosTests
 {
-    private static readonly SolicitudRecesoProgramado Comida = new(null, 1, 2, "14:00", "15:00", null, 31, Perfiles: [1]);
+    private static readonly SolicitudRecesoProgramado Comida = new(null, 1, "Comida", "14:00", "15:00", null, 31, Perfiles: [1]);
 
     [Theory]
     [InlineData(false, true)]  // cualquier empleado: si le toca o no, lo dice su perfil en la base
@@ -15,7 +14,7 @@ public sealed class ServicioRecesosProgramadosTests
     public async Task A_root_nunca_se_le_activa(bool root, bool aplica)
     {
         var repo = new RepositorioFalso();
-        var servicio = new ServicioRecesosProgramados(repo, new CatalogosFalsos(), new UsuarioFalso { Root = root });
+        var servicio = new ServicioRecesosProgramados(repo, new UsuarioFalso { Root = root });
 
         Assert.Equal(aplica, (await servicio.ConsultarEstadoAsync()).Aplica);
         Assert.Equal(aplica, (await servicio.IniciarAsync(5)).Aplica);
@@ -39,6 +38,30 @@ public sealed class ServicioRecesosProgramadosTests
         var e = await Assert.ThrowsAsync<ArgumentException>(() => Servicio(repo).GuardarAsync(s));
         Assert.Contains(mensaje, e.Message);
         Assert.Null(repo.Guardado);
+    }
+
+    // 12/12/2026 (decisión del usuario): el programado lleva su PROPIO nombre, ya no se elige de Tipos de receso.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("    ")]
+    public async Task Sin_nombre_no_se_guarda(string? nombre)
+    {
+        var repo = new RepositorioFalso();
+        var e = await Assert.ThrowsAsync<ArgumentException>(() => Servicio(repo).GuardarAsync(Comida with { Nombre = nombre }));
+        Assert.Equal("Escribe el nombre del receso.", e.Message);
+        Assert.Null(repo.Guardado);
+    }
+
+    [Fact]
+    public async Task El_nombre_se_guarda_sin_espacios_de_mas_y_con_maximo_50_letras()
+    {
+        var repo = new RepositorioFalso();
+        await Servicio(repo).GuardarAsync(Comida with { Nombre = "  Junta   de   calidad " });
+        Assert.Equal("Junta de calidad", repo.Guardado!.Nombre);
+
+        var e = await Assert.ThrowsAsync<ArgumentException>(() => Servicio(repo).GuardarAsync(Comida with { Nombre = new string('x', 51) }));
+        Assert.Contains("hasta 50", e.Message);
     }
 
     [Fact]
@@ -66,9 +89,9 @@ public sealed class ServicioRecesosProgramadosTests
     }
 
     [Fact]
-    public async Task Cada_quien_ve_y_mueve_solo_lo_de_sus_campanas()
+    public async Task Solo_se_ve_y_se_mueve_lo_de_la_campana_en_la_que_esta()
     {
-        var repo = new RepositorioFalso(); // el 1 es de su campaña; el 2, de otra
+        var repo = new RepositorioFalso(); // el 1 es de la campaña en la que está; el 2, de otra
         var servicio = Servicio(repo);
 
         Assert.Equal([1], (await servicio.ConsultarAsync()).Select(p => p.IdProgramado));
@@ -97,7 +120,7 @@ public sealed class ServicioRecesosProgramadosTests
     }
 
     private static ServicioRecesosProgramados Servicio(RepositorioFalso repo) =>
-        new(repo, new CatalogosFalsos(), new UsuarioFalso { Lista = ["configuracion"] });
+        new(repo, new UsuarioFalso { Lista = ["configuracion", "cambiar-cartera"] });
 
     private sealed class RepositorioFalso : IRepositorioRecesosProgramados
     {
@@ -117,8 +140,8 @@ public sealed class ServicioRecesosProgramadosTests
         public Task<IReadOnlyList<RecesoProgramadoAdmin>> ConsultarAsync(CancellationToken cancelacion = default) =>
             Task.FromResult<IReadOnlyList<RecesoProgramadoAdmin>>(
             [
-                new(1, 1, "LEGAL", 2, "Comida", "14:00", "15:00", null, 31, true, "X", "ACTIVO", 0, false, [1]),
-                new(2, 14, "OTRA", 2, "Comida", "14:00", "15:00", null, 31, true, "X", "ACTIVO", 0, true, []),
+                new(1, 1, "LEGAL", "Comida", "14:00", "15:00", null, 31, true, "X", "ACTIVO", 0, false, [1]),
+                new(2, 14, "OTRA", "Comida", "14:00", "15:00", null, 31, true, "X", "ACTIVO", 0, true, []),
             ]);
 
         public Task GuardarAsync(SolicitudRecesoProgramado solicitud, string usuario, CancellationToken cancelacion = default)
@@ -142,17 +165,6 @@ public sealed class ServicioRecesosProgramadosTests
 
         public Task<IReadOnlyList<PersonaEnReceso>> ConsultarPersonasAsync(int idProgramado, CancellationToken cancelacion = default) =>
             Task.FromResult<IReadOnlyList<PersonaEnReceso>>([]);
-    }
-
-    private sealed class CatalogosFalsos : IRepositorioCatalogos
-    {
-        public Task<IReadOnlyList<CarteraDto>> ConsultarCarterasAsync(int? idUsuario, CancellationToken cancelacion = default) =>
-            Task.FromResult<IReadOnlyList<CarteraDto>>([new CarteraDto(1, "LEGAL", 1, "LEGAL", null, null)]);
-
-        public Task<IReadOnlyList<PuestoDto>> ConsultarPuestosAsync(CancellationToken cancelacion = default) => throw new NotSupportedException();
-        public Task<IReadOnlyList<DepartamentoDto>> ConsultarDepartamentosAsync(CancellationToken cancelacion = default) => throw new NotSupportedException();
-        public Task<IReadOnlyList<SexoDto>> ConsultarSexosAsync(CancellationToken cancelacion = default) => throw new NotSupportedException();
-        public Task<IReadOnlyList<TurnoDto>> ConsultarTurnosAsync(CancellationToken cancelacion = default) => throw new NotSupportedException();
     }
 
     private sealed class UsuarioFalso : IUsuarioActual

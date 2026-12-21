@@ -1,0 +1,30 @@
+@if (campana(); as c) {
+  <div class="modo">
+    @if (c.propia) {
+      <span class="chip propia">Lista de {{ c.nombre }}</span>
+      <span>Es solo de esta campaña: no tiene que ver con la lista general.</span>
+      <span class="espacio"></span>
+      @if (confirmarGeneral()) {
+        <span class="tenue">¿Volver a la lista general? Se pierde esta lista.</span>
+        <button mat-button type="button" (click)="confirmarGeneral.set(false)">No</button>
+        <button mat-flat-button class="boton-suave peligro" type="button" (click)="volverAGeneral(c)" [disabled]="guardando()">Sí, volver</button>
+      } @else {
+        <button mat-stroked-button type="button" (click)="confirmarGeneral.set(true)" [disabled]="bloqueado() || guardando()">Volver a la lista general</button>
+      }
+    } @else {
+      <span class="chip">Usa la lista general</span>
+      <span>Para cambiarla en {{ c.nombre }}, crea su propia lista.</span>
+      <span class="espacio"></span>
+      @if (confirmarPropia()) {
+        <span class="tenue">¿Crear una lista solo para {{ c.nombre }}? Empieza vacía y agregas lo que use.</span>
+        <button mat-button type="button" (click)="confirmarPropia.set(false)">No</button>
+        <button mat-flat-button color="primary" type="button" (click)="crear(c)" [disabled]="guardando()">Sí, crear</button>
+      } @else {
+        <button mat-flat-button color="primary" type="button" (click)="confirmarPropia.set(true)" [disabled]="bloqueado() || guardando()">Crear lista propia</button>
+      }
+    }
+  </div>
+  @if (c.propia && vacia()) {
+    <p class="nota-perfil" role="status"><mat-icon>info</mat-icon> La lista de {{ c.nombre }} está vacía: agrega lo que use. Mientras esté vacía, el gestor no tiene de dónde elegir.</p>
+  }
+}

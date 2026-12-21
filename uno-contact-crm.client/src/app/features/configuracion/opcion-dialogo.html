@@ -1,0 +1,149 @@
+<form class="panel" (ngSubmit)="listo()">
+  <div class="titulo">
+    <mat-icon aria-hidden="true">account_tree</mat-icon>
+    <h2>{{ datos.nueva ? 'Nueva opción' : 'Editar opción' }}</h2>
+    <app-cerrar-ventana />
+  </div>
+
+  <div class="campos">
+    <label class="campo">Nombre
+      <input name="nombre" maxlength="50" autocomplete="off" placeholder="p. ej. Cargo doble" [ngModel]="opcion().nombre" (ngModelChange)="cambiar({ nombre: $event })" />
+    </label>
+    <label class="campo">Dentro de
+      <select name="lugar" [ngModel]="opcion().idPadre ?? null" (ngModelChange)="cambiar({ idPadre: $event })">
+        @for (l of lugares; track l.id) {
+          <option [ngValue]="l.id">{{ l.texto }}</option>
+        }
+      </select>
+    </label>
+
+    @if (!carpeta) {
+      @if (conContacto) {
+        <label class="campo">Con quién habló
+          <select name="contacto" [ngModel]="opcion().contacto" (ngModelChange)="cambiar({ contacto: $event })">
+            <option value="TITULAR">Titular</option>
+            <option value="TERCERO">Otra persona</option>
+          </select>
+        </label>
+        <label class="campo">Qué pide
+          <select name="accion" [ngModel]="opcion().accion" (ngModelChange)="cambiarAccion($event)">
+            <option value="COMENTARIO">Solo comentario</option>
+            <option value="PROMESA">Promesa de pago</option>
+            <option value="PAGO">Pago que ya hizo</option>
+          </select>
+        </label>
+      }
+      <label class="campo">El teléfono queda como
+        <select name="calificacion" [ngModel]="opcion().idCalificacion ?? null" (ngModelChange)="cambiar({ idCalificacion: $event })">
+          <option [ngValue]="null">Sin calificar</option>
+          @for (c of datos.calificaciones; track c.idCalificacion) {
+            <option [ngValue]="c.idCalificacion">{{ nombreBonito(c.nombre) }}</option>
+          }
+        </select>
+      </label>
+    }
+  </div>
+
+  @if (carpeta) {
+    <p class="ayuda">Tiene opciones adentro: al elegirla se abre el siguiente nivel.</p>
+  }
+  @if (avisoPadre()) {
+    <p class="ayuda">{{ avisoPadre() }}</p>
+  }
+
+  @if (!carpeta && opcion().accion === 'PROMESA') {
+    @let r = regla();
+    <h3>Promesa</h3>
+    <div class="campos">
+      <label class="campo">De dónde sale el monto
+        <select name="calculo" [ngModel]="r.calculo" (ngModelChange)="cambiarRegla({ calculo: $event })">
+          <option value="LIBRE">Lo escribe el gestor</option>
+          <option value="SALDO">De lo que debe el cliente</option>
+        </select>
+      </label>
+      @if (r.calculo === 'SALDO') {
+        <label class="campo">Descuento máximo (%)
+          <input name="descuento" type="number" min="0" max="99.99" step="0.01" [ngModel]="r.descuentoMaximo" (ngModelChange)="cambiarRegla({ descuentoMaximo: $event ?? 0 })" />
+        </label>
+      }
+      <label class="campo">Pago inicial
+        <select name="inicial" [ngModel]="r.inicial" (ngModelChange)="cambiarRegla({ inicial: $event })">
+          @for (p of pedir; track p.valor) {
+            <option [value]="p.valor">{{ p.texto }}</option>
+          }
+        </select>
+      </label>
+      <div class="campo">Cuántos pagos
+        <span class="rango">
+          de <input name="minimo" type="number" min="1" [max]="pagosMaximos" aria-label="Mínimo de pagos" [ngModel]="r.pagosMinimo" (ngModelChange)="cambiarRegla({ pagosMinimo: $event })" />
+          a <input name="maximo" type="number" min="1" [max]="pagosMaximos" aria-label="Máximo de pagos" [ngModel]="r.pagosMaximo" (ngModelChange)="cambiarRegla({ pagosMaximo: $event })" />
+        </span>
+      </div>
+      @if (aceptaVarios(r)) {
+        <div class="campo ancho">Cada cuándo puede pagar
+          <span class="rango">
+            @for (f of frecuencias; track f.valor) {
+              <mat-checkbox [checked]="r.frecuencias.includes(f.valor)" (change)="marcarFrecuencia(f.valor, $event.checked)">{{ f.texto }}</mat-checkbox>
+            }
+          </span>
+        </div>
+      }
+      <label class="campo">Dónde va a pagar
+        <select name="lugarPago" [ngModel]="r.lugarPago" (ngModelChange)="cambiarRegla({ lugarPago: $event })">
+          @for (p of pedir; track p.valor) {
+            <option [value]="p.valor">{{ p.texto }}</option>
+          }
+        </select>
+      </label>
+      <label class="campo">Razón de mora
+        <select name="razonMora" [ngModel]="r.razonMora" (ngModelChange)="cambiarRegla({ razonMora: $event })">
+          @for (p of pedir; track p.valor) {
+            <option [value]="p.valor">{{ p.texto }}</option>
+          }
+        </select>
+      </label>
+      <label class="campo">Fuente de ingreso
+        <select name="fuenteIngreso" [ngModel]="r.fuenteIngreso" (ngModelChange)="cambiarRegla({ fuenteIngreso: $event })">
+          @for (p of pedir; track p.valor) {
+            <option [value]="p.valor">{{ p.texto }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    @if (r.calculo === 'SALDO' && r.descuentoMaximo > 0) {
+      <p class="ayuda">Solo la ven los gestores con permiso de Negociar.</p>
+    }
+  }
+
+  @if (!carpeta) {
+    <h3>Preguntas para el gestor</h3>
+    @for (c of campos(); track $index; let i = $index) {
+      <div class="pregunta">
+        <input class="texto" maxlength="50" placeholder="p. ej. Folio de la queja" [attr.aria-label]="'Pregunta ' + (i + 1)" [ngModelOptions]="{ standalone: true }" [ngModel]="c.etiqueta" (ngModelChange)="cambiarPregunta(i, { etiqueta: $event })" />
+        <select [attr.aria-label]="'Qué se contesta en la pregunta ' + (i + 1)" [ngModelOptions]="{ standalone: true }" [ngModel]="c.tipo" (ngModelChange)="cambiarPregunta(i, { tipo: $event })">
+          @for (t of tiposCampo; track t.valor) {
+            <option [value]="t.valor">{{ t.texto }}</option>
+          }
+        </select>
+        <mat-checkbox [checked]="c.obligatorio" (change)="cambiarPregunta(i, { obligatorio: $event.checked })">Obligatoria</mat-checkbox>
+        <button mat-icon-button type="button" aria-label="Subir pregunta" [disabled]="i === 0" (click)="subirPregunta(i)"><mat-icon>arrow_upward</mat-icon></button>
+        <button mat-icon-button type="button" aria-label="Quitar pregunta" (click)="quitarPregunta(i)"><mat-icon>delete_outline</mat-icon></button>
+        @if (c.tipo === 'LISTA') {
+          <textarea rows="3" placeholder="Una opción por renglón" [attr.aria-label]="'Opciones de la pregunta ' + (i + 1)" [ngModelOptions]="{ standalone: true }" [ngModel]="(c.opciones ?? []).join('\n')" (ngModelChange)="cambiarPregunta(i, { opciones: $event.split('\n') })"></textarea>
+        }
+      </div>
+    }
+    @if (campos().length < preguntasMaximas) {
+      <button mat-button type="button" class="agregar" (click)="agregarPregunta()"><mat-icon>add</mat-icon> Agregar pregunta</button>
+    }
+  }
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+
+  <div class="botones">
+    <button mat-button type="button" mat-dialog-close>Cancelar</button>
+    <button mat-flat-button color="primary" type="submit">Listo</button>
+  </div>
+</form>
