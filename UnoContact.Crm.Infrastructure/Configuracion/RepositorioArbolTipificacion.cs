@@ -9,26 +9,26 @@ namespace UnoContact.Crm.Infrastructure.Configuracion;
 /// <summary>Árbol de tipificación: cat.TipoGestion y las reglas de la promesa en cart.Cartera.</summary>
 public sealed class RepositorioArbolTipificacion(IEjecutorProcedimientos ejecutor) : IRepositorioArbolTipificacion
 {
-    private const string Cart = "BABEL_UNIFICADA.cart.";
+    private const string Cart = "campanas.";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<ReglasArbol?> ConsultarReglasAsync(byte idCartera, CancellationToken cancelacion = default)
     {
         var filas = await ejecutor.ConsultarAsync(
-            "BABEL_UNIFICADA.ope.USP_CONSULTA_REGLAS_CAMPANA",
+            "gestion.USP_CONSULTA_REGLAS_CAMPANA",
             [new ParametroSp("IdCartera", idCartera, DbType.Byte)],
             r => new ReglasArbol(
-                Convert.ToBoolean(r["ResultadosPropios"]),
-                Convert.ToInt32(r["PromesaDiasMaximo"]),
-                Convert.ToBoolean(r["PromesaTopeSaldo"]),
-                Convert.ToInt32(r["PromesasActivasMaximo"])),
+                Convert.ToBoolean(r["TieneResultadosPropios"]),
+                Convert.ToInt32(r["MaxDiasPromesa"]),
+                Convert.ToBoolean(r["MaxSaldoPromesa"]),
+                Convert.ToInt32(r["MaxPromesasActivas"])),
             cancelacion);
         return filas.Count > 0 ? filas[0] : null;
     }
 
     public Task<IReadOnlyList<TipoGestionDto>> ConsultarNodosAsync(byte? idCartera, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(
-            "BABEL_UNIFICADA.ope.USP_CONSULTA_TIPOS_GESTION",
+            "gestion.USP_CONSULTA_TIPOS_GESTION",
             [new ParametroSp("IdCartera", idCartera, DbType.Byte)],
             LeerNodo,
             cancelacion);
@@ -62,9 +62,9 @@ public sealed class RepositorioArbolTipificacion(IEjecutorProcedimientos ejecuto
                 new ParametroSp("IdCartera", idCartera, DbType.Byte),
                 new ParametroSp("Nodos", json, DbType.String, -1),
                 new ParametroSp("Quitados", string.Join(',', quitados), DbType.AnsiString, -1),
-                new ParametroSp("PromesaDiasMaximo", (short?)reglas?.PromesaDiasMaximo, DbType.Int16),
-                new ParametroSp("PromesaTopeSaldo", reglas?.PromesaTopeSaldo, DbType.Boolean),
-                new ParametroSp("PromesasActivasMaximo", (byte?)reglas?.PromesasActivasMaximo, DbType.Byte),
+                new ParametroSp("MaxDiasPromesa", (short?)reglas?.PromesaDiasMaximo, DbType.Int16),
+                new ParametroSp("MaxSaldoPromesa", reglas?.PromesaTopeSaldo, DbType.Boolean),
+                new ParametroSp("MaxPromesasActivas", (byte?)reglas?.PromesasActivasMaximo, DbType.Byte),
                 new ParametroSp("Usuario", usuario, DbType.AnsiString, 50),
             ],
             r => Convert.ToInt64(r.GetValue(0)),

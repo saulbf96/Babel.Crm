@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 
 test('pide usuario y contraseña si están vacíos', async ({ page }) => {
   await page.goto('/acceso');                                  // 1. abrir

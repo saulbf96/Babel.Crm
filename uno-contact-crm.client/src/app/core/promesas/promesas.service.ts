@@ -20,7 +20,7 @@ export interface PromesaAdmin {
   monto: number;
   fechaPromesa: string;
   tipoPromesa: string | null;
-  /** ACTIVA, VENCIDA o CANCELADA. */
+  /** ACTIVA, VENCIDA, CANCELADA, CUMPLIDA o ROTA (las dos últimas vienen de BABEL). */
   estatus: string;
   fechaRegistro: string;
   /** Si la promesa es el primer pago de una negociación. */

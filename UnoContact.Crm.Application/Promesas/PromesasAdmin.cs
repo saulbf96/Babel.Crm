@@ -13,7 +13,7 @@ public enum TipoRegistro { Todo, Promesas, Negociaciones }
 /// <summary>Renglón de la pantalla "Promesas y negociaciones": una promesa (con su negociación si tiene)
 /// o una negociación SIN promesa (las de BABEL).</summary>
 /// <param name="IdPromesa">null = negociación de BABEL sin promesa.</param>
-/// <param name="Estatus">ACTIVA, VENCIDA o CANCELADA (calculado en la base).</param>
+/// <param name="Estatus">ACTIVA, VENCIDA, CANCELADA, CUMPLIDA o ROTA (calculado en la base).</param>
 /// <param name="IdNegociacion">Si es (o tiene) negociación.</param>
 /// <param name="DeBabel">Negociación de BABEL sin promesa ni detalle de pagos.</param>
 public sealed record PromesaAdmin(

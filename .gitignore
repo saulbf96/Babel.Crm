@@ -366,3 +366,10 @@ FodyWeavers.xsd
 # Scripts de base y documentación de trabajo: se quedan solo en la máquina.
 /docs/
 /database/
+
+# Resultados locales de las pruebas E2E
+tests/e2e/test-results-verif/
+tests/e2e/resultado-*.txt
+tests/e2e/resultado-nuevas.txt
+tests/e2e/resultado-produccion.txt
+tests/seguridad/zap/resultados/

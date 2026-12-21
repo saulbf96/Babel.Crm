@@ -60,7 +60,7 @@ it('al abrir carga las activas y muestra la tabla', async () => {
   expect(html().textContent).toContain('JUAN PEREZ');
   expect(html().querySelector('.chip.promesa')).not.toBeNull();
   expect(html().textContent).toContain('Activa');
-  expect(html().querySelector('.btn-baja-linea')).not.toBeNull();
+  expect(html().querySelector('.btn-linea-roja')).not.toBeNull();
 });
 
 it('una cancelada muestra quién y por qué, y no tiene botón Cancelar', async () => {
@@ -71,7 +71,7 @@ it('una cancelada muestra quién y por qué, y no tiene botón Cancelar', async 
   expect(html().textContent).toContain('Cancelada');
   expect(html().textContent).toContain('ADMIN');
   expect(html().textContent).toContain('El cliente cambió la fecha');
-  expect(html().querySelector('.btn-baja-linea')).toBeNull();
+  expect(html().querySelector('.btn-linea-roja')).toBeNull();
 });
 
 it('cambiar el filtro consulta otra vez al servidor', async () => {

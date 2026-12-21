@@ -93,7 +93,7 @@ COMMIT;
 -- ---------------------------------------------------------------------------------
 DECLARE @Empleados TABLE (IdEmpleado int PRIMARY KEY);
 INSERT INTO @Empleados (IdEmpleado)
-SELECT IdEmpleado FROM rh.Empleado WHERE Nombre = 'PLAYWRIGHT' AND Paterno IN ('AUTOMATICO', 'CAMPANA') AND Materno = 'PRUEBA';
+SELECT IdEmpleado FROM rh.Empleado WHERE Nombre = 'PLAYWRIGHT' AND Paterno IN ('AUTOMATICO', 'CAMPANA', 'MATRIZ', 'PERSONAL') AND Materno = 'PRUEBA';
 DECLARE @Usuarios TABLE (IdUsuario int PRIMARY KEY);
 INSERT INTO @Usuarios (IdUsuario) SELECT u.IdUsuario FROM seg.Usuario u JOIN @Empleados e ON e.IdEmpleado = u.IdEmpleado;
 

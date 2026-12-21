@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import { entrar, abrirCuenta, cerrarCuenta } from './ayudantes';
 import { limpiarDatosDePrueba } from './limpieza';
 

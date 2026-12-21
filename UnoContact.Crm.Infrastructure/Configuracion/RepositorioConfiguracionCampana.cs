@@ -7,8 +7,8 @@ namespace UnoContact.Crm.Infrastructure.Configuracion;
 /// <summary>Listas propias por campaña y cierre de sesión por inactividad.</summary>
 public sealed class RepositorioConfiguracionCampana(IEjecutorProcedimientos ejecutor) : IRepositorioConfiguracionCampana
 {
-    private const string Cat = "BABEL_UNIFICADA.cat.";
-    private const string Cart = "BABEL_UNIFICADA.cart.";
+    private const string Cat = "catalogos.";
+    private const string Cart = "campanas.";
 
     public Task<IReadOnlyList<ListaCampana>> ConsultarListasAsync(string tipo, CancellationToken cancelacion = default) =>
         ejecutor.ConsultarAsync(

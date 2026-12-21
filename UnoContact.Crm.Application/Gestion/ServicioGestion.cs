@@ -28,28 +28,6 @@ public sealed class ServicioGestion(
         string? texto, CancellationToken cancelacion = default) =>
         repositorio.ConsultarCuentasAsync(Cartera(), Normalizar(texto), cancelacion);
 
-    public Task<ResultadoCuenta> CrearCuentaAsync(
-        SolicitudCuenta solicitud, CancellationToken cancelacion = default)
-    {
-        if (solicitud.IdControlLegacy <= 0)
-            throw new ArgumentException("El ID de control es obligatorio.", nameof(solicitud));
-
-        var normalizada = solicitud with
-        {
-            NumeroCuenta = (solicitud.NumeroCuenta ?? string.Empty).Trim(),
-            NombreCliente = Normalizar(solicitud.NombreCliente),
-            SituacionCuenta = Normalizar(solicitud.SituacionCuenta),
-            RazonMora = Normalizar(solicitud.RazonMora),
-        };
-
-        if (normalizada.NumeroCuenta.Length == 0)
-            throw new ArgumentException("Ingresa el número de cuenta.", nameof(solicitud));
-
-        var idEmpleado = usuario.IdEmpleado > 0 ? usuario.IdEmpleado : (int?)null;
-        return repositorio.CrearCuentaAsync(
-            normalizada, Cartera(), idEmpleado, usuario.Usuario, cancelacion);
-    }
-
     public Task<CuentaDetalle?> ConsultarCuentaAsync(
         long idCuenta, CancellationToken cancelacion = default)
     {
@@ -108,12 +86,16 @@ public sealed class ServicioGestion(
         return repositorio.ConsultarGestionesAsync(Cartera(), idCuenta, cancelacion);
     }
 
+    public const string SinEmpleado =
+        "ROOT no es empleado: puede ver las cuentas, pero gestionar lo hace un usuario de empleado (cada gestión dice quién la hizo).";
+
     public async Task<ResultadoOperacion> RegistrarGestionAsync(
         SolicitudGestion solicitud, CancellationToken cancelacion = default)
     {
         ValidarId(solicitud.IdCuenta);
+        // 12/12/2026: ROOT (sin empleado) llegaba aquí y respondía 500. Ahora es 400 con el porqué.
         if (usuario.IdEmpleado <= 0)
-            throw new InvalidOperationException("La sesión no tiene un empleado válido.");
+            throw new ArgumentException(SinEmpleado);
 
         var comentario = Normalizar(solicitud.Comentario);
         var telefonoMarcado = Normalizar(solicitud.TelefonoMarcado);

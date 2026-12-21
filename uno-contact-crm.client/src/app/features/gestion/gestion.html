@@ -81,6 +81,13 @@
     @if (enUsoPor().length) {
       <div class="aviso-franja en-uso" role="status"><mat-icon>group</mat-icon> {{ textoEnUso() }}</div>
     }
+    <!-- 11/12/2026 (regla del negocio): la que no vino en la carga de hoy se consulta, pero no se gestiona. -->
+    @if (!cuenta()!.activo) {
+      <div class="aviso-franja en-uso" role="alert">
+        <mat-icon>block</mat-icon>
+        <span class="aviso-texto">Esta cuenta ya no viene en la asignación de hoy (fue retirada, pagó o pasó a otro despacho). Solo se puede consultar.</span>
+      </div>
+    }
   }
 
   @if (porConfirmar()) {
@@ -102,7 +109,7 @@
         <div class="saldo">
           <span class="tenue">Saldo total</span>
           <strong>{{ c.saldo !== null ? dinero(c.saldo) : '—' }}</strong>
-          @if (puedeNegociar()) {
+          @if (puedeNegociar() && c.activo) {
             <button mat-stroked-button type="button" class="boton-negociar" (click)="negociar()" [disabled]="guardando()">
               <mat-icon>handshake</mat-icon> Negociar
             </button>
@@ -176,7 +183,7 @@
                         class="boton-telefono"
                         [class.elegido]="t.idTelefono === idTelefono()"
                         [attr.aria-pressed]="t.idTelefono === idTelefono()"
-                        [disabled]="!t.activo"
+                        [disabled]="!t.activo || !c.activo"
                         (click)="elegirTelefono(t)"
                       >
                         {{ telefonoBonito(t.numero) }}
@@ -203,9 +210,11 @@
                     <td class="num">{{ t.fallidos }}</td>
                     <td class="tenue">{{ t.origen || '—' }}</td>
                     <td>
-                      <button mat-icon-button type="button" title="Editar de quién es" [attr.aria-label]="'Editar de quién es ' + telefonoBonito(t.numero)" (click)="abrirTelefono(t)">
-                        <mat-icon>edit</mat-icon>
-                      </button>
+                      @if (c.activo) {
+                        <button mat-icon-button type="button" title="Editar de quién es" [attr.aria-label]="'Editar de quién es ' + telefonoBonito(t.numero)" (click)="abrirTelefono(t)">
+                          <mat-icon>edit</mat-icon>
+                        </button>
+                      }
                     </td>
                   </tr>
                 } @empty {
@@ -214,13 +223,21 @@
               </tbody>
             </table>
           </div>
-          <button mat-button type="button" class="enlace" (click)="abrirTelefono()">
-            <mat-icon>add</mat-icon> Agregar teléfono
-          </button>
+          @if (c.activo) {
+            <button mat-button type="button" class="enlace" (click)="abrirTelefono()">
+              <mat-icon>add</mat-icon> Agregar teléfono
+            </button>
+          }
         </section>
       </div>
 
       <!-- ============ Derecha: registrar gestión ============ -->
+      @if (!c.activo) {
+        <section class="tarjeta captura" aria-label="Registrar gestión">
+          <div class="titulo-seccion"><h2>Registrar gestión</h2></div>
+          <p class="tenue">Solo consulta: esta cuenta ya no viene en la asignación de hoy. Puedes ver su historial abajo.</p>
+        </section>
+      } @else {
       <section class="tarjeta captura" aria-label="Registrar gestión" (keydown)="teclas($event)">
         <div class="titulo-seccion">
           <h2>Registrar gestión</h2>
@@ -260,6 +277,14 @@
                   <button type="button" class="opcion cielo" [class.activa]="camino()[i] === o.idTipoGestion" [attr.aria-pressed]="camino()[i] === o.idTipoGestion" (click)="elegirOpcion(i, o)">{{ nombreBonito(o.nombre) }}</button>
                 }
               </div>
+            } @empty {
+              <p class="error" role="alert">
+                @if (sinArbol()) {
+                  Esta campaña aún no tiene tipificaciones. Pide a tu supervisor que las configure en Configuración › Tipificación.
+                } @else {
+                  Esta campaña no tiene opciones para “{{ contacto() === 'si' ? 'Sí' : 'No' }}”. Pide a tu supervisor que las agregue en Configuración › Tipificación.
+                }
+              </p>
             }
             @if (calificacionResultado() && telefonoElegido()) {
               <span class="nota-calif">
@@ -444,11 +469,15 @@
 
         <div class="acciones">
           <button mat-stroked-button type="button" (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
-          <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando()">
+          <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando() || soloVer()">
             <mat-icon>save</mat-icon> {{ guardando() ? 'Guardando…' : 'Guardar gestión · Ctrl+Enter' }}
           </button>
         </div>
+        @if (soloVer()) {
+          <p class="nota-root" role="note"><mat-icon>info</mat-icon> Estás como ROOT: puedes ver la cuenta, pero gestionar lo hace un usuario de empleado.</p>
+        }
       </section>
+      }
     </div>
 
     <!-- ============ Historial abajo ============ -->
@@ -484,7 +513,7 @@
                     <td>{{ g.empleado || '—' }}</td>
                     <td class="tenue">{{ g.comentario || '' }}@if (g.datos) { <div>{{ g.datos }}</div> }</td>
                     <td class="nowrap">
-                      @if (sePuedeAnular(g)) {
+                      @if (sePuedeAnular(g) && c.activo) {
                         <button mat-stroked-button type="button" (click)="anularGestion(g)">
                           <mat-icon>block</mat-icon> Anular
                         </button>
@@ -525,7 +554,7 @@
                       }
                     </td>
                     <td class="nowrap">
-                      @if (esActiva(p)) {
+                      @if (esActiva(p) && c.activo) {
                         <button mat-stroked-button type="button" (click)="cancelarPromesa(p)">
                           <mat-icon>event_busy</mat-icon> Cancelar
                         </button>
@@ -618,9 +647,11 @@
                     <td>{{ d.delegacion || '—' }} {{ d.estado || '' }}</td>
                     <td>{{ d.email || '—' }}</td>
                     <td class="num">
-                      <button mat-icon-button type="button" title="Editar domicilio y correo" aria-label="Editar domicilio y correo" (click)="abrirDomicilio(d)">
-                        <mat-icon>edit</mat-icon>
-                      </button>
+                      @if (c.activo) {
+                        <button mat-icon-button type="button" title="Editar domicilio y correo" aria-label="Editar domicilio y correo" (click)="abrirDomicilio(d)">
+                          <mat-icon>edit</mat-icon>
+                        </button>
+                      }
                     </td>
                   </tr>
                 } @empty {
@@ -628,7 +659,9 @@
                 }
               </tbody>
             </table>
-            <button mat-button type="button" (click)="abrirDomicilio()"><mat-icon>add</mat-icon> Agregar domicilio o correo</button>
+            @if (c.activo) {
+              <button mat-button type="button" (click)="abrirDomicilio()"><mat-icon>add</mat-icon> Agregar domicilio o correo</button>
+            }
           }
         }
       </div>

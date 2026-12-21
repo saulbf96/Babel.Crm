@@ -19,14 +19,14 @@
   }
 
   <div class="barra">
-    <button mat-stroked-button type="button" (click)="agregar()" [disabled]="!!viendo() || leyendo()">
+    <button mat-stroked-button type="button" (click)="agregar()" [disabled]="cargando() || !!viendo() || leyendo()">
       <mat-icon>add</mat-icon> Agregar columna
     </button>
     <button
       mat-stroked-button
       type="button"
       (click)="elegirArchivo()"
-      [disabled]="!!viendo() || leyendo()"
+      [disabled]="cargando() || !!viendo() || leyendo()"
       [matTooltip]="filas().length ? 'Agrega las columnas nuevas que traiga el archivo' : 'Lee columnas y tipos de un archivo con datos'"
     >
       <mat-icon>upload_file</mat-icon> {{ leyendo() ? 'Leyendo…' : 'Leer desde archivo' }}

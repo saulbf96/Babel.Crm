@@ -65,15 +65,16 @@ export interface DatosAviso {
       line-height: 1.45;
       color: #3c4858;
     }
+    /* Error: estilo suave (08/12/2026): blanco, título gris oscuro, el rojo solo en el círculo del icono. */
     .error {
-      border-top-color: #c20412;
+      border-top-color: transparent;
     }
     .error .icono {
-      background: #fce4e6;
-      color: #c20412;
+      background: var(--rojo-suave-claro);
+      color: var(--rojo-suave);
     }
     .error h2 {
-      color: #c20412;
+      color: #212121;
     }
     /* Barra que se va vaciando: cuánto falta para que se cierre sola. */
     .barra {
@@ -94,7 +95,10 @@ export interface DatosAviso {
       animation-fill-mode: forwards;
     }
     .error .barra span {
-      background: #c20412;
+      background: var(--aviso-rojo-borde);
+    }
+    .error .barra {
+      background: transparent;
     }
     @keyframes vaciar {
       from { transform: scaleX(1); }

@@ -1,27 +1,28 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from './base';
 import {
-  abrirCuenta, admin, asegurarCampanaPrueba, avisoError, cerrarAvisos, cerrarSesion, comentarioPrueba, elegirEnLista,
-  elegirPrimera, entrarComo, guardarSinContacto, historial, intentarEntrar, ventana,
+  abrirCuenta, admin, asegurarCampanaPrueba, avisoError, CAMPANA_PRUEBA, cerrarAvisos, cerrarSesion, comentarioPrueba, elegirEnLista,
+  elegirPrimera, elegirTelefono, entrarComo, guardarSinContacto, historial, intentarEntrar, ventana, captura,
 } from './ayudantes';
-import { limpiarDatosDePrueba } from './limpieza';
+import { guardarEstado, leerEstado, limpiarUnaVez } from './limpieza';
 
 // GUARDA: un ambiente COMPLETO y propio, de cero a fin, sin tocar nada real:
 //   campaña "ZZ PLAYWRIGHT…" → layout v1 y v2 → carga de cuentas (y recarga) → perfil propio →
 //   empleado en esa campaña → el empleado entra y gestiona una cuenta cargada → desactivar campaña.
 // La limpieza borra la campaña con TODO lo suyo (cuentas, cargas, layout, gestiones), el empleado y el perfil.
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'default' });
 
-const SELLO = String(Date.now()).slice(-6);
+// El sello se guarda: si una prueba falla y el archivo vuelve a arrancar, sigue usando la MISMA campaña de prueba.
+const { sello: SELLO } = leerEstado('campana-propia-sello', { sello: String(Date.now()).slice(-6) });
+guardarEstado('campana-propia-sello', { sello: SELLO });
 const NOMBRE_INICIAL = `ZZ PLAYWRIGHT CAMPANA ${SELLO}`;
 const CAMPANA = `ZZ PLAYWRIGHT CAMPANA ${SELLO} EDITADA`;
 const PERFIL = `PRUEBA PLAYWRIGHT SUPERVISOR ${SELLO}`;
 const PERFIL_BORRAR = `PRUEBA PLAYWRIGHT BORRAR ${SELLO}`;
 const BUSCAR_EMPLEADO = 'PLAYWRIGHT CAMPANA';
 const CUENTAS = ['1-88-8888-000001', '1-88-8888-000002', '1-88-8888-000003'];
-let usuario = '';
-let contrasena = '';
+let { usuario, contrasena } = leerEstado('campana-propia', { usuario: '', contrasena: '' });
 
-test.beforeAll(() => limpiarDatosDePrueba());
+test.beforeAll(() => limpiarUnaVez('campana-propia'));
 
 // ---------------------------------------------------------------- ayudas de este archivo
 async function entrarAdmin(page: Page, campana?: string): Promise<void> {
@@ -113,7 +114,7 @@ test('1. crear campaña: sin nombre y con nombre repetido no deja; con nombre nu
   await dlg.getByRole('button', { name: 'Crear campaña' }).click();
   await expect(dlg).toBeVisible(); // sin nombre no se crea
 
-  await dlg.getByLabel('Nombre de la campaña').fill('BANCO_AZTECA_LEGAL');
+  await dlg.getByLabel('Nombre de la campaña').fill(CAMPANA_PRUEBA);
   await dlg.getByRole('button', { name: 'Crear campaña' }).click();
   await expect(dlg.getByText('Ya existe una campaña con ese nombre.')).toBeVisible();
 
@@ -267,7 +268,8 @@ test('8. perfiles: crear, editar (descripción y permisos), desactivar y elimina
   await permiso(page, 'Herramientas', 'Calculadora');
   await panel.getByRole('checkbox', { name: 'Activo' }).uncheck();
   await panel.getByRole('button', { name: /Guardar/ }).click();
-  await expect(avisoError(page)).toBeHidden();
+  // Se espera la confirmación: así, si el servidor rechaza los permisos, la prueba dice el porqué.
+  await expect(page.getByText(`Perfil "${PERFIL_BORRAR}" actualizado.`)).toBeVisible();
 
   panel = await abrirPerfiles(page); // se vuelve a leer de la base
   const fila = filaPerfil(panel, PERFIL_BORRAR);
@@ -316,6 +318,7 @@ test('10. alta de un empleado en la campaña nueva con el perfil nuevo', async (
   await expect(codigos).toHaveCount(2);
   usuario = (await codigos.nth(0).innerText()).trim();
   contrasena = (await codigos.nth(1).innerText()).trim();
+  guardarEstado('campana-propia', { usuario, contrasena });
   await dlg.getByRole('button', { name: 'Entendido' }).click();
 });
 
@@ -329,6 +332,7 @@ test('12. el empleado entra (cambia contraseña), está en la campaña nueva y g
   await intentarEntrar(page, usuario, contrasena);
   await expect(page).toHaveURL(/cambiar-contrasena/);
   contrasena = `Pw!${Date.now()}b`;
+  guardarEstado('campana-propia', { usuario, contrasena });
   await page.getByLabel('Contraseña nueva', { exact: true }).fill(contrasena);
   await page.getByLabel('Confirmar contraseña', { exact: true }).fill(contrasena);
   await page.getByRole('button', { name: 'Guardar contraseña' }).click();
@@ -357,16 +361,42 @@ test('13. con su perfil entra a Promesas y negociaciones, pero no a Campañas ni
   await cerrarAvisos(page, 1500);
   await page.goto('/administracion/promesas');
   await expect(page.getByRole('heading', { name: 'Promesas y negociaciones', level: 1 })).toBeVisible();
+  // Pegar la dirección de algo que no le toca le CIERRA la sesión y va al login con aviso (10/12/2026)
   for (const [ruta, titulo] of [['/administracion/campanas', 'Campañas'], ['/administracion/usuarios', 'Usuarios']] as const) {
+    if (/\/acceso/.test(page.url())) {
+      await intentarEntrar(page, usuario, contrasena);
+      await cerrarAvisos(page, 1500);
+    }
     await page.goto(ruta);
+    await expect(page).toHaveURL(/\/acceso\?expiro=1/);
+    await expect(page.getByText('Tu sesión expiró. Vuelve a iniciar sesión.')).toBeVisible();
     await expect(page.getByRole('heading', { name: titulo, level: 1 })).toHaveCount(0);
   }
-  await cerrarSesion(page);
 });
 
 // ================================================================ CONFIGURACIÓN DE LA CAMPAÑA NUEVA (cada pestaña)
 // Todo se hace en la campaña ZZ PLAYWRIGHT: la configuración real no se toca.
+/** Guardados (POST/PUT/DELETE a /api) que siguen en camino, por página. */
+const enCamino = new WeakMap<Page, Set<object>>();
+function vigilarGuardados(page: Page): Set<object> {
+  let pendientes = enCamino.get(page);
+  if (!pendientes) {
+    const p = new Set<object>();
+    const esGuardado = (r: { method(): string; url(): string }) => r.method() !== 'GET' && r.url().includes('/api/');
+    page.on('request', (r) => { if (esGuardado(r)) p.add(r); });
+    page.on('requestfinished', (r) => p.delete(r));
+    page.on('requestfailed', (r) => p.delete(r));
+    enCamino.set(page, p);
+    pendientes = p;
+  }
+  return pendientes;
+}
+
 async function configuracion(page: Page, pestana: string): Promise<Locator> {
+  // Antes de salir, que termine lo que se estaba guardando: si no, el navegador corta la petición y el
+  // servidor cancela el guardado (en local era tan rápido que no se notaba; en el servidor sí).
+  const pendientes = vigilarGuardados(page);
+  await expect.poll(() => pendientes.size, { timeout: 15_000 }).toBe(0);
   await entrarAdmin(page, CAMPANA);
   await page.goto('/administracion/configuracion');
   await expect(page.getByText(`Estás configurando ${CAMPANA}`)).toBeVisible();
@@ -374,12 +404,25 @@ async function configuracion(page: Page, pestana: string): Promise<Locator> {
   return page.getByRole('tabpanel', { name: pestana });
 }
 
-/** "Usa la lista general" → "Crear lista propia" (con lo que ya venía marcado) → "Lista de <campaña>". */
+/**
+ * "Usa la lista general" → "Crear lista propia" → "Lista de <campaña>".
+ * 12/12/2026 (decisión del usuario): la lista propia es PROPIA: nace VACÍA, no se marca ni se copia nada de la general.
+ */
 async function crearListaPropia(panel: Locator): Promise<void> {
   await expect(panel.getByText('Usa la lista general')).toBeVisible();
+  // "No" no crea nada
   await panel.getByRole('button', { name: 'Crear lista propia' }).click();
-  await panel.getByRole('button', { name: /Guardar/ }).click();
-  await expect(panel.getByText(`Lista de ${CAMPANA}`)).toBeVisible();
+  await expect(panel.getByText(/Empieza vacía y agregas lo que use/)).toBeVisible();
+  await expect(panel.locator('mat-checkbox')).toHaveCount(0); // ya no hay casillas de la general
+  await panel.getByRole('button', { name: 'No', exact: true }).click();
+  await expect(panel.getByText('Usa la lista general')).toBeVisible();
+
+  await panel.getByRole('button', { name: 'Crear lista propia' }).click();
+  await panel.getByRole('button', { name: 'Sí, crear' }).click();
+  await expect(panel.getByText(`Lista de ${CAMPANA}`, { exact: true })).toBeVisible(); // exacto: la nota "La lista de…" también lo contiene
+  // Vacía: ninguna fila de la general y el aviso de que hay que agregar
+  await expect(panel.getByRole('status').filter({ hasText: 'está vacía' })).toBeVisible();
+  await expect(panel.locator('tbody tr')).toHaveCount(0);
 }
 
 async function volverAListaGeneral(panel: Locator): Promise<void> {
@@ -413,6 +456,11 @@ for (const [pestana, titulo] of [
     const fila = panel.getByRole('row').filter({ hasText: nombre });
     await expect(fila).toHaveCount(1);
     await expect(fila).toContainText('Activo');
+    // La lista propia debe quedar con al menos una opción activa (regla 50268): se agrega otra que se queda.
+    await panel.getByRole('button', { name: /Agregar/ }).click();
+    await panel.getByRole('textbox', { name: titulo }).fill(`QUEDA PLAYWRIGHT ${SELLO}`);
+    await panel.getByRole('button', { name: /Guardar/ }).click();
+    await expect(panel.getByRole('row').filter({ hasText: `QUEDA PLAYWRIGHT ${SELLO}` })).toHaveCount(1);
 
     await fila.getByRole('button', { name: /Editar/ }).click();
     await panel.getByRole('textbox', { name: titulo }).fill(`${nombre} EDITADO`);
@@ -433,15 +481,21 @@ test('config Tipificación: lista propia → agregar opción → editarla → re
   let panel = await configuracion(page, 'Tipificación');
   await expect(panel.getByText('Usa la lista general')).toBeVisible();
   await panel.getByRole('button', { name: 'Crear lista propia' }).click();
+  await expect(panel.getByText(/Empieza vacía y la armas tú/)).toBeVisible();
   await panel.getByRole('button', { name: 'Sí, crear' }).click();
   await expect(panel.getByText('Lista propia', { exact: true })).toBeVisible();
+  // 12/12/2026: nace VACÍA (no copia la general)
+  await expect(panel.locator('table.resultados tbody tr')).toHaveCount(0);
 
-  // Agregar
-  await panel.getByRole('button', { name: /Agregar opción/ }).first().click();
+  // Agregar: la que se edita y quita, y una con contacto y otra sin contacto que se quedan (el árbol pide de las dos)
   let dlg = ventana(page, 'Nueva opción');
-  await dlg.locator('input[name="nombre"]').fill('PRUEBA PLAYWRIGHT OPCION');
-  await dlg.getByRole('button', { name: 'Listo' }).click();
-  await expect(panel.getByText(/prueba playwright opcion/i)).toBeVisible();
+  for (const [boton, nombre] of [['first', 'PRUEBA PLAYWRIGHT OPCION'], ['first', 'PRUEBA PLAYWRIGHT QUEDA SI'], ['last', 'PRUEBA PLAYWRIGHT QUEDA NO']] as const) {
+    await panel.getByRole('button', { name: /Agregar opción/ })[boton]().click();
+    await dlg.locator('input[name="nombre"]').fill(nombre);
+    await dlg.getByRole('button', { name: 'Listo' }).click();
+    await expect(panel.getByText(new RegExp(nombre, 'i'))).toBeVisible();
+  }
+  await expect(panel.locator('table.resultados tbody tr')).toHaveCount(3);
   await panel.getByRole('button', { name: /Guardar/ }).click();
   await expect(avisoError(page)).toBeHidden();
   panel = await configuracion(page, 'Tipificación'); // se vuelve a leer de la base
@@ -487,7 +541,28 @@ test('config Recesos (tipos): lista propia → crear dos → editar minutos → 
     await expect(panel.getByRole('row').filter({ hasText: nombre })).toHaveCount(1);
   }
 
+  // Nombre repetido (10/12/2026): ni igual, ni en minúsculas con espacios, ni renombrando otro
+  // La pantalla lo detecta antes de mandarlo ("Ya existe "…". Si quieres cambiarle algo, edita el que ya está en la lista.");
+  // si llegara al servidor, este también lo rechaza ("Ya existe un receso con ese nombre.").
+  const repetido = page.getByText(/Ya existe/).first();
+  await panel.getByRole('button', { name: /Nuevo receso/ }).click();
+  await panel.getByRole('textbox', { name: 'Nombre del receso' }).fill(`  ${RECESO.toLowerCase()}  `);
+  await panel.getByRole('spinbutton', { name: 'Minutos permitidos' }).fill('10');
+  await panel.getByRole('button', { name: /Guardar/ }).click();
+  await expect(repetido).toBeVisible();
+  await cerrarAvisos(page);
+  await panel.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(panel.getByRole('row').filter({ hasText: RECESO })).toHaveCount(1);
+
   const borrar = panel.getByRole('row').filter({ hasText: `PRUEBA PLAYWRIGHT BORRAR ${SELLO}` });
+  await borrar.getByRole('button', { name: /Editar/ }).click();
+  await panel.getByRole('textbox', { name: 'Nombre del receso' }).fill(RECESO);
+  await panel.getByRole('button', { name: /Guardar/ }).click();
+  await expect(repetido).toBeVisible();
+  await cerrarAvisos(page);
+  await panel.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(panel.getByRole('row').filter({ hasText: RECESO })).toHaveCount(1);
+
   await borrar.getByRole('button', { name: /Editar/ }).click();
   await panel.getByRole('spinbutton', { name: 'Minutos permitidos' }).fill('20');
   await panel.getByRole('button', { name: /Guardar/ }).click();
@@ -519,12 +594,10 @@ test('receso programado: le cae al perfil elegido, no deja regresar antes, el ad
   await panel.getByRole('button', { name: /Programar receso/ }).click();
 
   const editor = panel.locator('.panel-perfil').last();
-  const tipo = editor.locator('select').nth(0);
-  const valor = await tipo.locator('option').filter({ hasText: new RegExp(RECESO, 'i') }).getAttribute('value');
-  await tipo.selectOption(valor!);
+  await editor.getByRole('textbox', { name: 'Nombre del receso' }).fill(RECESO); // su propio nombre (12/12/2026)
   await editor.locator('input[type="time"]').nth(0).fill(horaEn(-1)); // ya empezó
   await editor.locator('input[type="time"]').nth(1).fill(horaEn(30));
-  await editor.locator('select').nth(1).selectOption('fecha'); // solo hoy
+  await editor.locator('select').nth(0).selectOption('fecha'); // solo hoy
   await editor.getByRole('checkbox', { name: new RegExp(PERFIL, 'i') }).check(); // solo al perfil de prueba
   await editor.getByRole('button', { name: /Guardar/ }).click();
   await expect(avisoError(page)).toBeHidden();
@@ -587,6 +660,310 @@ test('config Puestos: crear → editar y desactivar → eliminar', async ({ page
   await expect(panel.getByRole('row').filter({ hasText: nombre })).toHaveCount(0);
 });
 
+// ================================================================ MÁS DE CAMPAÑAS, CARGA Y CONFIGURACIÓN (09/12/2026)
+test('layout: ver una versión anterior, "Volver a la vigente" y "Usar como base"', async ({ page }) => {
+  await irACampanas(page);
+  await filaCampana(page, CAMPANA).getByRole('button', { name: /Layout/ }).click();
+  const dlg = ventana(page, `Layout de ${CAMPANA}`);
+  const versiones = dlg.locator('label.versiones select');
+  await versiones.selectOption('1');
+  await expect(dlg.getByText(/Estás viendo la versión v1/)).toBeVisible();
+  await expect(dlg.getByRole('textbox', { name: 'Columna en el archivo' })).toHaveCount(4); // v1 tenía 4
+  await dlg.getByRole('button', { name: 'Volver a la vigente' }).click();
+  await expect(dlg.getByRole('textbox', { name: 'Columna en el archivo' })).toHaveCount(5);
+  await versiones.selectOption('1');
+  await dlg.getByRole('button', { name: 'Usar como base' }).click();
+  await expect(dlg.getByText(/Estás viendo la versión/)).toHaveCount(0); // ya se puede editar
+  await expect(dlg.getByRole('textbox', { name: 'Columna en el archivo' })).toHaveCount(4);
+  await dlg.getByRole('button', { name: 'Cancelar' }).click(); // no se guarda: sigue la v2
+  await irACampanas(page);
+  await expect(filaCampana(page, CAMPANA)).toContainText('v2');
+});
+
+test('layout: "Leer desde archivo" detecta columnas nuevas y "Quitar las que no vienen"; visible para el gestor', async ({ page }) => {
+  await irACampanas(page);
+  await filaCampana(page, CAMPANA).getByRole('button', { name: /Layout/ }).click();
+  const dlg = ventana(page, `Layout de ${CAMPANA}`);
+  await dlg.locator('input[type="file"]').setInputFiles(csv('zz-layout.csv', [
+    ['CUENTA', 'NOMBRE', 'SALDO', 'TELEFONO', 'COLOR'],
+    ['1', 'A', '1.00', '5500000000', 'AZUL'],
+  ]));
+  await expect(dlg.getByText(/Se leyó/)).toBeVisible();
+  await expect(dlg.locator('.marca.nueva')).toHaveCount(1); // COLOR
+  await expect(dlg.locator('.marca.no-viene')).toHaveCount(1); // CIUDAD
+  await dlg.getByRole('button', { name: 'Quitar las que no vienen' }).click();
+  await expect(dlg.locator('.marca.no-viene')).toHaveCount(0);
+  // Todas visibles para el gestor, y guardar como v3 con CIUDAD de regreso (para que la carga siga igual)
+  // Se cuenta ANTES y se espera el renglón nuevo: si se cuenta justo después del clic, todavía no aparece y se
+  // escribiría encima de COLOR.
+  const columnas = dlg.getByRole('textbox', { name: 'Columna en el archivo' });
+  const n = await columnas.count();
+  await dlg.getByRole('button', { name: /Agregar columna/ }).click();
+  await expect(columnas).toHaveCount(n + 1);
+  await columnaLayout(dlg, n, 'CIUDAD', 'ADICIONAL');
+  const todas = dlg.getByRole('checkbox', { name: 'Marcar o desmarcar todas para el gestor' });
+  if (!(await todas.isChecked())) await todas.check();
+  await dlg.getByRole('button', { name: /Guardar versión 3/ }).click();
+  await expect(dlg).toHaveCount(0);
+  await cerrarAvisos(page, 2000);
+  await irACampanas(page);
+  await expect(filaCampana(page, CAMPANA)).toContainText('v3');
+});
+
+test('carga: un archivo que no es .xlsx ni .csv se rechaza; "Quitar archivo" lo quita', async ({ page }) => {
+  await entrarAdmin(page);
+  await page.goto('/administracion/carga-asignaciones');
+  await elegirEnLista(page, 'Campaña', CAMPANA);
+  await page.locator('input[type="file"]').first().setInputFiles({ name: 'malo.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+  await expect(page.getByText(/Archivo no válido|no es válido|\.xlsx o \.csv/).first()).toBeVisible();
+  await cerrarAvisos(page);
+  await page.locator('input[type="file"]').first().setInputFiles(csv('zz-quitar.csv', [['CUENTA'], ['1']]));
+  await expect(page.getByText('zz-quitar.csv')).toBeVisible();
+  await page.getByRole('button', { name: 'Quitar archivo' }).click();
+  await expect(page.getByText('Ningún archivo seleccionado (.xlsx o .csv)')).toBeVisible();
+});
+
+test('carga: avisos de datos mal escritos se descargan en Excel; si se sale sin confirmar, al volver la retoma', async ({ page }) => {
+  const previa = await cargarArchivo(page, csv('zz-playwright-3.csv', [
+    ['CUENTA', 'NOMBRE', 'SALDO', 'TELEFONO', 'COLOR', 'CIUDAD'],
+    [CUENTAS[0], 'CLIENTE PRUEBA UNO', 'NO ES NUMERO', '5588880001', 'AZUL', 'MONTERREY'],
+    [CUENTAS[1], 'CLIENTE PRUEBA DOS', '2500.00', '5588880002', 'ROJO', 'PUEBLA'],
+    [CUENTAS[2], 'CLIENTE PRUEBA TRES', '3500.75', '5588880003', 'VERDE', 'LEON'],
+  ]));
+  await expect(previa).toContainText(/dato mal escrito/);
+  const [d] = await Promise.all([page.waitForEvent('download'), previa.getByRole('button', { name: /Ver en Excel/ }).click()]);
+  expect(d.suggestedFilename()).toMatch(/\.xlsx$/);
+
+  // Se va sin confirmar y regresa: la pantalla la retoma donde se quedó
+  await page.goto('/administracion/empleados');
+  await page.goto('/administracion/carga-asignaciones');
+  await elegirEnLista(page, 'Campaña', CAMPANA);
+  const otraVez = page.locator('section.tarjeta').filter({ has: page.getByRole('heading', { name: 'Revisa antes de confirmar' }) });
+  await expect(otraVez).toBeVisible({ timeout: 30_000 });
+  await confirmarCarga(page, otraVez);
+});
+
+test('carga: si faltan muchas cuentas en el archivo pide confirmar que es el correcto, y las que no vienen se desactivan', async ({ page }) => {
+  const previa = await cargarArchivo(page, csv('zz-playwright-4.csv', [
+    ['CUENTA', 'NOMBRE', 'SALDO', 'TELEFONO', 'COLOR', 'CIUDAD'],
+    [CUENTAS[0], 'CLIENTE PRUEBA UNO', '1200.00', '5588880001', 'AZUL', 'MONTERREY'],
+  ]));
+  // Salen 2 de 3 (67 %): pide la casilla "Sí, es el archivo correcto"
+  await expect(previa).toContainText(/Faltan en el archivo/);
+  await expect(previa).toContainText(/%/);
+  await expect(previa.getByRole('button', { name: /Confirmar carga/ })).toBeDisabled();
+  await confirmarCarga(page, previa);
+  await irACampanas(page);
+  await expect(filaCampana(page, CAMPANA).getByRole('cell').nth(4)).toHaveText('1'); // solo queda 1 activa
+
+  // Se regresan las 3 para lo que sigue
+  const otra = await cargarArchivo(page, csv('zz-playwright-5.csv', [
+    ['CUENTA', 'NOMBRE', 'SALDO', 'TELEFONO', 'COLOR', 'CIUDAD'],
+    [CUENTAS[0], 'CLIENTE PRUEBA UNO', '1200.00', '5588880001', 'AZUL', 'MONTERREY'],
+    [CUENTAS[1], 'CLIENTE PRUEBA DOS', '2500.00', '5588880002', 'ROJO', 'PUEBLA'],
+    [CUENTAS[2], 'CLIENTE PRUEBA TRES', '3500.75', '5588880003', 'VERDE', 'LEON'],
+  ]));
+  await confirmarCarga(page, otra);
+});
+
+test('carga: historial con filtros por estatus y "Quitar filtros"', async ({ page }) => {
+  await entrarAdmin(page);
+  await page.goto('/administracion/carga-asignaciones');
+  await elegirEnLista(page, 'Campaña', CAMPANA);
+  const conteo = page.locator('.conteo-historial');
+  // Se espera a que el historial termine de cargar (al principio dice "0 de 0 cargas").
+  await expect(page.getByRole('row').filter({ hasText: 'zz-playwright' }).first()).toBeVisible();
+  await expect(conteo).not.toHaveText(/^0 de 0/);
+  const total = (await conteo.innerText()).trim();
+  await elegirEnLista(page, 'Estatus', 'Canceladas');
+  await expect(page.getByRole('row').filter({ hasText: 'zz-playwright-2.csv' }).first()).toBeVisible(); // la que se canceló
+  await expect(conteo).not.toHaveText(total);
+  await page.getByRole('button', { name: /Quitar filtros/ }).click();
+  await expect(conteo).toHaveText(total);
+});
+
+test('el gestor ve en "Datos de la campaña" lo que trae la carga (CIUDAD y COLOR)', async ({ page }) => {
+  await intentarEntrar(page, usuario, contrasena);
+  await cerrarAvisos(page, 1500);
+  await page.goto('/gestion/nueva');
+  await abrirCuenta(page, CUENTAS[0]);
+  const datosCampana = page.getByLabel('Datos de la campaña');
+  await expect(datosCampana.first()).toContainText(/MONTERREY/i);
+  await expect(datosCampana.first()).toContainText(/AZUL/i);
+  await page.getByRole('button', { name: 'Cerrar cuenta' }).click();
+  await cerrarSesion(page);
+});
+
+test('config Tipificación: preguntas de una opción (agregar, subir, quitar), vista previa y "Descartar"', async ({ page }) => {
+  let panel = await configuracion(page, 'Tipificación');
+  await panel.getByRole('button', { name: 'Crear lista propia' }).click();
+  await panel.getByRole('button', { name: 'Sí, crear' }).click();
+  await expect(panel.getByText('Lista propia', { exact: true })).toBeVisible();
+  await expect(panel.locator('table.resultados tbody tr')).toHaveCount(0); // nace vacía
+
+  await panel.getByRole('button', { name: /Agregar opción/ }).first().click();
+  const dlg = ventana(page, 'Nueva opción');
+  await dlg.locator('input[name="nombre"]').fill('PRUEBA PLAYWRIGHT PREGUNTAS');
+  for (const p of ['Folio', 'Sucursal']) {
+    // Se cuenta ANTES del clic y se espera la pregunta nueva (si se cuenta después, a veces todavía no aparece).
+    const preguntas = dlg.locator('input[aria-label^="Pregunta "]');
+    const n = await preguntas.count();
+    await dlg.getByRole('button', { name: /Agregar pregunta/ }).click();
+    await expect(preguntas).toHaveCount(n + 1);
+    await dlg.getByLabel(`Pregunta ${n + 1}`, { exact: true }).fill(p);
+  }
+  await dlg.getByRole('button', { name: 'Subir pregunta' }).last().click();
+  await expect(dlg.getByLabel('Pregunta 1', { exact: true })).toHaveValue('Sucursal');
+  await dlg.getByRole('button', { name: 'Quitar pregunta' }).last().click();
+  await expect(dlg.locator('input[aria-label^="Pregunta "]')).toHaveCount(1);
+  await dlg.getByRole('button', { name: 'Listo' }).click();
+
+  // Vista previa: se prueba como la vería el gestor
+  await panel.getByRole('button', { name: /Ver como lo ve el gestor/ }).first().click();
+  const previa = panel.getByRole('region', { name: 'Vista previa' });
+  await expect(previa).toBeVisible();
+  await previa.getByRole('button', { name: 'Sí', exact: true }).click();
+  await expect(previa.getByRole('button', { name: /Prueba playwright preguntas/i })).toBeVisible();
+
+  // Descartar: no se guarda
+  await panel.getByRole('button', { name: 'Descartar' }).click();
+  await expect(panel.getByText(/prueba playwright preguntas/i)).toHaveCount(0);
+  panel = await configuracion(page, 'Tipificación');
+  await expect(panel.getByText(/prueba playwright preguntas/i)).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Volver a la lista general' }).click();
+  await panel.getByRole('button', { name: 'Sí, volver' }).click();
+  await expect(panel.getByText('Usa la lista general')).toBeVisible();
+});
+
+test('config Tipificación general: con el permiso se puede abrir para editar y "Volver" sin cambiar nada', async ({ page }) => {
+  const panel = await configuracion(page, 'Tipificación');
+  const editar = panel.getByRole('button', { name: 'Editar la lista general' });
+  await expect(editar).toBeVisible(); // el administrador de pruebas tiene el permiso
+  await editar.click();
+  await expect(panel.getByText('Lista general', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Lo que cambies aquí lo verán todas las campañas que no tienen lista propia.')).toBeVisible();
+  await panel.getByRole('button', { name: new RegExp(`^Volver a ${CAMPANA}`) }).click();
+  await expect(panel.getByText('Usa la lista general')).toBeVisible();
+});
+
+test('config Tipificación general: agregar una opción, guardar (la ven todas) y quitarla', async ({ page }) => {
+  // Auditoría: "Guardar tipificación general" también tiene que probarse. Se agrega y se quita: la lista queda igual.
+  const OPCION = /prueba playwright general/i;
+  let panel = await configuracion(page, 'Tipificación');
+  await panel.getByRole('button', { name: 'Editar la lista general' }).click();
+  await expect(panel.getByText('Lista general', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: /Agregar opción/ }).first().click();
+  const dlg = ventana(page, 'Nueva opción');
+  await dlg.locator('input[name="nombre"]').fill('PRUEBA PLAYWRIGHT GENERAL');
+  await dlg.getByRole('button', { name: 'Listo' }).click();
+  await panel.getByRole('button', { name: /Guardar/ }).click();
+  await expect(avisoError(page)).toBeHidden();
+
+  panel = await configuracion(page, 'Tipificación'); // se vuelve a leer de la base
+  await panel.getByRole('button', { name: 'Editar la lista general' }).click();
+  await expect(panel.getByText(OPCION)).toBeVisible();
+  await panel.getByRole('button', { name: /^Quitar prueba playwright general/i }).click();
+  await panel.getByRole('button', { name: 'Sí, quitar' }).click();
+  await panel.getByRole('button', { name: /Guardar/ }).click();
+  await expect(avisoError(page)).toBeHidden();
+
+  panel = await configuracion(page, 'Tipificación');
+  await panel.getByRole('button', { name: 'Editar la lista general' }).click();
+  await expect(panel.getByText(OPCION)).toHaveCount(0);
+  await panel.getByRole('button', { name: new RegExp(`^Volver a ${CAMPANA}`) }).click();
+});
+
+test('receso programado: "Que regrese ya" libera a una sola persona', async ({ page, browser }) => {
+  test.skip(new Date().getHours() >= 23, 'Cerca de medianoche el horario cruzaría de día');
+  const panel = await configuracion(page, 'Recesos');
+  await page.locator('mat-button-toggle', { hasText: 'Programados' }).click();
+  await panel.getByRole('button', { name: /Programar receso/ }).click();
+  const editor = panel.locator('.panel-perfil').last();
+  await editor.getByRole('textbox', { name: 'Nombre del receso' }).fill(RECESO); // su propio nombre (12/12/2026)
+  await editor.locator('input[type="time"]').nth(0).fill(horaEn(-1));
+  await editor.locator('input[type="time"]').nth(1).fill(horaEn(30));
+  await editor.locator('select').nth(0).selectOption('fecha');
+  await editor.getByRole('checkbox', { name: new RegExp(PERFIL, 'i') }).check();
+  await editor.getByRole('button', { name: /Guardar/ }).click();
+  const fila = panel.getByRole('row').filter({ hasText: new RegExp(RECESO, 'i') });
+  await expect(fila).toHaveCount(1);
+
+  const empleado = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
+  await intentarEntrar(empleado, usuario, contrasena);
+  await expect(empleado.getByRole('heading', { name: /Estás en receso/ })).toBeVisible({ timeout: 60_000 });
+
+  // El administrador ve quién está en el receso y lo deja regresar
+  await page.reload();
+  await page.getByRole('tab', { name: 'Recesos', exact: true }).click();
+  await page.locator('mat-button-toggle', { hasText: 'Programados' }).click();
+  const filaR = page.getByRole('tabpanel', { name: 'Recesos' }).getByRole('row').filter({ hasText: new RegExp(RECESO, 'i') });
+  await filaR.getByRole('button', { name: /en receso/ }).first().click();
+  await page.getByRole('button', { name: 'Que regrese ya' }).first().click();
+  await expect(empleado.getByRole('heading', { name: /Estás en receso/ })).toBeHidden({ timeout: 60_000 });
+  await empleado.close();
+
+  await filaR.getByRole('button', { name: 'Eliminar receso programado' }).click();
+  await filaR.getByRole('button', { name: 'Sí, eliminar' }).click();
+  await expect(filaR).toHaveCount(0);
+});
+
+test('receso programado A MEDIA CAPTURA: avisa "termina y guarda", no lo interrumpe y empieza al guardar', async ({ page, browser }) => {
+  test.skip(new Date().getHours() >= 23, 'Cerca de medianoche el horario cruzaría de día');
+  // Reloj REAL (adelantar el reloj del navegador confunde el cálculo de los 5 minutos). El caso "no guardó y a los
+  // 5 min entra igual; al regresar la captura sigue ahí" se verificó a mano el 10/12/2026 (tarda 5 min reales).
+  // 1. El empleado está capturando: teléfono elegido, "No / No contesta" y comentario escrito, SIN guardar.
+  const empleado = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
+  await intentarEntrar(empleado, usuario, contrasena);
+  await cerrarAvisos(empleado, 1500);
+  await empleado.goto('/gestion/nueva');
+  await abrirCuenta(empleado, CUENTAS[1]);
+  await elegirTelefono(empleado);
+  const c = captura(empleado);
+  await c.getByRole('button', { name: 'No', exact: true }).click();
+  await c.getByRole('button', { name: 'No contesta', exact: true }).click();
+  const comentario = comentarioPrueba('receso a media captura');
+  await c.getByLabel('Comentario').fill(comentario);
+
+  // 2. El administrador programa un receso que YA empezó
+  const panel = await configuracion(page, 'Recesos');
+  await page.locator('mat-button-toggle', { hasText: 'Programados' }).click();
+  await panel.getByRole('button', { name: /Programar receso/ }).click();
+  const editor = panel.locator('.panel-perfil').last();
+  await editor.getByRole('textbox', { name: 'Nombre del receso' }).fill(RECESO); // su propio nombre (12/12/2026)
+  await editor.locator('input[type="time"]').nth(0).fill(horaEn(-1));
+  await editor.locator('input[type="time"]').nth(1).fill(horaEn(30));
+  await editor.locator('select').nth(0).selectOption('fecha');
+  await editor.getByRole('checkbox', { name: new RegExp(PERFIL, 'i') }).check();
+  await editor.getByRole('button', { name: /Guardar/ }).click();
+  await expect(avisoError(page)).toBeHidden();
+  const fila = panel.getByRole('row').filter({ hasText: new RegExp(RECESO, 'i') });
+  await expect(fila).toHaveCount(1);
+
+  const enReceso = empleado.getByRole('heading', { name: /Estás en receso/ });
+  let error: unknown;
+  try {
+    // 3. En su siguiente consulta (cada minuto) le avisa, y NO lo mete mientras captura
+    await expect(empleado.getByText(/termina y guarda/)).toBeVisible({ timeout: 90_000 });
+    await expect(enReceso).toHaveCount(0);
+    // 4. Guarda: la gestión queda y el receso empieza en ese momento
+    await c.getByRole('button', { name: /Guardar gestión/ }).click();
+    await expect(historial(empleado)).toContainText(comentario);
+    await expect(enReceso).toBeVisible({ timeout: 15_000 });
+    // 5. El administrador lo termina: vuelve a trabajar
+    await fila.getByRole('button', { name: 'Terminar ahora' }).click();
+    await fila.getByRole('button', { name: 'Sí, terminar' }).click();
+    await expect(enReceso).toBeHidden({ timeout: 60_000 });
+  } catch (e) {
+    error = e;
+  }
+  // Limpieza sin tapar el error original
+  await empleado.close().catch(() => undefined);
+  await fila.getByRole('button', { name: 'Eliminar receso programado' }).click().catch(() => undefined);
+  await fila.getByRole('button', { name: 'Sí, eliminar' }).click().catch(() => undefined);
+  if (error) throw error;
+  await expect(fila).toHaveCount(0);
+});
+
 // ================================================================ DESACTIVAR LA CAMPAÑA
 test('14. no se puede desactivar la campaña con personal activo', async ({ page }) => {
   await irACampanas(page);
@@ -607,7 +984,7 @@ test('15. se da de baja al empleado y entonces sí se desactiva; luego se reacti
   await page.getByRole('row').filter({ hasText: BUSCAR_EMPLEADO }).getByRole('button', { name: /Dar de baja/ }).click();
   await elegirPrimera(page, 'Causa de la baja');
   await page.getByLabel('Comentario', { exact: true }).fill('Prueba Playwright: baja para desactivar campaña');
-  await page.getByRole('button', { name: 'Confirmar baja' }).click();
+  await page.getByRole('button', { name: 'Sí, dar de baja' }).click();
   await expect(page.getByText(/quedó dado de baja/)).toBeVisible();
   await cerrarAvisos(page);
   await asegurarCampanaPrueba(page); // el administrador regresa a su campaña de siempre

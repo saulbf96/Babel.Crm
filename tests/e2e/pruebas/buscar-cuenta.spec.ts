@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { test } from './base';
 import { entrar, abrirCuenta, cerrarCuenta } from './ayudantes';
 
 test('busca una cuenta, la abre y la cierra', async ({ page }) => {

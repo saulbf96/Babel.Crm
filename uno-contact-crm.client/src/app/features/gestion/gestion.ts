@@ -185,6 +185,8 @@ export class Gestion {
   protected readonly error = signal('');
 
   protected readonly niveles = computed(() => nivelesDe(this.contacto(), this.camino(), this.tipos()));
+  /** La campaña todavía no arma su árbol (en la base nueva cada campaña hace el suyo). */
+  protected readonly sinArbol = computed(() => this.tipos().length === 0);
   /** Las elegidas, nivel por nivel. */
   protected readonly elegidas = computed(() => this.camino().flatMap((id) => this.tipos().find((t) => t.idTipoGestion === id) ?? []));
   /** Opción final elegida; null = todavía falta un nivel. */
@@ -820,9 +822,13 @@ export class Gestion {
   }
 
   /** @param confirmado true = ya vio que otros la gestionaron y decidió guardar de todos modos. */
+  /** ROOT no es empleado: ve las cuentas, pero no guarda gestiones (cada gestión dice quién la hizo). */
+  protected readonly soloVer = computed(() => this.sesion.esRoot());
+
   protected async guardar(confirmado = false): Promise<void> {
     const cuenta = this.cuenta();
     if (!cuenta || this.guardando()) return;
+    if (this.soloVer()) return this.error.set('ROOT no es empleado: puede ver las cuentas, pero gestionar lo hace un usuario de empleado.');
     const tel = this.telefonoElegido();
     if (!tel) return this.error.set('Elige el teléfono que marcaste.');
     if (!this.contacto()) return this.error.set('Indica si tuviste contacto.');
@@ -859,15 +865,27 @@ export class Gestion {
     const errorC = errorRespuestas(this.campos(), this.respuestas());
     if (errorC) return this.error.set(errorC);
     if (this.proxFecha() && !this.proxHora()) return this.error.set('Captura la hora de la siguiente llamada.');
+    // Se revisa ANTES de guardar: si no, la gestión se guardaba y luego la agenda fallaba ("ya pasaron"), el gestor
+    // veía un error, creía que no se guardó y la capturaba otra vez (gestión duplicada).
+    if (this.proxFecha() && new Date(`${this.proxFecha()}T${this.proxHora()}:00`).getTime() <= Date.now())
+      return this.error.set('La siguiente llamada debe ser en una fecha y hora que todavía no pasan.');
+
+    // Desde aquí ya "está guardando": un segundo clic (doble clic) no entra. Antes se marcaba DESPUÉS de revisar la
+    // presencia (que espera al servidor) y en ese hueco el doble clic guardaba la gestión dos veces (14/12/2026).
+    this.guardando.set(true);
 
     // Justo antes de guardar: ¿alguien más la gestionó mientras yo la tenía abierta?
     if (!confirmado && this.idAbierta === cuenta.idCuenta && this.abiertaDesde) {
       try {
         const p = await this.servicio.presencia(cuenta.idCuenta, this.abiertaDesde);
-        if (this.cuenta()?.idCuenta !== cuenta.idCuenta) return; // la cerró sin guardar mientras respondía
+        if (this.cuenta()?.idCuenta !== cuenta.idCuenta) {
+          this.guardando.set(false);
+          return; // la cerró sin guardar mientras respondía
+        }
         this.enUsoPor.set(p.abierta);
         if (p.gestionesDesde.length) {
           this.conflicto.set(p.gestionesDesde);
+          this.guardando.set(false);
           return;
         }
       } catch {
@@ -876,7 +894,6 @@ export class Gestion {
     }
     this.conflicto.set(null);
 
-    this.guardando.set(true);
     this.error.set('');
     const plan = this.esPromesa() ? this.plan() : null;
     try {

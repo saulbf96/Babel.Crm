@@ -11,7 +11,7 @@ public sealed class ServicioPerfilesTests
     public async Task Un_no_root_no_puede_agregar_a_un_perfil_permisos_que_no_tiene()
     {
         var repo = new RepositorioFalso();
-        var servicio = new ServicioPerfiles(repo, new Actor(false, ["inicio", "gestion-nueva", "configuracion"]));
+        var servicio = new ServicioPerfiles(repo, new Actor(false, ["inicio", "gestion-nueva", "configuracion", "administrar-permisos"]));
 
         var e = await Assert.ThrowsAsync<ArgumentException>(() =>
             servicio.GuardarPermisosAsync(1, new SolicitudPermisosPerfil(["gestion-nueva", "bajas"])));
@@ -31,7 +31,32 @@ public sealed class ServicioPerfilesTests
     public async Task Inicio_siempre_va_aunque_no_lo_manden()
     {
         var repo = new RepositorioFalso();
-        await new ServicioPerfiles(repo, new Actor(false, ["inicio", "gestion-nueva"])).GuardarPermisosAsync(1, new SolicitudPermisosPerfil(["gestion-nueva"]));
+        await new ServicioPerfiles(repo, new Actor(false, ["inicio", "gestion-nueva", "administrar-permisos"])).GuardarPermisosAsync(1, new SolicitudPermisosPerfil(["gestion-nueva"]));
+        Assert.Equal("gestion-nueva,inicio", repo.Guardadas);
+    }
+
+    [Fact]
+    public async Task Sin_administrar_permisos_no_cambia_los_permisos_de_un_perfil()
+    {
+        var repo = new RepositorioFalso();
+        var e = await Assert.ThrowsAsync<ArgumentException>(() =>
+            new ServicioPerfiles(repo, new Actor(false, ["inicio", "gestion-nueva", "configuracion"]))
+                .GuardarPermisosAsync(1, new SolicitudPermisosPerfil(["gestion-nueva"])));
+        Assert.Contains("No tienes permiso", e.Message);
+        Assert.Null(repo.Guardadas);
+    }
+
+    [Fact]
+    public async Task Nadie_cambia_los_permisos_de_su_propio_perfil_salvo_root()
+    {
+        var repo = new RepositorioFalso();
+        var e = await Assert.ThrowsAsync<ArgumentException>(() =>
+            new ServicioPerfiles(repo, new Actor(false, ["inicio", "gestion-nueva", "administrar-permisos"], "gestor"))
+                .GuardarPermisosAsync(1, new SolicitudPermisosPerfil(["gestion-nueva"])));
+        Assert.Contains("propios", e.Message);
+        Assert.Null(repo.Guardadas);
+
+        await new ServicioPerfiles(repo, new Actor(true, [], "Gestor")).GuardarPermisosAsync(1, new SolicitudPermisosPerfil(["gestion-nueva"]));
         Assert.Equal("gestion-nueva,inicio", repo.Guardadas);
     }
 
@@ -46,7 +71,7 @@ public sealed class ServicioPerfilesTests
         Assert.False(repo.SeGuardoPerfil);
     }
 
-    private sealed class Actor(bool root, IReadOnlyCollection<string> permisos) : IUsuarioActual
+    private sealed class Actor(bool root, IReadOnlyCollection<string> permisos, string perfil = "Administrador") : IUsuarioActual
     {
         public bool EstaAutenticado => true;
         public int IdEmpleado => 1;
@@ -54,7 +79,7 @@ public sealed class ServicioPerfilesTests
         public string Usuario => "ADMIN";
         public int IdCartera => 1;
         public string Cartera => "X";
-        public IReadOnlyCollection<string> Perfiles => ["Administrador"];
+        public IReadOnlyCollection<string> Perfiles => [perfil];
         public IReadOnlyCollection<string> Permisos => permisos;
         public bool EsRoot => root;
     }

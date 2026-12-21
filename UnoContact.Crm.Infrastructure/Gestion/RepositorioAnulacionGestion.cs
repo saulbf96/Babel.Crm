@@ -11,7 +11,7 @@ public sealed class RepositorioAnulacionGestion(IEjecutorProcedimientos ejecutor
         long idGestion, byte idCartera, long idCuenta, string motivo, string usuario, string? autorizo, CancellationToken cancelacion)
     {
         var filas = await ejecutor.ConsultarAsync(
-            "BABEL_UNIFICADA.ope.USP_ANULA_GESTION",
+            "gestion.USP_ANULA_GESTION",
             [
                 new ParametroSp("@IdGestion", idGestion, DbType.Int64),
                 new ParametroSp("@IdCartera", idCartera, DbType.Byte),

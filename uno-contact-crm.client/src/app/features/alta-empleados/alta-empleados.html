@@ -165,9 +165,13 @@
               } @else if (c.enEstaCartera) {
                 <span class="secundario">Ya está en {{ carteraActual() }}.</span>
               } @else {
-                <button mat-flat-button color="primary" type="button" (click)="moverAEstaCartera(c)" [disabled]="enviando()">
-                  <mat-icon>move_down</mat-icon> Moverlo a {{ carteraActual() }}
-                </button>
+                @if (puedeMoverlo(c)) {
+                  <button mat-flat-button color="primary" type="button" (click)="moverAEstaCartera(c)" [disabled]="enviando()">
+                    <mat-icon>move_down</mat-icon> Moverlo a {{ carteraActual() }}
+                  </button>
+                } @else {
+                  <span class="secundario">Para moverlo a {{ carteraActual() }}, pide que lo haga quien maneja {{ c.carteraActiva || 'su campaña' }}.</span>
+                }
                 @if (!c.tieneAcceso) {
                   <button mat-stroked-button type="button" (click)="darAcceso(c)" [disabled]="enviando()">
                     <mat-icon>add_link</mat-icon> Darle acceso también

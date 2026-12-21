@@ -9,17 +9,19 @@ public sealed class ServicioConfiguracionCampanaTests
     private ServicioConfiguracionCampana Servicio => new(repo, new Persona());
 
     [Fact]
-    public async Task Crear_lista_manda_lo_elegido_sin_repetir()
+    public async Task Crear_lista_propia_nace_vacia_sin_nada_de_la_general()
     {
         var lista = await Servicio.CrearListaAsync("receso", 14, new SolicitudListaCampana([2, 1, 2, 0]));
         Assert.Equal("LEGAL", lista.Nombre); // solo regresa la suya
-        Assert.Equal("RECESO|14|2,1|ANA", repo.Ultimo);
+        Assert.Equal("RECESO|14||ANA", repo.Ultimo); // aunque manden ids, no se copia nada
+
+        await Servicio.CrearListaAsync("lugar_pago", 14, new SolicitudListaCampana([]));
+        Assert.Equal("LUGAR_PAGO|14||ANA", repo.Ultimo);
     }
 
     [Theory]
     [InlineData("OTRA", 14, 1)]
     [InlineData("LUGAR_PAGO", 0, 1)]
-    [InlineData("LUGAR_PAGO", 14, 0)] // nada elegido
     public async Task Crear_lista_invalida_no_llega_a_la_base(string tipo, int campana, int id)
     {
         await Assert.ThrowsAsync<ArgumentException>(() => Servicio.CrearListaAsync(tipo, (byte)campana, new SolicitudListaCampana([id])));

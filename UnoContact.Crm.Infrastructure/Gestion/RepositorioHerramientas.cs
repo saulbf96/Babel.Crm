@@ -11,7 +11,7 @@ namespace UnoContact.Crm.Infrastructure.Gestion;
 /// </summary>
 public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : IRepositorioHerramientas
 {
-    private const string Base = "BABEL_UNIFICADA.ope.";
+    private const string Base = "gestion.";
 
     // --------------------------- Recesos / break ----------------------------
     public async Task<RecesoActivo> IniciarRecesoAsync(
@@ -56,7 +56,7 @@ public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : 
                 Convert.ToDateTime(r["Inicio"]),
                 LeerFechaNulo(r, "Fin"),
                 LeerEnteroNulo(r, "Minutos"),
-                LeerEnteroNulo(r, "MinutosMaximo")),
+                LeerEnteroNulo(r, "MaxMinutos")),
             cancelacion);
 
     public Task<IReadOnlyList<TipoRecesoDto>> ConsultarTiposRecesoAsync(byte? idCartera, CancellationToken cancelacion = default) =>
@@ -66,7 +66,7 @@ public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : 
             r => new TipoRecesoDto(
                 Convert.ToByte(r["IdTipoReceso"]),
                 Convert.ToString(r["Nombre"]) ?? string.Empty,
-                Convert.ToInt32(r["MinutosMaximo"])),
+                Convert.ToInt32(r["MaxMinutos"])),
             cancelacion);
 
     // -------------------------- Siguiente llamada ---------------------------
@@ -83,7 +83,7 @@ public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : 
                 Convert.ToInt64(r["IdCuenta"]),
                 Convert.ToString(r["NumeroCuenta"]) ?? string.Empty,
                 LeerTextoNulo(r, "NombreCliente"),
-                Convert.ToDateTime(r["FechaHora"]),
+                Convert.ToDateTime(r["FechaAgenda"]),
                 LeerTextoNulo(r, "Telefono"),
                 LeerTextoNulo(r, "Asunto"),
                 Convert.ToString(r["Estatus"]) ?? string.Empty,
@@ -98,7 +98,7 @@ public sealed class RepositorioHerramientas(IEjecutorProcedimientos ejecutor) : 
             [
                 .. ParametrosCuenta(idCartera, solicitud.IdCuenta),
                 new ParametroSp("IdEmpleado", idEmpleado, DbType.Int32),
-                new ParametroSp("FechaHora", solicitud.FechaHora, DbType.DateTime2),
+                new ParametroSp("FechaAgenda", solicitud.FechaHora, DbType.DateTime2),
                 new ParametroSp("Telefono", solicitud.Telefono, DbType.AnsiString, 30),
                 new ParametroSp("Asunto", solicitud.Asunto, DbType.AnsiString, 200),
             ],

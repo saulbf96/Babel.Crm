@@ -15,7 +15,6 @@ import {
   SolicitudAnularGestion,
   ResultadoOperacion,
   SolicitudCancelarPromesa,
-  SolicitudCuenta,
   SolicitudGestion,
   SolicitudPromesa,
   DeQuienTelefono,
@@ -46,10 +45,6 @@ export class GestionService {
     let params = new HttpParams();
     if (texto) params = params.set('texto', texto);
     return firstValueFrom(this.http.get<CuentaResumen[]>('/api/gestion/cuentas', { params }));
-  }
-
-  crearCuenta(solicitud: SolicitudCuenta): Promise<ResultadoOperacion> {
-    return firstValueFrom(this.http.post<ResultadoOperacion>('/api/gestion/cuentas', solicitud));
   }
 
   cuenta(idCuenta: number, enSegundoPlano = false): Promise<CuentaDetalle> {

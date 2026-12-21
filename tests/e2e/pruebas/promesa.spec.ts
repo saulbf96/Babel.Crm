@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 import {
   abrirCuenta, captura, cerrarCuenta, comentarioPrueba, elegirTelefono, entrar, fechaEnDias,
   guardarGestion, historial, llenarAutorizacion, llenarListas, pestana,
@@ -33,7 +33,7 @@ test('registra una promesa y la cancela con autorización', async ({ page }) => 
 
   // 3. Cancelar: primero con contraseña equivocada (debe rechazar), luego con la buena
   await fila.getByRole('button', { name: /Cancelar/ }).click();
-  const ventana = ventanaPorTitulo(page, /^Cancelar (promesa|negociación) de/);
+  const ventana = ventanaPorTitulo(page, /^¿?Cancelar (promesa|negociación) de/);
   const pidioClave = await llenarAutorizacion(ventana, 'Prueba: el cliente cambió la fecha', 'contrasena-equivocada');
   if (pidioClave) {
     await ventana.getByRole('button', { name: 'Autorizar y cancelar' }).click();

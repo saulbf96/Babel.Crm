@@ -1,3 +1,4 @@
+using UnoContact.Crm.Application.Abstracciones;
 using UnoContact.Crm.Application.Acceso;
 using UnoContact.Crm.Application.Adm;
 using UnoContact.Crm.Application.Campanas;
@@ -18,6 +19,7 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System); // hora del servidor (horario de acceso)
+        services.AddScoped<ContextoAuditoria>(); // quién/IP/equipo/campaña para la auditoría en SQL
         services.AddScoped<IServicioSesion, ServicioSesion>();
         services.AddScoped<IServicioAcceso, ServicioAcceso>();
         services.AddScoped<IServicioCambioContrasena, ServicioCambioContrasena>();

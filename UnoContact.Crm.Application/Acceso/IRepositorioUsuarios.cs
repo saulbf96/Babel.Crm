@@ -54,8 +54,8 @@ public interface IRepositorioUsuarios
     /// <summary>Revisa si la contraseña coincide con la actual o con alguna de las últimas <paramref name="recordadas"/>.</summary>
     Task<ReusoContrasena> RevisarReusoAsync(int idUsuario, string contrasena, int recordadas, CancellationToken cancelacion);
 
-    /// <summary>Bloquea al usuario por intentos fallidos.</summary>
-    Task BloquearAsync(string usuario, string ip, string equipo, byte intentos, CancellationToken cancelacion);
+    /// <summary>Bloquea al usuario por intentos fallidos. false = el usuario no existe (no se bloquea nada).</summary>
+    Task<bool> BloquearAsync(string usuario, string ip, string equipo, byte intentos, CancellationToken cancelacion);
 
     /// <summary>Guarda la nueva contraseña (la cifra como hash) y baja la bandera de cambio pendiente.</summary>
     Task CambiarContrasenaAsync(int idUsuario, string contrasenaNueva, CancellationToken cancelacion);

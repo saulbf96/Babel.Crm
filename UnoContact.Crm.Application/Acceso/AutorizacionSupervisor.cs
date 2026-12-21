@@ -46,9 +46,9 @@ public sealed class ServicioAutorizacion(
             var fallos = intentos.RegistrarFallo(u);
             if (fallos >= ServicioAcceso.IntentosPermitidos)
             {
-                await repositorio.BloquearAsync(u, ip, Equipo, (byte)fallos, cancelacion);
                 intentos.Reiniciar(u);
-                throw new ArgumentException("El usuario que autoriza se bloqueó por intentos fallidos. Repórtalo a tu administrador.");
+                if (await repositorio.BloquearAsync(u, ip, Equipo, (byte)fallos, cancelacion))
+                    throw new ArgumentException("El usuario que autoriza se bloqueó por intentos fallidos. Repórtalo a tu administrador.");
             }
             throw new ArgumentException(ServicioAcceso.MensajeInvalido);
         }

@@ -26,12 +26,14 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     .AddCookie(opciones =>
     {
         opciones.Cookie.Name = "__Host-UnoContactCrm";
+        opciones.Cookie.Path = "/";   // __Host- exige Path=/ (publicada en carpeta, ASP.NET pondría /UnoContactCrm y el navegador la rechaza)
         opciones.Cookie.HttpOnly = true;
         opciones.Cookie.SecurePolicy = CookieSecurePolicy.Always;
         opciones.Cookie.SameSite = SameSiteMode.Strict;
         opciones.ExpireTimeSpan = TimeSpan.FromMinutes(30); // cierre por inactividad; el de cada campaña lo pone CookieSesion
         opciones.SlidingExpiration = true;
         opciones.Events.OnCheckSlidingExpiration = CookieSesion.AlRevisarVigencia;
+        opciones.Events.OnValidatePrincipal = CookieSesion.AlValidarAsync;   // una sola sesión por usuario (10/12)
         // Es una API: responde 401/403 en lugar de redirigir a una página de login.
         opciones.Events.OnRedirectToLogin = c => { c.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
         opciones.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
@@ -61,6 +63,22 @@ builder.Services.AddAuthorization(opciones =>
 builder.Services.AddRateLimiter(opciones =>
 {
     opciones.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // Auditoría de sesiones: demasiados intentos desde una PC (posible prueba de contraseñas).
+    opciones.OnRejected = async (contexto, cancelacion) =>
+    {
+        var http = contexto.HttpContext;
+        try
+        {
+            await http.RequestServices.GetRequiredService<UnoContact.Crm.Application.Acceso.IRepositorioSesiones>().RegistrarEventoAsync(
+                "(límite)", "LIMITE_INTENTOS", $"Demasiados intentos desde esta PC: {http.Request.Method} {http.Request.Path}",
+                http.Connection.RemoteIpAddress?.ToString(),
+                UnoContact.Crm.Infrastructure.Procedimientos.EjecutorProcedimientosSql.Equipo(http), cancelacion);
+        }
+        catch (Exception ex)
+        {
+            http.RequestServices.GetRequiredService<ILogger<Program>>().LogError(ex, "No se pudo registrar el límite de intentos");
+        }
+    };
     opciones.AddPolicy(AccesoController.PoliticaLimiteAcceso, contexto =>
         RateLimitPartition.GetFixedWindowLimiter(
             contexto.Connection.RemoteIpAddress?.ToString() ?? "sin-ip",
@@ -75,6 +93,11 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+// La bitácora de peticiones va ANTES del manejador de errores: así registra la respuesta real (un rechazo
+// controlado es 400) y no un 500 con todo el detalle por cada validación.
+app.UseSerilogRequestLogging();
+// Auditoría de TODA petición a /api (antes del manejador de errores: guarda el código real de la respuesta).
+app.UseMiddleware<AuditoriaPeticiones>();
 app.UseExceptionHandler();
 if (!app.Environment.IsDevelopment())
 {
@@ -108,7 +131,6 @@ app.Use(async (contexto, siguiente) =>
     await siguiente();
 });
 
-app.UseSerilogRequestLogging();
 app.UseDefaultFiles();
 app.MapStaticAssets().AllowAnonymous();
 

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './base';
 
 test('inicia sesión y llega a Gestión', async ({ page }) => {
   const usuario = process.env.E2E_USUARIO!;      // se leen de la PowerShell,

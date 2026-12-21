@@ -57,14 +57,6 @@ public sealed class GestionController(IServicioGestion servicio) : ControllerBas
         return Ok(cuentas);
     }
 
-    [HttpPost("cuentas")]
-    public async Task<ActionResult<ResultadoCuenta>> CrearCuenta(
-        SolicitudCuenta solicitud, CancellationToken cancelacion)
-    {
-        var resultado = await servicio.CrearCuentaAsync(solicitud, cancelacion);
-        return Ok(resultado);
-    }
-
     [HttpGet("cuentas/{idCuenta:long}")]
     public async Task<ActionResult<CuentaDetalle>> ConsultarCuenta(
         long idCuenta, CancellationToken cancelacion)

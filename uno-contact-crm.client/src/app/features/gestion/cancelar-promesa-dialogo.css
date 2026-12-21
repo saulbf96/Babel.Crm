@@ -1,7 +1,6 @@
 .ventana {
-  border-top: 4px solid #c20412;
-  background: #fff8f8;
-  padding: 18px 22px 12px;
+  background: #ffffff;
+  padding: 22px 24px 12px;
   max-height: calc(90vh - 8px);
   overflow-y: auto;
   box-sizing: border-box;
@@ -10,18 +9,19 @@
 .titulo {
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: #c20412;
+  gap: 12px;
+  color: #212121;
 }
 
 .titulo h2 {
+  flex: 1;
   margin: 0;
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .detalle {
-  margin: 6px 0 10px;
+  margin: 6px 0 10px 52px;
   color: #475569;
 }
 
@@ -102,7 +102,7 @@ form {
 
 .error {
   margin: 0;
-  color: #c20412;
+  color: var(--aviso-rojo-texto);
   font-weight: 600;
 }
 
@@ -112,7 +112,3 @@ form {
   gap: 8px;
 }
 
-.peligro {
-  background: #c20412;
-  color: #fff;
-}

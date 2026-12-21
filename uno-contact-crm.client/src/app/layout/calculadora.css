@@ -107,7 +107,7 @@ output.largo {
 
 output.error {
   font-size: 15px;
-  color: #c20412;
+  color: var(--aviso-rojo-texto);
 }
 
 .copiar {

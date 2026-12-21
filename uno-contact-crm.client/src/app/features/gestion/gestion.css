@@ -557,9 +557,9 @@
   margin: 0;
   padding: 10px 12px;
   border-radius: 8px;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #991b1b;
+  background: var(--aviso-rojo-fondo);
+  border: 1px solid var(--aviso-rojo-borde);
+  color: var(--aviso-rojo-texto);
   font-size: 13px;
 }
 
@@ -762,4 +762,14 @@
 
 .negociacion span {
   flex: 1;
+}
+
+/* ROOT no es empleado: ve la cuenta pero no guarda (12/12/2026). */
+.nota-root {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #92400e;
 }

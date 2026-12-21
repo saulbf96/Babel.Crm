@@ -14,7 +14,8 @@ export const DIAS = [
 export interface EdicionPrograma {
   id: number | null; // null = nuevo
   idCartera: number;
-  idTipoReceso: number;
+  /** Su propio nombre (12/12/2026: ya no se elige de Tipos de receso). */
+  nombre: string;
   horaInicio: string;
   horaFin: string;
   modo: 'fecha' | 'semana';
@@ -56,7 +57,8 @@ function minutos(hhmm: string): number {
 /** Revisión antes de guardar; '' = todo bien. El servidor lo vuelve a validar. */
 export function errorPrograma(e: EdicionPrograma, hoy: string): string {
   if (!e.idCartera) return 'Elige la campaña.';
-  if (!e.idTipoReceso) return 'Elige el receso.';
+  if (!e.nombre.trim()) return 'Escribe el nombre del receso.';
+  if (e.nombre.trim().length > 50) return 'El nombre del receso puede tener hasta 50 letras.';
   // Si falta a. m. / p. m., el navegador entrega la hora vacía.
   if (!e.horaInicio) return 'Captura completa la hora de inicio (con a. m. o p. m.).';
   if (!e.horaFin) return 'Captura completa la hora de regreso (con a. m. o p. m.).';

@@ -126,7 +126,7 @@ h1 {
 
 .nota-error {
   margin: 6px 0 0;
-  color: #c20412;
+  color: var(--aviso-rojo-texto);
   font-size: 13px;
 }
 

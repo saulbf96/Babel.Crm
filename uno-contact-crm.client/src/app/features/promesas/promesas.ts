@@ -161,6 +161,7 @@ export class Promesas {
       maxHeight: '90vh',
       disableClose: true,
       autoFocus: 'first-tabbable',
+      panelClass: 'ventana-suave',
     });
     this.ventana.afterClosed().subscribe(() => {
       this.seleccionada.set(null);

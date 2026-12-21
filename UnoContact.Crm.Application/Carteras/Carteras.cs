@@ -34,7 +34,8 @@ public interface IRepositorioCarteras
     Task<IReadOnlyList<CarteraDto>> ConsultarDestinosAsync(CancellationToken cancelacion = default);
 
     Task<ResultadoAsignacion> AsignarAsync(
-        SolicitudAsignacionPersonal solicitud, int idUsuario, byte? idCarteraOrigen, string usuario, CancellationToken cancelacion = default);
+        SolicitudAsignacionPersonal solicitud, int idUsuario, byte? idCarteraOrigen, string usuario,
+        bool deMisCampanas = false, CancellationToken cancelacion = default);
 }
 
 public interface IServicioCarteras
@@ -51,4 +52,10 @@ public interface IServicioCarteras
 
     Task<ResultadoAsignacion> AsignarAsync(
         SolicitudAsignacionPersonal solicitud, CancellationToken cancelacion = default);
+
+    /// <summary>
+    /// "Moverlo a &lt;mi campaña&gt;" (Alta de empleados): trae al empleado a la campaña de la sesión, solo si quien lo
+    /// mueve también tiene acceso a la campaña donde está (ROOT: cualquiera). 12/12/2026.
+    /// </summary>
+    Task<ResultadoAsignacion> TraerAsync(int idEmpleado, CancellationToken cancelacion = default);
 }

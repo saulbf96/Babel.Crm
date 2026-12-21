@@ -49,13 +49,13 @@
       <span class="titulo">UNO Contact</span>
       <span class="espacio"></span>
       @if (calculadora(); as c) {
-        <button mat-button type="button" matTooltip="Abrir calculadora" (click)="c.abrir()">
-          <mat-icon>calculate</mat-icon> Calculadora
+        <button mat-button type="button" matTooltip="Abrir calculadora" aria-label="Calculadora" (click)="c.abrir()">
+          <mat-icon>calculate</mat-icon><span class="etiqueta">Calculadora</span>
         </button>
       }
       @if (nota(); as n) {
-        <button mat-button type="button" class="boton-notas" matTooltip="Abrir mi nota" (click)="n.abrir()">
-          <mat-icon>sticky_note_2</mat-icon> Notas
+        <button mat-button type="button" class="boton-notas" matTooltip="Abrir mi nota" aria-label="Notas" (click)="n.abrir()">
+          <mat-icon>sticky_note_2</mat-icon><span class="etiqueta">Notas</span>
         </button>
       }
       <span class="reloj hora" [matTooltip]="fechaHoy()">
@@ -70,7 +70,7 @@
       >
         <mat-icon>timer</mat-icon>{{ inactividad.reloj() }}
       </span>
-      <span class="usuario">{{ sesion.usuario() }} · {{ sesion.cartera() }}</span>
+      <span class="usuario" [title]="sesion.usuario() + ' · ' + sesion.cartera()">{{ sesion.usuario() }}<span class="cartera"> · {{ sesion.cartera() }}</span></span>
       <button mat-icon-button (click)="salir()" aria-label="Cerrar sesión" title="Cerrar sesión">
         <mat-icon>logout</mat-icon>
       </button>
@@ -84,6 +84,9 @@
           }
         </nav>
         <mat-tab-nav-panel #panelPestanas />
+      }
+      @if (finHorario.aviso(); as t) {
+        <div class="franja-receso franja-horario" role="status"><mat-icon>schedule</mat-icon> {{ t }}</div>
       }
       @if (recesoProgramado.aviso(); as t) {
         <div class="franja-receso" role="status"><mat-icon>free_breakfast</mat-icon> {{ t }}</div>

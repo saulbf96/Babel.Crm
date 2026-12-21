@@ -96,6 +96,8 @@ export class AltaEmpleados {
 
   /** Cartera activa de la sesión: el alta siempre se registra en ella, como el .exe. */
   protected readonly carteraActual = this.sesion.cartera;
+  /** Nombres de las campañas a las que tengo acceso (para "Moverlo a"). */
+  protected readonly misCampanas = signal<ReadonlySet<string>>(new Set());
 
   protected readonly formulario = inject(NonNullableFormBuilder).group({
     // Multi-campaña: empieza vacío; el admin elige una o varias.
@@ -259,6 +261,10 @@ export class AltaEmpleados {
   }
 
   constructor() {
+    void this.carterasService
+      .consultar()
+      .then((c) => this.misCampanas.set(new Set(c.map((x) => x.nombre))))
+      .catch(() => undefined);
     void this.cargar();
     void this.cargarAltas();
     // Cualquier campaña activa (no solo las mías): se puede dar de alta en otra campaña.
@@ -344,11 +350,18 @@ export class AltaEmpleados {
   }
 
   /** Lo mueve a la cartera activa (igual que "Asignación de cartera"): deja su cartera anterior. */
+  /**
+   * "Moverlo a <mi campaña>" (12/12/2026): solo si tengo permiso de Asignación de cartera y también acceso a la campaña
+   * donde está ahora (ROOT: siempre). Si no, se dice quién lo puede mover. La base lo vuelve a revisar.
+   */
+  protected puedeMoverlo(c: EmpleadoCoincidente): boolean {
+    if (!this.sesion.tienePermiso('asignar-personal')) return false;
+    return this.sesion.esRoot() || (!!c.carteraActiva && this.misCampanas().has(c.carteraActiva));
+  }
+
   protected async moverAEstaCartera(c: EmpleadoCoincidente): Promise<void> {
-    const idCartera = this.sesion.sesion()?.idCartera;
-    if (!idCartera) return;
     await this.accion(
-      () => this.carterasService.asignar(idCartera, [c.idEmpleado]),
+      () => this.carterasService.traer(c.idEmpleado),
       `${c.nombreCompleto} ahora está en ${this.carteraActual()}.`,
     );
   }
